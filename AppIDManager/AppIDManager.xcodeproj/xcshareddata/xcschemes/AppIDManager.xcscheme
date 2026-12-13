@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "00000000000000000000001C"
-               BuildableName = "JonnysBeta.app"
-               BlueprintName = "JonnysBeta"
-               ReferencedContainer = "container:JonnysBeta.xcodeproj">
+               BuildableName = "AppIDManager.app"
+               BlueprintName = "AppIDManager"
+               ReferencedContainer = "container:AppIDManager.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -45,9 +45,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "00000000000000000000001C"
-            BuildableName = "JonnysBeta.app"
-            BlueprintName = "JonnysBeta"
-            ReferencedContainer = "container:JonnysBeta.xcodeproj">
+            BuildableName = "AppIDManager.app"
+            BlueprintName = "AppIDManager"
+            ReferencedContainer = "container:AppIDManager.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -62,9 +62,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "00000000000000000000001C"
-            BuildableName = "JonnysBeta.app"
-            BlueprintName = "JonnysBeta"
-            ReferencedContainer = "container:JonnysBeta.xcodeproj">
+            BuildableName = "AppIDManager.app"
+            BlueprintName = "AppIDManager"
+            ReferencedContainer = "container:AppIDManager.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

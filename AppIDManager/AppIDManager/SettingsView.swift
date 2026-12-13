@@ -63,7 +63,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label("关于", systemImage: "info.circle")
                                     .font(.headline)
-                                InfoRow(label: "Jonny's Beta", value: appVersion)
+                                InfoRow(label: "App ID 管家", value: appVersion)
                                 Text("App ID 管家 + IPA 体检：装应用前先算要占几个 App ID，注册后盯着它们什么时候释放。")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)

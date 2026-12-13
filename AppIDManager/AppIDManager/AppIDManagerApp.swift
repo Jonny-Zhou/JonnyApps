@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct JonnysBetaApp: App {
+struct AppIDManagerApp: App {
     @StateObject private var store = RegistrationStore()
 
     var body: some Scene {

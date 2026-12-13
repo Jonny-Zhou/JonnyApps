@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		00000000000000000000000D /* JonnysBetaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* JonnysBetaApp.swift */; };
+		00000000000000000000000D /* AppIDManagerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* AppIDManagerApp.swift */; };
 		00000000000000000000000E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Models.swift */; };
 		00000000000000000000000F /* RegistrationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* RegistrationStore.swift */; };
 		000000000000000000000010 /* IPAInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* IPAInspector.swift */; };
@@ -21,7 +21,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		000000000000000000000001 /* JonnysBetaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JonnysBetaApp.swift; sourceTree = "<group>"; };
+		000000000000000000000001 /* AppIDManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIDManagerApp.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* RegistrationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegistrationStore.swift; sourceTree = "<group>"; };
 		000000000000000000000004 /* IPAInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPAInspector.swift; sourceTree = "<group>"; };
@@ -33,7 +33,7 @@
 		00000000000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		00000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		00000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		00000000000000000000001D /* JonnysBeta.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JonnysBeta.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000001D /* AppIDManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AppIDManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,15 +50,15 @@
 		000000000000000000000018 = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000019 /* JonnysBeta */,
+				000000000000000000000019 /* AppIDManager */,
 				00000000000000000000001A /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		000000000000000000000019 /* JonnysBeta */ = {
+		000000000000000000000019 /* AppIDManager */ = {
 			isa = PBXGroup;
 			children = (
-				000000000000000000000001 /* JonnysBetaApp.swift */,
+				000000000000000000000001 /* AppIDManagerApp.swift */,
 				000000000000000000000002 /* Models.swift */,
 				000000000000000000000003 /* RegistrationStore.swift */,
 				000000000000000000000004 /* IPAInspector.swift */,
@@ -71,13 +71,13 @@
 				00000000000000000000000B /* Assets.xcassets */,
 				00000000000000000000000C /* Info.plist */,
 			);
-			path = JonnysBeta;
+			path = AppIDManager;
 			sourceTree = "<group>";
 		};
 		00000000000000000000001A /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				00000000000000000000001D /* JonnysBeta.app */,
+				00000000000000000000001D /* AppIDManager.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,9 +85,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		00000000000000000000001C /* JonnysBeta */ = {
+		00000000000000000000001C /* AppIDManager */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000026 /* Build configuration list for PBXNativeTarget "JonnysBeta" */;
+			buildConfigurationList = 000000000000000000000026 /* Build configuration list for PBXNativeTarget "AppIDManager" */;
 			buildPhases = (
 				00000000000000000000001E /* Sources */,
 				000000000000000000000020 /* Frameworks */,
@@ -97,9 +97,9 @@
 			);
 			dependencies = (
 			);
-			name = JonnysBeta;
-			productName = JonnysBeta;
-			productReference = 00000000000000000000001D /* JonnysBeta.app */;
+			name = AppIDManager;
+			productName = AppIDManager;
+			productReference = 00000000000000000000001D /* AppIDManager.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -117,7 +117,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 000000000000000000000025 /* Build configuration list for PBXProject "JonnysBeta" */;
+			buildConfigurationList = 000000000000000000000025 /* Build configuration list for PBXProject "AppIDManager" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -130,7 +130,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				00000000000000000000001C /* JonnysBeta */,
+				00000000000000000000001C /* AppIDManager */,
 			);
 		};
 /* End PBXProject section */
@@ -151,7 +151,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				00000000000000000000000D /* JonnysBetaApp.swift in Sources */,
+				00000000000000000000000D /* AppIDManagerApp.swift in Sources */,
 				00000000000000000000000E /* Models.swift in Sources */,
 				00000000000000000000000F /* RegistrationStore.swift in Sources */,
 				000000000000000000000010 /* IPAInspector.swift in Sources */,
@@ -217,16 +217,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = JonnysBeta/Info.plist;
+				INFOPLIST_FILE = AppIDManager/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.jonnysbeta;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -242,16 +242,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = JonnysBeta/Info.plist;
+				INFOPLIST_FILE = AppIDManager/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.jonnysbeta;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -263,7 +263,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		000000000000000000000025 /* Build configuration list for PBXProject "JonnysBeta" */ = {
+		000000000000000000000025 /* Build configuration list for PBXProject "AppIDManager" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				000000000000000000000021 /* Debug */,
@@ -272,7 +272,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		000000000000000000000026 /* Build configuration list for PBXNativeTarget "JonnysBeta" */ = {
+		000000000000000000000026 /* Build configuration list for PBXNativeTarget "AppIDManager" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				000000000000000000000023 /* Debug */,

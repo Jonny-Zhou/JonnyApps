@@ -1,0 +1,39 @@
+{
+  "name": "Jonny's Apps",
+  "identifier": "com.jonny.appidmanager.source",
+  "website": "https://github.com/Jonny-Zhou/JonnyApps",
+  "subtitle": "Jonny 的自有 App 源",
+  "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
+  "tintColor": "#7A5CFF",
+  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png",
+  "apps": [
+    {
+      "bundleIdentifier": "com.jonny.appidmanager",
+      "developerName": "Jonny",
+      "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
+      "tintColor": "#7A5CFF",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.1.3",
+          "buildVersion": "4",
+          "date": "2026-12-13T20:45:58Z",
+          "localizedDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+          "size": 1411565,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "name": "App ID 管家",
+      "subtitle": "App ID 额度管理 + IPA 体检",
+      "version": "0.1.3",
+      "versionDate": "2026-12-13T20:45:58Z",
+      "versionDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+      "size": 1411565,
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
+    }
+  ],
+  "news": []
+}

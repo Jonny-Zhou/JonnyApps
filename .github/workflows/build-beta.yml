@@ -58,7 +58,7 @@ jobs:
           echo "===== Swift/compile errors ====="
           grep -E ": error:" xcodebuild.log | head -n 120 || true
           echo "===== tail of xcodebuild.log ====="
-          tail -n 120 xcodebuild.log || true
+          tail -n 120 xcodebuild.log
 
       - name: Stage app
         run: |
@@ -171,7 +171,7 @@ jobs:
                   src = json.load(f)
           else:
               src = {
-                  "name": "Jonny's Beta（Jonny）",
+                  "name": "Jonny's Beta",
                   "identifier": "com.jonny.jonnysbeta.source",
                   "website": "https://github.com/Jonny-Zhou/JonnyApps",
                   "subtitle": "Jonny 的自有 App 源",

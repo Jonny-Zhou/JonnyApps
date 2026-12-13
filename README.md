@@ -6,7 +6,7 @@ Jonny 的自有 App 集合。一个仓库，多个 App，各自独立工程、�
 
 | App | 状态 | 说明 |
 | --- | --- | --- |
-| Jonny1 | 预留 | 待开发 |
+| Jonny's Beta | 0.1.0 | App ID 管家 + IPA 体检（`JonnysBeta/`） |
 | Jonny2 | 预留 | 待开发 |
 | Jonny3 | 预留 | 待开发 |
 

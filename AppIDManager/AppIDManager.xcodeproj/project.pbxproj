@@ -20,6 +20,8 @@
 		000000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* Assets.xcassets */; };
 		00000000000000000000002C /* APKInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002A /* APKInspector.swift */; };
 		00000000000000000000002D /* APKInspectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002B /* APKInspectionView.swift */; };
+		000000000000000000000030 /* CertificateInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002E /* CertificateInspector.swift */; };
+		000000000000000000000031 /* CertificateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002F /* CertificateView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +39,8 @@
 		00000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		00000000000000000000002A /* APKInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APKInspector.swift; sourceTree = "<group>"; };
 		00000000000000000000002B /* APKInspectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APKInspectionView.swift; sourceTree = "<group>"; };
+		00000000000000000000002E /* CertificateInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateInspector.swift; sourceTree = "<group>"; };
+		00000000000000000000002F /* CertificateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateView.swift; sourceTree = "<group>"; };
 		00000000000000000000001D /* AppIDManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AppIDManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -73,6 +77,8 @@
 				000000000000000000000009 /* InspectionView.swift */,
 				00000000000000000000002A /* APKInspector.swift */,
 				00000000000000000000002B /* APKInspectionView.swift */,
+				00000000000000000000002E /* CertificateInspector.swift */,
+				00000000000000000000002F /* CertificateView.swift */,
 				00000000000000000000000A /* SettingsView.swift */,
 				00000000000000000000000B /* Assets.xcassets */,
 				00000000000000000000000C /* Info.plist */,
@@ -168,6 +174,8 @@
 				000000000000000000000015 /* InspectionView.swift in Sources */,
 				00000000000000000000002C /* APKInspector.swift in Sources */,
 				00000000000000000000002D /* APKInspectionView.swift in Sources */,
+				000000000000000000000030 /* CertificateInspector.swift in Sources */,
+				000000000000000000000031 /* CertificateView.swift in Sources */,
 				000000000000000000000016 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

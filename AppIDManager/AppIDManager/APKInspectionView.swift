@@ -474,7 +474,7 @@ struct APKInspectionView : View {
             defer {
                 if scoped { url.stopAccessingSecurityScopedResource() }
             }
-            sourceBookmark = try? url.bookmarkData(options : .withSecurityScope, includingResourceValuesForKeys : nil, relativeTo : nil)
+            sourceBookmark = try? url.bookmarkData(options : [], includingResourceValuesForKeys : nil, relativeTo : nil)
             do {
                 let result = try await Task.detached(priority : .userInitiated) {
                     try APKInspector.inspect(url : url)
@@ -577,7 +577,7 @@ func makeRenamedCopy(bookmark : Data?, fallbackURL : URL?, fileName : String) th
     var source : URL? = nil
     if let bookmark {
         var stale = false
-        source = try? URL(resolvingBookmarkData : bookmark, options : .withSecurityScope, relativeTo : nil, bookmarkDataIsStale : &stale)
+        source = try? URL(resolvingBookmarkData : bookmark, options : [], relativeTo : nil, bookmarkDataIsStale : &stale)
     }
     if source == nil { source = fallbackURL }
     guard let source else {

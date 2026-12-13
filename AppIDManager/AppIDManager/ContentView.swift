@@ -14,9 +14,12 @@ struct ContentView: View {
             APKInspectionView()
                 .tabItem { Label("APK 体检", systemImage: "shippingbox") }
                 .tag(2)
+            CertificateView()
+                .tabItem { Label("证书", systemImage: "seal") }
+                .tag(3)
             SettingsView()
                 .tabItem { Label("设置", systemImage: "gearshape") }
-                .tag(3)
+                .tag(4)
         }
         .tint(Color(red: 0.55, green: 0.45, blue: 1.0))
     }

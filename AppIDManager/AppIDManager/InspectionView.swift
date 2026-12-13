@@ -674,7 +674,7 @@ struct InspectionView : View {
             defer {
                 if scoped { url.stopAccessingSecurityScopedResource() }
             }
-            sourceBookmark = try? url.bookmarkData(options : .withSecurityScope, includingResourceValuesForKeys : nil, relativeTo : nil)
+            sourceBookmark = try? url.bookmarkData(options : [], includingResourceValuesForKeys : nil, relativeTo : nil)
             do {
                 let result = try await Task.detached(priority : .userInitiated) {
                     try IPAInspector.inspect(url : url)

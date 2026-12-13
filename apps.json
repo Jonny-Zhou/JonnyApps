@@ -16,6 +16,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.4",
+          "buildVersion": "5",
+          "date": "2026-12-13T21:38:06Z",
+          "localizedDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+          "size": 1500706,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.1.3",
           "buildVersion": "4",
           "date": "2026-12-13T20:45:58Z",
@@ -27,11 +36,11 @@
       ],
       "name": "App ID 管家",
       "subtitle": "App ID 额度管理 + IPA 体检",
-      "version": "0.1.3",
-      "versionDate": "2026-12-13T20:45:58Z",
-      "versionDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
+      "version": "0.1.4",
+      "versionDate": "2026-12-13T21:38:06Z",
+      "versionDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-      "size": 1411565,
+      "size": 1500706,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
     }
   ],

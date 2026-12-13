@@ -1,6 +1,6 @@
 name: Build App ID 管家
 
-# 构建 App ID 管家 并发布到 beta-release 分支（AltStore 源「Jonny's Beta」）。
+# 构建 App ID 管家 并发布到 beta-release 分支（AltStore 源「Jonny's Apps」）。
 # 与 ZC 管线一致：未签名归档 → ad-hoc 签名 → 校验 → IPA。
 
 on:
@@ -200,7 +200,7 @@ jobs:
                   src = json.load(f)
           else:
               src = {
-                  "name": "Jonny's Beta",
+                  "name": "Jonny's Apps",
                   "identifier": "com.jonny.jonnysbeta.source",
                   "website": "https://github.com/Jonny-Zhou/JonnyApps",
                   "subtitle": "Jonny 的自有 App 源",
@@ -210,7 +210,7 @@ jobs:
                   "apps": [],
                   "news": [],
               }
-          src["name"] = "Jonny's Beta"
+          src["name"] = "Jonny's Apps"
 
           entry = {
               "version": version,

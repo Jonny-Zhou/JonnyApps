@@ -16,6 +16,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.5",
+          "buildVersion": "6",
+          "date": "2026-12-13T21:59:27Z",
+          "localizedDescription": "0.1.5：修复证书指纹计算的编译错误",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+          "size": 1644830,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.1.4",
           "buildVersion": "5",
           "date": "2026-12-13T21:38:06Z",
@@ -36,11 +45,11 @@
       ],
       "name": "App ID 管家",
       "subtitle": "App ID 额度管理 + IPA 体检",
-      "version": "0.1.4",
-      "versionDate": "2026-12-13T21:38:06Z",
-      "versionDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
+      "version": "0.1.5",
+      "versionDate": "2026-12-13T21:59:27Z",
+      "versionDescription": "0.1.5：修复证书指纹计算的编译错误",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-      "size": 1500706,
+      "size": 1644830,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
     }
   ],

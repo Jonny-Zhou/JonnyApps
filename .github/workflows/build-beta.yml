@@ -3,8 +3,11 @@ name: Build App ID 管家
 # 构建 App ID 管家 并发布到 beta-release 分支（AltStore 源「Jonny's Beta」）。
 # 与 ZC 管线一致：未签名归档 → ad-hoc 签名 → 校验 → IPA。
 
-# 暂时只手动触发：新图标定稿后恢复 push 触发（图标推送与恢复触发同批完成）。
 on:
+  push:
+    paths:
+      - "AppIDManager/**"
+      - ".github/workflows/build-beta.yml"
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,245 @@
+name: Build Jonny's Beta
+
+# 构建 Jonny's Beta 并发布到 beta-release 分支（AltStore 源）。
+# 与 ZC 管线一致：未签名归档 → ad-hoc 签名 → 校验 → IPA。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "JonnysBeta/**"
+      - ".github/workflows/build-beta.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build IPA (Xcode)
+    runs-on: xcode-27
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+      description: ${{ steps.meta.outputs.description }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Generate app icon
+        run: swift JonnysBeta/Scripts/make_icon.swift JonnysBeta/JonnysBeta/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project JonnysBeta/JonnysBeta.xcodeproj \
+            -scheme JonnysBeta \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath archive \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee xcodebuild.log | tail -n 60
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          echo "===== Swift/compile errors ====="
+          grep -E ": error:" xcodebuild.log | head -n 120 || true
+          echo "===== tail of xcodebuild.log ====="
+          tail -n 120 xcodebuild.log
+
+      - name: Stage app
+        run: |
+          APP_SRC=$(find archive.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
+          echo "Built app: $APP_SRC"
+          mkdir -p Payload
+          cp -R "$APP_SRC" Payload/JonnysBeta.app
+          ls Payload/JonnysBeta.app
+
+      - name: Ad-hoc sign
+        run: |
+          codesign --force --sign - --timestamp=none Payload/JonnysBeta.app
+          codesign --verify --strict Payload/JonnysBeta.app
+          codesign -dv Payload/JonnysBeta.app 2>&1 | head -n 12
+
+      - name: Verify bundle
+        id: meta
+        run: |
+          APP=Payload/JonnysBeta.app
+          PLIST="$APP/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
+          echo "version=$VERSION build=$BUILD bundle=$BID"
+          [ "$BID" = "com.jonny.jonnysbeta" ] || { echo "::error::Unexpected bundle ID $BID"; exit 1; }
+          [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
+          xcrun assetutil --info "$APP/Assets.car" > /tmp/assets-info.txt
+          grep -qi "AppIcon" /tmp/assets-info.txt || { echo "::error::Assets.car has no AppIcon"; exit 1; }
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")
+          file "$APP/$EXEC"
+          DESC=$(git log -1 --format=%B | sed -e 's/[[:space:]]*$//')
+          {
+            echo "version=$VERSION"
+            echo "build=$BUILD"
+            echo "description<<EOF_DESC"
+            echo "$DESC"
+            echo "EOF_DESC"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Package IPA
+        run: |
+          zip -qrX -y JonnysBeta.ipa Payload
+          ls -lh JonnysBeta.ipa
+          shasum -a 256 JonnysBeta.ipa
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta-artifacts
+          path: |
+            JonnysBeta.ipa
+            JonnysBeta/JonnysBeta/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+
+  publish:
+    name: Publish to beta-release
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    concurrency:
+      group: beta-publish
+      cancel-in-progress: false
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: beta-artifacts
+
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: repo
+
+      - name: Prepare beta-release branch
+        working-directory: repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin beta-release >/dev/null 2>&1; then
+            git checkout beta-release
+          else
+            git checkout --orphan beta-release
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+      - name: Update source and IPA
+        working-directory: repo
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          DESCRIPTION: ${{ needs.build.outputs.description }}
+        run: |
+          cp ../JonnysBeta.ipa JonnysBeta.ipa
+          cp ../JonnysBeta/JonnysBeta/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png jb-icon.png
+          python3 - <<'PY'
+          import json, os, datetime
+
+          version = os.environ["VERSION"]
+          build = os.environ["BUILD"]
+          desc = os.environ["DESCRIPTION"].strip()
+          size = os.path.getsize("JonnysBeta.ipa")
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          base = "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/beta-release"
+          url = base + "/JonnysBeta.ipa"
+          icon = base + "/jb-icon.png"
+
+          if os.path.exists("apps.json"):
+              with open("apps.json", encoding="utf-8") as f:
+                  src = json.load(f)
+          else:
+              src = {
+                  "name": "Jonny's Beta（Jonny）",
+                  "identifier": "com.jonny.jonnysbeta.source",
+                  "website": "https://github.com/Jonny-Zhou/JonnyApps",
+                  "subtitle": "Jonny 的自有 App 源",
+                  "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
+                  "tintColor": "#7A5CFF",
+                  "iconURL": icon,
+                  "apps": [],
+                  "news": [],
+              }
+
+          entry = {
+              "version": version,
+              "buildVersion": build,
+              "date": now,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "17.0",
+          }
+
+          apps = src.get("apps", [])
+          app = None
+          for candidate in apps:
+              if candidate.get("bundleIdentifier") == "com.jonny.jonnysbeta":
+                  app = candidate
+                  break
+          if app is None:
+              app = {
+                  "name": "Jonny's Beta",
+                  "bundleIdentifier": "com.jonny.jonnysbeta",
+                  "developerName": "Jonny",
+                  "subtitle": "App ID 管家 + IPA 体检",
+                  "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
+                  "iconURL": icon,
+                  "tintColor": "#7A5CFF",
+                  "screenshotURLs": [],
+                  "category": "utilities",
+                  "versions": [],
+              }
+              apps.append(app)
+              src["apps"] = apps
+
+          versions = app.get("versions", [])
+          if versions and versions[0].get("version") == version and versions[0].get("buildVersion") == build:
+              versions[0] = entry
+          else:
+              versions.insert(0, entry)
+          app["versions"] = versions
+          app["version"] = version
+          app["versionDate"] = now
+          app["versionDescription"] = desc
+          app["downloadURL"] = url
+          app["size"] = size
+          app["iconURL"] = icon
+          src["iconURL"] = icon
+
+          with open("apps.json", "w", encoding="utf-8") as f:
+              json.dump(src, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"apps.json updated: {version} ({build}), size {size}, date {now}")
+          PY
+
+      - name: Commit and push
+        working-directory: repo
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+        run: |
+          git add JonnysBeta.ipa apps.json jb-icon.png
+          git commit -m "Jonny's Beta $VERSION（build $BUILD）自动发布：GitHub Actions 构建" || echo "nothing to commit"
+          git push origin beta-release

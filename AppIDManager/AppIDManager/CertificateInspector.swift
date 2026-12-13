@@ -432,7 +432,9 @@ enum CertificateInspector {
         let subject = parseName(subjectTLV)
         let issuerRaw = Array(bytes[issuerTLV.start..<issuerTLV.end])
         let subjectRaw = Array(bytes[subjectTLV.start..<subjectTLV.end])
-        let fingerprint = SHA256.hash(data : der).map { String(format : "%02X", $0) }.joined(separator : ":")
+        var hasher = CryptoKit.SHA256()
+        hasher.update(data : der)
+        let fingerprint = hasher.finalize().map { String(format : "%02X", $0) }.joined(separator : ":")
 
         return CertificateDetails(
             commonName : subject.commonName,

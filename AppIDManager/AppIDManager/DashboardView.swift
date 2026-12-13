@@ -9,6 +9,8 @@ struct DashboardView: View {
     @State private var showingAdd = false
     @State private var editing: Registration?
     @State private var simulatedExtensions = 0
+    @State private var openFailedName = ""
+    @State private var showingOpenFailed = false
 
     var body: some View {
         NavigationStack {
@@ -46,6 +48,11 @@ struct DashboardView: View {
             .sheet(item: $editing) { registration in
                 RegistrationEditorView(existing: registration)
             }
+            .alert("未检测到该应用", isPresented: $showingOpenFailed) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text("没有打开 \(openFailedName)，可能未安装，或者它没有响应跳转。")
+            }
         }
     }
 
@@ -58,10 +65,6 @@ struct DashboardView: View {
         var color: Color
         var id: String { scheme }
         var url: URL? { URL(string: scheme) }
-        var installed: Bool {
-            guard let url else { return false }
-            return UIApplication.shared.canOpenURL(url)
-        }
     }
 
     private var quickEntries: [QuickEntry] {
@@ -89,37 +92,41 @@ struct DashboardView: View {
     }
 
     private func quickEntryButton(_ entry: QuickEntry) -> some View {
-        let installed = entry.installed
-        return Button {
-            if let url = entry.url {
-                UIApplication.shared.open(url)
-            }
+        Button {
+            openQuickEntry(entry)
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: entry.symbol)
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(installed ? entry.color : Color.gray)
+                    .foregroundStyle(entry.color)
                     .frame(width: 46, height: 46)
                     .background(
                         RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill((installed ? entry.color : Color.gray).opacity(0.16))
+                            .fill(entry.color.opacity(0.16))
                     )
                 Text(entry.name)
                     .font(.caption2)
-                    .foregroundStyle(installed ? .primary : .secondary)
+                    .foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                if !installed {
-                    Text("未安装")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
             }
             .frame(maxWidth: .infinity)
-            .opacity(installed ? 1 : 0.45)
         }
         .buttonStyle(.plain)
-        .disabled(!installed)
+    }
+
+    // 不用 canOpenURL 预判是否安装：本应用在 LiveContainer 里运行时，
+    // 宿主未声明这些 scheme 时 canOpenURL 会误报未安装。直接尝试打开，失败再提示。
+    private func openQuickEntry(_ entry: QuickEntry) {
+        guard let url = entry.url else { return }
+        UIApplication.shared.open(url, options: [:]) { success in
+            if !success {
+                DispatchQueue.main.async {
+                    openFailedName = entry.name
+                    showingOpenFailed = true
+                }
+            }
+        }
     }
 
     // MARK: - 总览

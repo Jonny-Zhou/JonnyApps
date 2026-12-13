@@ -50,8 +50,8 @@ context.fillEllipse(in: CGRect(x: -200, y: size - 420, width: size + 400, height
 // JB 文字
 let font = CTFontCreateWithName("HelveticaNeue-Bold" as CFString, 430, nil)
 let attributes: [NSAttributedString.Key: Any] = [
-    .font: font,
-    .foregroundColor: CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+    NSAttributedString.Key(kCTFontAttributeName as String): font,
+    NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(red: 1, green: 1, blue: 1, alpha: 1)
 ]
 let attributed = NSAttributedString(string: "JB", attributes: attributes)
 let line = CTLineCreateWithAttributedString(attributed)

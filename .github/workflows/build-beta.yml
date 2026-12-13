@@ -58,7 +58,7 @@ jobs:
           echo "===== Swift/compile errors ====="
           grep -E ": error:" xcodebuild.log | head -n 120 || true
           echo "===== tail of xcodebuild.log ====="
-          tail -n 120 xcodebuild.log
+          tail -n 120 xcodebuild.log || true
 
       - name: Stage app
         run: |

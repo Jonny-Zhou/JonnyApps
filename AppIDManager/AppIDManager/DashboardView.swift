@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct DashboardView: View {
     @EnvironmentObject private var store: RegistrationStore
@@ -16,6 +17,7 @@ struct DashboardView: View {
                 TimelineView(.periodic(from: Date(), by: 60)) { context in
                     ScrollView {
                         VStack(spacing: 16) {
+                            quickEntryCard
                             summaryCard(now: context.date)
                             simulatorCard(now: context.date)
                             timelineCard(now: context.date)
@@ -45,6 +47,79 @@ struct DashboardView: View {
                 RegistrationEditorView(existing: registration)
             }
         }
+    }
+
+    // MARK: - 快捷入口
+
+    private struct QuickEntry: Identifiable {
+        var name: String
+        var scheme: String
+        var symbol: String
+        var color: Color
+        var id: String { scheme }
+        var url: URL? { URL(string: scheme) }
+        var installed: Bool {
+            guard let url else { return false }
+            return UIApplication.shared.canOpenURL(url)
+        }
+    }
+
+    private var quickEntries: [QuickEntry] {
+        [
+            QuickEntry(name: "AltStore PAL", scheme: "altstore://", symbol: "storefront.fill", color: Color(red: 0.0, green: 0.72, blue: 0.65)),
+            QuickEntry(name: "AltStore Classic", scheme: "altstore-classic://", symbol: "storefront.fill", color: Color(red: 0.15, green: 0.55, blue: 0.95)),
+            QuickEntry(name: "SideStore", scheme: "sidestore://", symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.91, green: 0.27, blue: 0.48)),
+            QuickEntry(name: "LiveContainer", scheme: "livecontainer://", symbol: "shippingbox.fill", color: Color(red: 0.04, green: 0.52, blue: 1.0)),
+            QuickEntry(name: "zContainer", scheme: "zcontainer://", symbol: "square.grid.3x3.fill", color: Color(red: 0.85, green: 0.15, blue: 0.55)),
+        ]
+    }
+
+    private var quickEntryCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("快捷入口", systemImage: "bolt.fill")
+                    .font(.headline)
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(quickEntries) { entry in
+                        quickEntryButton(entry)
+                    }
+                }
+            }
+        }
+    }
+
+    private func quickEntryButton(_ entry: QuickEntry) -> some View {
+        let installed = entry.installed
+        return Button {
+            if let url = entry.url {
+                UIApplication.shared.open(url)
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: entry.symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(installed ? entry.color : Color.gray)
+                    .frame(width: 46, height: 46)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill((installed ? entry.color : Color.gray).opacity(0.16))
+                    )
+                Text(entry.name)
+                    .font(.caption2)
+                    .foregroundStyle(installed ? .primary : .secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                if !installed {
+                    Text("未安装")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .opacity(installed ? 1 : 0.45)
+        }
+        .buttonStyle(.plain)
+        .disabled(!installed)
     }
 
     // MARK: - 总览

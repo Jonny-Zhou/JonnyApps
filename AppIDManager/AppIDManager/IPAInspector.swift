@@ -534,7 +534,7 @@ enum IPAInspector {
             deviceCount = stringArray(profile["ProvisionedDevices"]).isEmpty && profile["ProvisionedDevices"] == nil ? nil : stringArray(profile["ProvisionedDevices"]).count
             provisionsAllDevices = boolValue(profile["ProvisionsAllDevices"]) ?? false
             profileEntitlements = (profile["Entitlements"] as? [String : Any]) ?? [:]
-            let certExpiries = dataArray(profile["DeveloperCertificates"]).compactMap { certificateExpiry($0) }
+            let certExpiries = dataArray(profile["DeveloperCertificates"]).compactMap { Self.certificateExpiry($0) }
             certificateExpiry = certExpiries.max()
         }
         let entitlements = macho.entitlements ?? profileEntitlements

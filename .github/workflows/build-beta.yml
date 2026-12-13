@@ -1,6 +1,6 @@
 name: Build App ID 管家
 
-# 构建 App ID 管家 并发布到 beta-release 分支（AltStore 源「Jonny's Apps」）。
+# 构建 App ID 管家 并发布到 release 分支（AltStore 源「Jonny's Apps」）。
 # 与 ZC 管线一致：未签名归档 → ad-hoc 签名 → 校验 → IPA。
 
 on:
@@ -105,7 +105,7 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
           BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
           echo "version=$VERSION build=$BUILD bundle=$BID"
-          [ "$BID" = "com.jonny.jonnysbeta" ] || { echo "::error::Unexpected bundle ID $BID"; exit 1; }
+          [ "$BID" = "com.jonny.appidmanager" ] || { echo "::error::Unexpected bundle ID $BID"; exit 1; }
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST")
           [ "$DISPLAY_NAME" = "App ID 管家" ] || { echo "::error::CFBundleDisplayName is $DISPLAY_NAME"; exit 1; }
           [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
@@ -142,13 +142,13 @@ jobs:
             AppIDManager/AppIDManager/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
 
   publish:
-    name: Publish to beta-release
+    name: Publish to release
     runs-on: ubuntu-latest
     needs: build
     permissions:
       contents: write
     concurrency:
-      group: beta-publish
+      group: release-publish
       cancel-in-progress: false
     steps:
       - name: Download artifacts
@@ -162,15 +162,15 @@ jobs:
           fetch-depth: 0
           path: repo
 
-      - name: Prepare beta-release branch
+      - name: Prepare release branch
         working-directory: repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin beta-release >/dev/null 2>&1; then
-            git checkout beta-release
+          if git ls-remote --exit-code --heads origin release >/dev/null 2>&1; then
+            git checkout release
           else
-            git checkout --orphan beta-release
+            git checkout --orphan release
             git rm -rf . >/dev/null 2>&1 || true
           fi
 
@@ -191,7 +191,7 @@ jobs:
           desc = os.environ["DESCRIPTION"].strip()
           size = os.path.getsize("AppIDManager.ipa")
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          base = "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/beta-release"
+          base = "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release"
           url = base + "/AppIDManager.ipa"
           icon = base + "/appid-icon.png"
 
@@ -201,7 +201,7 @@ jobs:
           else:
               src = {
                   "name": "Jonny's Apps",
-                  "identifier": "com.jonny.jonnysbeta.source",
+                  "identifier": "com.jonny.appidmanager.source",
                   "website": "https://github.com/Jonny-Zhou/JonnyApps",
                   "subtitle": "Jonny 的自有 App 源",
                   "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
@@ -211,6 +211,7 @@ jobs:
                   "news": [],
               }
           src["name"] = "Jonny's Apps"
+          src["identifier"] = "com.jonny.appidmanager.source"
 
           entry = {
               "version": version,
@@ -222,15 +223,15 @@ jobs:
               "minOSVersion": "17.0",
           }
 
-          apps = src.get("apps", [])
+          apps = [a for a in src.get("apps", []) if a.get("bundleIdentifier") != "com.jonny.jonnysbeta"]
           app = None
           for candidate in apps:
-              if candidate.get("bundleIdentifier") == "com.jonny.jonnysbeta":
+              if candidate.get("bundleIdentifier") == "com.jonny.appidmanager":
                   app = candidate
                   break
           if app is None:
               app = {
-                  "bundleIdentifier": "com.jonny.jonnysbeta",
+                  "bundleIdentifier": "com.jonny.appidmanager",
                   "developerName": "Jonny",
                   "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
                   "tintColor": "#7A5CFF",
@@ -241,6 +242,7 @@ jobs:
               apps.append(app)
               src["apps"] = apps
 
+          src["apps"] = apps
           app["name"] = "App ID 管家"
           app["subtitle"] = "App ID 额度管理 + IPA 体检"
 
@@ -272,4 +274,4 @@ jobs:
         run: |
           git add AppIDManager.ipa apps.json appid-icon.png
           git commit -m "App ID 管家 $VERSION（build $BUILD）自动发布：GitHub Actions 构建" || echo "nothing to commit"
-          git push origin beta-release
+          git push origin release

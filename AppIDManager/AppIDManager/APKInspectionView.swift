@@ -9,6 +9,12 @@ struct APKInspectionView : View {
     @State private var isWorking = false
     @State private var copied = false
     @State private var shareItem : ShareFileItem?
+    @State private var exportItem : ExportFileItem?
+    @State private var lastExportURL : URL?
+    @State private var exportErrorMessage : String?
+    @State private var isExporting = false
+    @State private var sourceBookmark : Data?
+    @State private var sourceURL : URL?
 
     var body : some View {
         NavigationStack {
@@ -30,6 +36,16 @@ struct APKInspectionView : View {
                         ProgressView()
                             .controlSize(.large)
                         Text("正在解析 APK…")
+                            .font(.subheadline)
+                    }
+                    .padding(24)
+                    .background(.ultraThinMaterial, in : RoundedRectangle(cornerRadius : 20, style : .continuous))
+                }
+                if isExporting {
+                    VStack(spacing : 12) {
+                        ProgressView()
+                            .controlSize(.large)
+                        Text("正在准备另存为…")
                             .font(.subheadline)
                     }
                     .padding(24)
@@ -59,8 +75,26 @@ struct APKInspectionView : View {
             } message : {
                 Text(errorMessage ?? "")
             }
+            .alert("另存为失败", isPresented : Binding(
+                get : { exportErrorMessage != nil },
+                set : { if !$0 { exportErrorMessage = nil } }
+            )) {
+                Button("好", role : .cancel) {}
+            } message : {
+                Text(exportErrorMessage ?? "")
+            }
             .sheet(item : $shareItem) { item in
                 ShareSheet(items : [item.url])
+            }
+            .sheet(item : $exportItem, onDismiss : {
+                if let url = lastExportURL {
+                    try? FileManager.default.removeItem(at : url)
+                    lastExportURL = nil
+                }
+            }) { item in
+                DocumentExportPicker(url : item.url) {
+                    exportItem = nil
+                }
             }
         }
     }
@@ -95,12 +129,82 @@ struct APKInspectionView : View {
     private func resultView(_ result : APKInspection) -> some View {
         VStack(spacing : 16) {
             headerCard(result)
+            topActions(result)
             compatCard(result)
             permissionCard(result)
             componentCard(result)
             securityCard(result)
             fileCard(result)
-            actionsView(result)
+            bottomActions(result)
+        }
+    }
+
+    private func topActions(_ result : APKInspection) -> some View {
+        VStack(spacing : 8) {
+            HStack(spacing : 10) {
+                if let iconData = result.iconData {
+                    Button {
+                        shareItem = makeShareItem(data : iconData, name : "\(result.packageName)-icon.png")
+                    } label : {
+                        Label("保存图标", systemImage : "square.and.arrow.down")
+                            .frame(maxWidth : .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                Button {
+                    exportRenamed(result)
+                } label : {
+                    Label("另存为", systemImage : "doc.badge.plus")
+                        .frame(maxWidth : .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isExporting)
+                Button {
+                    UIPasteboard.general.string = result.summaryText
+                    copied = true
+                } label : {
+                    Label(copied ? "已复制" : "复制摘要", systemImage : copied ? "checkmark.circle.fill" : "doc.on.doc")
+                        .frame(maxWidth : .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            Text("另存为将保存为：\(suggestedExportName(result))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth : .infinity, alignment : .leading)
+        }
+    }
+
+    private func bottomActions(_ result : APKInspection) -> some View {
+        Button("重新选择 APK") { showingImporter = true }
+            .buttonStyle(.bordered)
+    }
+
+    private func suggestedExportName(_ result : APKInspection) -> String {
+        let fallbackName = result.packageName.split(separator : ".").last.map(String.init) ?? "App"
+        let name = sanitizedFileNameComponent(result.displayName, fallback : fallbackName)
+        let versionText = result.versionName ?? result.versionCode.map(String.init) ?? "1.0"
+        let version = sanitizedFileNameComponent(versionText, fallback : "1.0")
+        let ext = (result.fileName as NSString).pathExtension
+        return ext.isEmpty ? "\(name)_\(version)" : "\(name)_\(version).\(ext)"
+    }
+
+    private func exportRenamed(_ result : APKInspection) {
+        isExporting = true
+        let fileName = suggestedExportName(result)
+        let bookmark = sourceBookmark
+        let fallbackURL = sourceURL
+        Task {
+            do {
+                let tempURL = try await Task.detached(priority : .userInitiated) {
+                    try makeRenamedCopy(bookmark : bookmark, fallbackURL : fallbackURL, fileName : fileName)
+                }.value
+                lastExportURL = tempURL
+                exportItem = ExportFileItem(url : tempURL)
+            } catch {
+                exportErrorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+            isExporting = false
         }
     }
 
@@ -114,6 +218,13 @@ struct APKInspectionView : View {
                             .scaledToFill()
                             .frame(width : 64, height : 64)
                             .clipShape(RoundedRectangle(cornerRadius : 14, style : .continuous))
+                            .contextMenu {
+                                Button {
+                                    shareItem = makeShareItem(data : iconData, name : "\(result.packageName)-icon.png")
+                                } label : {
+                                    Label("保存图标", systemImage : "square.and.arrow.down")
+                                }
+                            }
                     } else {
                         Image(systemName : "shippingbox")
                             .font(.system(size : 30))
@@ -130,6 +241,11 @@ struct APKInspectionView : View {
                             .textSelection(.enabled)
                         if let note = result.iconNote {
                             Text(note)
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        if result.iconData != nil {
+                            Text("长按图标可保存")
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
                         }
@@ -322,33 +438,6 @@ struct APKInspectionView : View {
         }
     }
 
-    private func actionsView(_ result : APKInspection) -> some View {
-        VStack(spacing : 10) {
-            Button {
-                UIPasteboard.general.string = result.summaryText
-                copied = true
-            } label : {
-                Label(copied ? "已复制摘要" : "复制摘要", systemImage : copied ? "checkmark.circle.fill" : "doc.on.doc")
-                    .frame(maxWidth : .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            if let iconData = result.iconData {
-                Button {
-                    shareItem = makeShareItem(data : iconData, name : "\(result.packageName)-icon.png")
-                } label : {
-                    Label("保存图标", systemImage : "square.and.arrow.down")
-                        .frame(maxWidth : .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-
-            Button("重新选择 APK") { showingImporter = true }
-                .buttonStyle(.bordered)
-        }
-    }
-
     private func featureChineseName(_ name : String) -> String {
         let map : [String : String] = [
             "android.hardware.camera": "摄像头",
@@ -378,11 +467,14 @@ struct APKInspectionView : View {
     private func inspect(_ url : URL) {
         isWorking = true
         copied = false
+        sourceURL = url
+        sourceBookmark = nil
         Task {
             let scoped = url.startAccessingSecurityScopedResource()
             defer {
                 if scoped { url.stopAccessingSecurityScopedResource() }
             }
+            sourceBookmark = try? url.bookmarkData(options : .withSecurityScope, includingResourceValuesForKeys : nil, relativeTo : nil)
             do {
                 let result = try await Task.detached(priority : .userInitiated) {
                     try APKInspector.inspect(url : url)
@@ -421,4 +513,86 @@ struct ShareSheet : UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller : UIActivityViewController, context : Context) {}
+}
+
+// MARK: - 另存为（重命名导出）
+
+struct ExportFileItem : Identifiable {
+    var id = UUID()
+    var url : URL
+}
+
+struct DocumentExportPicker : UIViewControllerRepresentable {
+    var url : URL
+    var onFinish : () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onFinish : onFinish)
+    }
+
+    func makeUIViewController(context : Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting : [url], asCopy : true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller : UIDocumentPickerViewController, context : Context) {}
+
+    final class Coordinator : NSObject, UIDocumentPickerDelegate {
+        var onFinish : () -> Void
+
+        init(onFinish : @escaping () -> Void) {
+            self.onFinish = onFinish
+        }
+
+        func documentPicker(_ controller : UIDocumentPickerViewController, didPickDocumentsAt urls : [URL]) {
+            onFinish()
+        }
+
+        func documentPickerWasCancelled(_ controller : UIDocumentPickerViewController) {
+            onFinish()
+        }
+    }
+}
+
+/// 文件名清洗：去掉路径非法字符与控制字符，保留空格等正常字符。
+func sanitizedFileNameComponent(_ value : String, fallback : String) -> String {
+    let illegal = CharacterSet(charactersIn : "/\\:*?\"<>|")
+    var result = ""
+    for scalar in value.unicodeScalars {
+        if illegal.contains(scalar) || CharacterSet.controlCharacters.contains(scalar) {
+            continue
+        }
+        result.unicodeScalars.append(scalar)
+    }
+    result = result.trimmingCharacters(in : .whitespacesAndNewlines)
+    while result.hasPrefix(".") { result.removeFirst() }
+    while result.hasSuffix(".") { result.removeLast() }
+    result = result.trimmingCharacters(in : .whitespacesAndNewlines)
+    return result.isEmpty ? fallback : result
+}
+
+/// 把原文件复制到临时目录并改名，供另存为导出；原文件不动。
+func makeRenamedCopy(bookmark : Data?, fallbackURL : URL?, fileName : String) throws -> URL {
+    var source : URL? = nil
+    if let bookmark {
+        var stale = false
+        source = try? URL(resolvingBookmarkData : bookmark, options : .withSecurityScope, relativeTo : nil, bookmarkDataIsStale : &stale)
+    }
+    if source == nil { source = fallbackURL }
+    guard let source else {
+        throw InspectError.readFailed("原文件已不可访问，请重新选择文件后再另存为。")
+    }
+    let scoped = source.startAccessingSecurityScopedResource()
+    defer {
+        if scoped { source.stopAccessingSecurityScopedResource() }
+    }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AppIDManagerExport", isDirectory : true)
+    try FileManager.default.createDirectory(at : directory, withIntermediateDirectories : true)
+    let destination = directory.appendingPathComponent(fileName)
+    if FileManager.default.fileExists(atPath : destination.path) {
+        try FileManager.default.removeItem(at : destination)
+    }
+    try FileManager.default.copyItem(at : source, to : destination)
+    return destination
 }

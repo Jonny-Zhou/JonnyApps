@@ -2,11 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: RegistrationStore
-    @Environment(\.openURL) private var openURL
     @AppStorage("appIDLimit") private var limit: Int = 10
 
     @State private var showingClearConfirm = false
-    @State private var classicFailed = false
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
@@ -28,20 +26,6 @@ struct SettingsView: View {
                                 Text("免费 Apple ID 是 10 个/周。付费开发者账号没有这个限制，可以调大。")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                            }
-                        }
-
-                        GlassCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Label("快捷入口", systemImage: "arrow.up.forward.app")
-                                    .font(.headline)
-                                Button {
-                                    openClassic()
-                                } label: {
-                                    Label("打开 AltStore Classic", systemImage: "arrow.up.forward.square")
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.borderedProminent)
                             }
                         }
 
@@ -80,20 +64,6 @@ struct SettingsView: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("这只删本机记录，不影响已注册的 App ID。")
-            }
-            .alert("打不开 Classic", isPresented: $classicFailed) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text("没有检测到 AltStore Classic，或者它没有响应跳转。")
-            }
-        }
-    }
-
-    private func openClassic() {
-        guard let url = URL(string: "altstore-classic://") else { return }
-        openURL(url) { success in
-            if !success {
-                classicFailed = true
             }
         }
     }

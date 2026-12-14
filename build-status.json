@@ -4,12 +4,12 @@
     {
       "id": "lc-3.8.15.115",
       "name": "LiveContainer 3.8.15.115",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "双 IPA 构建完成，发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "lc-release 已发布并验证；release 资产待网页端补传",
       "startedAt": "2026-12-14T19:55:57Z",
-      "updatedAt": "2026-12-14T20:02:34Z",
-      "state": "running"
+      "updatedAt": "2026-12-14T20:04:12Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.42",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T20:02:34Z"
+  "updatedAt": "2026-12-14T20:04:12Z"
 }

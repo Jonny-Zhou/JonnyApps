@@ -94,7 +94,8 @@
           "localizedDescription": "MimicStore 0.2.1：扩展检测改用 PlugIns 文件存在性，修复编译",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
           "size": 804570,
-          "minOSVersion": "17.0"
+          "minOSVersion": "17.0",
+          "versionDate": "2026-12-14T09:38:48Z"
         },
         {
           "version": "0.2.0",
@@ -103,7 +104,8 @@
           "localizedDescription": "发布脚本同步更新源描述，避免旧文案残留",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
           "size": 802886,
-          "minOSVersion": "17.0"
+          "minOSVersion": "17.0",
+          "versionDate": "2026-12-14T09:19:11Z"
         },
         {
           "version": "0.1.0",
@@ -112,7 +114,8 @@
           "localizedDescription": "修复 MimicStore 图标集配置，生成 Assets.car",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
           "size": 212720,
-          "minOSVersion": "17.0"
+          "minOSVersion": "17.0",
+          "versionDate": "2026-12-14T08:10:00Z"
         }
       ],
       "name": "MimicStore",

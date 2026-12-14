@@ -236,17 +236,17 @@
       "screenshotURLs": [],
       "category": "utilities",
       "version": "2.0.0.32",
-      "versionDate": "2026-12-14T12:24:56Z",
-      "versionDescription": "2.0.0.32：大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影",
+      "versionDate": "2026-12-14T12:27:08Z",
+      "versionDescription": "大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 11443633,
+      "size": 11381356,
       "versions": [
         {
           "version": "2.0.0.32",
-          "date": "2026-12-14T12:24:56Z",
-          "localizedDescription": "2.0.0.32：大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影",
+          "date": "2026-12-14T12:27:08Z",
+          "localizedDescription": "大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影。",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 11443633,
+          "size": 11381356,
           "minOSVersion": "17.0"
         },
         {
@@ -262,13 +262,6 @@
           "size": 11440890,
           "localizedDescription": "多任务切换器滑动时卡片改用静态画面、更顺滑，个别卡片只有图标没有名称的问题已修复；大文件夹里的图标按格子平分排版，装不下的应用收进最后一格的缩略图；拖图标时用第二根手指划桌面就能换页，不用再贴屏幕边缘等",
           "date": "2026-12-14T11:39:01Z"
-        },
-        {
-          "version": "2.0.0.29",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 11367353,
-          "localizedDescription": "桌面图标可以自由放置了：拖到空格就停在空格，拖到图标上会把图标挤开，新装的应用落在第一个空格；大文件夹只保留 1×1、2×2、4×2、4×4，旧的 1×2、2×1 自动变 2×2，文件夹里的图标从顶部排起；多任务切换器滑动更顺（掉帧专项优化）；在切换器里切后台再回来，等画面重连好再显示，不再黑闪自动打开应用",
-          "date": "2026-12-14T11:15:14Z"
         }
       ]
     }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.41",
+      "name": "zContainer 2.0.0.41",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "本地构建完成，正在发布",
+      "startedAt": "2026-12-14T18:32:01Z",
+      "updatedAt": "2026-12-14T18:48:04Z",
+      "state": "running"
+    },
+    {
       "id": "lc-3.8.15.114",
       "name": "LiveContainer 3.8.15.114",
       "stage": "编译中",
@@ -9,16 +19,6 @@
       "detail": "适配 ZC 流水线到 LC：写 env/build/assemble 脚本",
       "startedAt": "2026-12-14T18:36:42Z",
       "updatedAt": "2026-12-14T18:42:20Z",
-      "state": "running"
-    },
-    {
-      "id": "zc-2.0.0.41",
-      "name": "zContainer 2.0.0.41",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "桌面小组件四件已落地，开始本地构建",
-      "startedAt": "2026-12-14T18:32:01Z",
-      "updatedAt": "2026-12-14T18:36:05Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T18:42:20Z"
+  "updatedAt": "2026-12-14T18:48:04Z"
 }

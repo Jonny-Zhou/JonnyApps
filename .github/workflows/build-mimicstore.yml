@@ -143,11 +143,17 @@ jobs:
           BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
           echo "version=$VERSION build=$BUILD bundle=$BID"
           [ "$BID" = "com.jonny.mimicstore" ] || { echo "::error::Unexpected bundle ID $BID"; exit 1; }
+          # 版本号体系（与 ZC 一致）：0.3.<累计构建数>，CFBundleVersion 必须等于完整版本号，
+          # 源 JSON 不写 buildVersion，SideStore 才不会显示括号构建号。
+          [ "$VERSION" = "$BUILD" ] || { echo "::error::CFBundleVersion $BUILD != version $VERSION"; exit 1; }
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST")
           [ "$DISPLAY_NAME" = "MimicStore" ] || { echo "::error::CFBundleDisplayName is $DISPLAY_NAME"; exit 1; }
           [ -d "$APP/PlugIns/LiveProcess.appex" ] || { echo "::error::Missing LiveProcess.appex"; exit 1; }
           LP_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
           [ "$LP_BID" = "com.jonny.mimicstore.LiveProcess" ] || { echo "::error::LiveProcess BID is $LP_BID"; exit 1; }
+          LP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          LP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          [ "$LP_VERSION" = "$VERSION" ] && [ "$LP_BUILD" = "$VERSION" ] || { echo "::error::LiveProcess version $LP_VERSION ($LP_BUILD) != $VERSION"; exit 1; }
           [ -f "$APP/PlugIns/LiveProcess.appex/LiveProcess" ] || { echo "::error::Missing LiveProcess executable"; exit 1; }
           # 扩展点必须是可 provisioning 的真实扩展点（与 LC 一致的 ar.viewer 通道）；
           # 写错通道会被 installd 拒绝、SideStore 安装静默消失。
@@ -271,10 +277,12 @@ jobs:
               }
               src.setdefault("apps", []).append(entry)
 
-          versions = [v for v in entry.get("versions", []) if v.get("version") != version]
+          # 版本号体系（与 ZC 一致）：0.3.<累计构建数>，源 JSON 不写 buildVersion
+          # （SideStore 只要 buildVersion 非空就显示括号构建号）；旧条目的 buildVersion 一并剥掉。
+          versions = [{k: v for k, v in ver.items() if k != "buildVersion"}
+                      for ver in entry.get("versions", []) if ver.get("version") != version]
           versions.insert(0, {
               "version": version,
-              "buildVersion": build,
               "date": now,
               "localizedDescription": desc,
               "downloadURL": url,
@@ -297,5 +305,5 @@ jobs:
           print("apps.json updated:", version, build, size)
           PY
           git add apps.json MimicStore.ipa mimic-icon.png
-          git commit -m "发布 MimicStore ${VERSION} (${BUILD})" || echo "no changes"
+          git commit -m "发布 MimicStore ${VERSION}" || echo "no changes"
           git push origin release

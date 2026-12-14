@@ -4,11 +4,11 @@
     {
       "id": "zc-2.0.0.42",
       "name": "zContainer 2.0.0.42",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "构建完成，推送源码与发布",
+      "stage": "验证中",
+      "percent": 96,
+      "detail": "已发布，验证远端一致性",
       "startedAt": "2026-12-14T19:21:08Z",
-      "updatedAt": "2026-12-14T19:42:21Z",
+      "updatedAt": "2026-12-14T19:43:58Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T19:42:21Z"
+  "updatedAt": "2026-12-14T19:43:58Z"
 }

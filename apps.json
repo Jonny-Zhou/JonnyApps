@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.11",
+          "date": "2026-12-14T15:36:31Z",
+          "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 3141208,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.10",
           "date": "2026-12-14T12:35:25Z",
           "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
@@ -122,11 +130,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.10",
-      "versionDate": "2026-12-14T12:35:25Z",
-      "versionDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
+      "version": "0.3.11",
+      "versionDate": "2026-12-14T15:36:31Z",
+      "versionDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 801119,
+      "size": 3141208,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

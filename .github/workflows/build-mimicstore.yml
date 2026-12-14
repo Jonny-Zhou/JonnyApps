@@ -93,6 +93,7 @@ jobs:
       - name: Ad-hoc sign
         run: |
           codesign --force --sign - --timestamp=none Payload/MimicStore.app/PlugIns/LaunchAppExtension.appex
+          codesign --force --sign - --timestamp=none Payload/MimicStore.app/PlugIns/LiveProcess.appex
           codesign --force --sign - --timestamp=none Payload/MimicStore.app
           codesign --verify --strict Payload/MimicStore.app
           codesign -dv Payload/MimicStore.app 2>&1 | head -n 12
@@ -112,6 +113,10 @@ jobs:
           [ -d "$APP/PlugIns/LaunchAppExtension.appex" ] || { echo "::error::Missing LaunchAppExtension.appex"; exit 1; }
           EXT_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LaunchAppExtension.appex/Info.plist")
           [ "$EXT_BID" = "com.jonny.mimicstore.LaunchAppExtension" ] || { echo "::error::Extension BID is $EXT_BID"; exit 1; }
+          [ -d "$APP/PlugIns/LiveProcess.appex" ] || { echo "::error::Missing LiveProcess.appex"; exit 1; }
+          LP_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          [ "$LP_BID" = "com.jonny.mimicstore.LiveProcess" ] || { echo "::error::LiveProcess BID is $LP_BID"; exit 1; }
+          [ -f "$APP/PlugIns/LiveProcess.appex/LiveProcess" ] || { echo "::error::Missing LiveProcess executable"; exit 1; }
           [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
           [ -f "$APP/AppIcon60x60@3x.png" ] || { echo "::error::Missing loose AppIcon60x60@3x.png"; exit 1; }
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")
@@ -218,7 +223,7 @@ jobs:
               entry = {
                   "bundleIdentifier": "com.jonny.mimicstore",
                   "developerName": "Jonny",
-                  "localizedDescription": "仿巨魔商店的应用安装与管理面板：源管理下载、IPA 导入、应用列表管理，安装后可为应用创建桌面图标。客体运行时分期接入中。",
+                  "localizedDescription": "仿巨魔商店的应用安装与管理面板：源管理下载、IPA 导入、应用列表管理，安装后可为应用创建桌面图标。客体运行时已接通（LiveProcess 独立进程 + JIT-less 签名），应用可直接打开运行。",
                   "tintColor": "#5AC8FA",
                   "screenshotURLs": [],
                   "category": "utilities",

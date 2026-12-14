@@ -1,4 +1,23 @@
+//
+//  SourcesView.swift
+//  MimicStore
+//
+//  MimicStore — 以 TrollStore 式面板管理客体应用的容器
+//  Copyright (C) 2026 Jonny
+//
+//  This program is free software: you can redistribute it and/or modify
+//  it under the terms of the GNU Affero General Public License as published by
+//  the Free Software Foundation, either version 3 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU Affero General Public License for more details.
+//
+
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - 源管理
 
@@ -140,24 +159,306 @@ struct SourceAppsView: View {
 struct SettingsView: View {
     @EnvironmentObject var store: MimicStoreStore
 
+    // 证书状态
+    @State private var hasCert = false
+    @State private var certTeam: String?
+    @State private var certExpiry: Date?
+    @State private var certName: String?
+
+    // 导入流程
+    @State private var showImporter = false
+    @State private var pendingCertData: Data?
+    @State private var showPasswordAlert = false
+    @State private var passwordInput = ""
+
+    @State private var isWorking = false
+    @State private var notice: String?
+    @State private var showLog = false
+    @State private var logText = ""
+
+    private var versionText: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0"
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                Section("证书与签名") {
+                    if hasCert {
+                        LabeledContent("状态", value: "已导入")
+                        if let certTeam, !certTeam.isEmpty {
+                            LabeledContent("团队", value: certTeam)
+                        }
+                        if let certName, !certName.isEmpty {
+                            LabeledContent("证书", value: certName)
+                        }
+                        if let certExpiry {
+                            LabeledContent("过期时间",
+                                           value: certExpiry.formatted(date: .abbreviated, time: .shortened))
+                        }
+                        if certTeam == nil {
+                            Text("证书已保存但无法解析，密码可能不对，请重新导入。")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                    } else {
+                        LabeledContent("状态", value: "未导入")
+                        Text("打开应用前需要签名证书。导入与 SideStore 相同的 P12 证书即可。")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("导入证书（.p12）", systemImage: "key")
+                    }
+                    Button {
+                        Task { await importFromSideStore() }
+                    } label: {
+                        Label("从 SideStore 导入", systemImage: "arrow.down.doc")
+                    }
+                    Button {
+                        Task { await resignAll() }
+                    } label: {
+                        Label("重新签名全部应用", systemImage: "signature")
+                    }
+                    Button {
+                        logText = SignLog.readAll()
+                        showLog = true
+                    } label: {
+                        Label("查看签名日志", systemImage: "doc.text")
+                    }
+                    if hasCert {
+                        Button(role: .destructive) {
+                            CertificateStore.clear()
+                            refreshCertStatus()
+                            notice = "证书已删除。已签名的应用不受影响，新安装的应用将标记为待签名。"
+                        } label: {
+                            Label("删除证书", systemImage: "trash")
+                        }
+                    }
+                    if isWorking {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("处理中…").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Section("运行状态") {
+                    LabeledContent("正在运行", value: "\(store.runningIDs.count) 个应用")
+                    LabeledContent("待签名", value: "\(store.needsSignIDs.count) 个应用")
+                }
+
                 Section("关于") {
-                    LabeledContent("版本", value: "0.1.0（原型）")
+                    LabeledContent("版本", value: versionText)
                     LabeledContent("已安装应用", value: "\(store.apps.count) 个")
                     LabeledContent("订阅源", value: "\(store.sources.count) 个")
                 }
-                Section("当前阶段") {
-                    Text("原型期：安装面板、IPA 导入、源下载、数据文件夹与桌面图标意图已就绪。客体运行时（打开/关闭应用、模块注入）是下一阶段，接入后应用即可真正运行。")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
                 Section("数据位置") {
-                    Text("应用包与数据在「文件」App 的 MimicStore/Apps 文件夹下，可直接查看与备份。")
+                    Text("应用包与数据在「文件」App 的 MimicStore/Apps 文件夹下，可直接查看与备份。全局模块放在 MimicStore/Tweaks，单个应用的模块放在其 Apps/<编号>/Tweaks 里。")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("设置")
+            .onAppear { refreshCertStatus() }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data,
+                                      UTType(filenameExtension: "pfx") ?? .data],
+                allowsMultipleSelection: false
+            ) { result in
+                handleCertPick(result)
+            }
+            .alert("输入证书密码", isPresented: $showPasswordAlert) {
+                SecureField("P12 密码", text: $passwordInput)
+                Button("导入") {
+                    let data = pendingCertData
+                    let password = passwordInput
+                    passwordInput = ""
+                    pendingCertData = nil
+                    if let data {
+                        Task { await importCertificate(data: data, password: password) }
+                    }
+                }
+                Button("取消", role: .cancel) {
+                    passwordInput = ""
+                    pendingCertData = nil
+                }
+            } message: {
+                Text("密码只保存在本机 App Group 里，用于给客体应用签名。")
+            }
+            .alert("提示", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(notice ?? "")
+            }
+            .sheet(isPresented: $showLog) {
+                NavigationStack {
+                    ScrollView {
+                        Text(logText.isEmpty ? "（暂无签名日志）" : logText)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                    }
+                    .navigationTitle("签名日志")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            ShareLink(item: logText) {
+                                Image(systemName: "square.and.arrow.up")
+                            }
+                        }
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("完成") { showLog = false }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    // MARK: 证书操作
+
+    private func refreshCertStatus() {
+        if let info = CertificateStore.info() {
+            hasCert = true
+            certTeam = info.team
+            certExpiry = info.expiry
+            certName = info.name
+        } else if CertificateStore.hasCertificate {
+            hasCert = true
+            certTeam = nil
+            certExpiry = nil
+            certName = nil
+        } else {
+            hasCert = false
+            certTeam = nil
+            certExpiry = nil
+            certName = nil
+        }
+    }
+
+    private func handleCertPick(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                pendingCertData = try Data(contentsOf: url)
+                showPasswordAlert = true
+            } catch {
+                notice = "读取证书文件失败：\(error.localizedDescription)"
+            }
+        case .failure(let error):
+            notice = "选择证书失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func importCertificate(data: Data, password: String) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let dict = try MimicSigner.certificateInfo(forData: data, password: password)
+            CertificateStore.save(data: data, password: password)
+            refreshCertStatus()
+            let team = dict["team"] as? String ?? ""
+            let test = await testSignCertificate()
+            notice = "证书导入成功\(team.isEmpty ? "" : "（团队 \(team)）")。\(test)"
+        } catch {
+            notice = "导入失败：\(error.localizedDescription)"
+        }
+    }
+
+    /// 测试签名：把宿主可执行文件拷到临时目录签名并校验，确认证书真的可用。
+    private func testSignCertificate() async -> String {
+        guard let cert = CertificateStore.load(),
+              let executable = Bundle.main.executableURL else {
+            return "无法做测试签名。"
+        }
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent("MimicSignTest-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: temp) }
+        do {
+            try fm.copyItem(at: executable, to: temp)
+        } catch {
+            return "测试签名准备失败：\(error.localizedDescription)"
+        }
+        let signed: Bool = await withCheckedContinuation { continuation in
+            MimicSigner.signFiles(
+                at: [temp], identityData: cert.data, password: cert.password,
+                identifier: Bundle.main.bundleIdentifier ?? "com.jonny.mimicstore",
+                log: { message in SignLog.append(message) },
+                completion: { success, _ in continuation.resume(returning: success) })
+        }
+        if signed && MimicSigner.verifyFile(at: temp) {
+            SignLog.append("证书测试签名并校验通过")
+            return "测试签名并校验通过，证书可用。"
+        }
+        SignLog.append("证书测试签名未通过校验")
+        return "证书已保存，但测试签名校验未通过，请查看签名日志。"
+    }
+
+    /// 从 SideStore 的共享容器里找 P12 证书并导入（密码读 SideStore 的组 defaults）。
+    private func importFromSideStore() async {
+        isWorking = true
+        defer { isWorking = false }
+        let fm = FileManager.default
+        guard let groupID = MimicSigner.resolvedGroupID(containing: "SideStore"),
+              let container = fm.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
+            notice = "没找到 SideStore 的共享容器：请确认 SideStore 已安装，且 MimicStore 与它用同一签名团队安装。"
+            return
+        }
+
+        // 在容器里浅层搜索 .p12/.pfx（深度不超过 4 层）。
+        var candidates: [URL] = []
+        if let enumerator = fm.enumerator(at: container, includingPropertiesForKeys: nil) {
+            for case let url as URL in enumerator {
+                let depth = url.pathComponents.count - container.pathComponents.count
+                if depth > 4 { enumerator.skipDescendants() }
+                let ext = url.pathExtension.lowercased()
+                if ext == "p12" || ext == "pfx" { candidates.append(url) }
+            }
+        }
+        guard !candidates.isEmpty else {
+            notice = "SideStore 容器里没找到 .p12 证书文件，请改用手动导入。"
+            return
+        }
+
+        // 密码候选：SideStore 组 defaults 与标准 defaults 里的常见键，外加空密码。
+        var passwords: [String] = []
+        let suites = [UserDefaults(suiteName: groupID), UserDefaults.standard]
+        for suite in suites {
+            for key in ["certificatePassword", "LCCertificatePassword"] {
+                if let value = suite?.string(forKey: key), !passwords.contains(value) {
+                    passwords.append(value)
+                }
+            }
+        }
+        passwords.append("")
+
+        for url in candidates {
+            guard let data = try? Data(contentsOf: url) else { continue }
+            for password in passwords {
+                if (try? MimicSigner.certificateInfo(forData: data, password: password)) != nil {
+                    CertificateStore.save(data: data, password: password)
+                    refreshCertStatus()
+                    let test = await testSignCertificate()
+                    notice = "已从 SideStore 导入证书（\(url.lastPathComponent)）。\(test)"
+                    return
+                }
+            }
+        }
+        notice = "在 SideStore 里找到了证书文件，但密码对不上（SideStore 保存的密码读不到），请改用手动导入并输入密码。"
+    }
+
+    private func resignAll() async {
+        isWorking = true
+        defer { isWorking = false }
+        await store.resignAllApps()
+        notice = store.needsSignIDs.isEmpty
+            ? "重新签名完成，全部应用签名有效。"
+            : "重新签名完成，仍有 \(store.needsSignIDs.count) 个应用待签名，详情见签名日志。"
     }
 }

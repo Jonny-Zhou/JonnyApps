@@ -29,8 +29,11 @@ struct MimicAppQuery: EntityQuery {
     }
 
     static func loadIndex() -> [MimicAppEntity] {
-        guard let groupURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.jonny.mimicstore") else { return [] }
+        let groupURL = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: MimicAppGroupResolver.resolvedGroupID())
+            ?? FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: MimicAppGroupResolver.declaredGroupID)
+        guard let groupURL else { return [] }
         let file = groupURL.appendingPathComponent("mimicstore-index.json")
         guard let data = try? Data(contentsOf: file),
               let entries = try? JSONDecoder().decode([IndexEntry].self, from: data) else { return [] }
@@ -54,13 +57,68 @@ struct OpenMimicAppIntent: AppIntent {
     var app: MimicAppEntity
 
     func perform() async throws -> some IntentResult {
-        // 宿主经 URL scheme 接收目标应用；第 1 期起直接拉起客体进程。
-        if let url = URL(string: "mimicstore://open/\(app.id)") {
-            await MainActor.run {
-                // AppIntents 扩展内打开宿主 URL
-                _ = url
-            }
+        // openAppWhenRun 拉起宿主后，宿主在 scenePhase 变 active 时读这份待启动请求。
+        // 解析组与声明组都写一份：SideStore 重签改写 group ID 后，解析组才是真共享容器，
+        // 声明组兜底未重签场景；宿主按「解析组优先」读取并清除。
+        let resolved = MimicAppGroupResolver.resolvedGroupID()
+        let candidates = resolved == MimicAppGroupResolver.declaredGroupID
+            ? [resolved]
+            : [resolved, MimicAppGroupResolver.declaredGroupID]
+        let now = Date().timeIntervalSince1970
+
+        for groupID in candidates {
+            guard let defaults = UserDefaults(suiteName: groupID) else { continue }
+            defaults.set(app.id, forKey: MimicAppGroupResolver.pendingLaunchAppIDKey)
+            defaults.set(now, forKey: MimicAppGroupResolver.pendingLaunchAtKey)
+            defaults.synchronize()
         }
         return .result()
+    }
+}
+
+// MARK: - App Group 解析（SideStore 重签会改写 group ID）
+
+@_silgen_name("SecTaskCreateFromSelf")
+private func mimicSecTaskCreateFromSelf(_ allocator: UnsafeRawPointer?) -> UnsafeMutableRawPointer?
+
+@_silgen_name("SecTaskCopyValueForEntitlement")
+private func mimicSecTaskCopyValueForEntitlement(
+    _ task: UnsafeMutableRawPointer,
+    _ entitlement: CFString,
+    _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?
+) -> Unmanaged<CFTypeRef>?
+
+enum MimicAppGroupResolver {
+    static let declaredGroupID = "group.com.jonny.mimicstore"
+    static let pendingLaunchAppIDKey = "MimicPendingLaunchAppID"
+    static let pendingLaunchAtKey = "MimicPendingLaunchAt"
+
+    /// 读自身 entitlements 里的 application-groups，取真正被授权的 group；
+    /// 读不到或容器不存在时退回声明值。
+    static func resolvedGroupID() -> String {
+        if let group = entitlementGroupID(),
+           FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+            return group
+        }
+        return declaredGroupID
+    }
+
+    private static func entitlementGroupID() -> String? {
+        guard let taskPtr = mimicSecTaskCreateFromSelf(nil) else { return nil }
+        let task = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeUnretainedValue()
+        defer { CFRelease(task) }
+
+        var error: Unmanaged<CFError>?
+        guard let value = mimicSecTaskCopyValueForEntitlement(
+            taskPtr,
+            "com.apple.security.application-groups" as CFString,
+            &error
+        )?.takeRetainedValue() else {
+            error?.release()
+            return nil
+        }
+
+        let groups = (value as? NSArray)?.compactMap { $0 as? String } ?? []
+        return groups.first(where: { $0.contains("mimicstore") }) ?? groups.first
     }
 }

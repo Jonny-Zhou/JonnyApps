@@ -1,9 +1,29 @@
+//
+//  Store.swift
+//  MimicStore
+//
+//  MimicStore — 以 TrollStore 式面板管理客体应用的容器
+//  Copyright (C) 2026 Jonny
+//
+//  This program is free software: you can redistribute it and/or modify
+//  it under the terms of the GNU Affero General Public License as published by
+//  the Free Software Foundation, either version 3 of the License, or
+//  (at your option) any later version.
+//
+//  This program is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+//  GNU Affero General Public License for more details.
+//
+
+import Combine
 import Foundation
 import UIKit
 
 /// MimicStore 的客体登记与安装管线。
 /// 客体包落在 Documents/Apps/<uuid>/Payload/（文件 App 可见），
 /// 精简索引同步到 App Group 供 LaunchAppExtension 读取。
+/// 0.2.0 起接入 LiveGuestEngine：安装后签名、打开/关闭客体、运行状态镜像。
 @MainActor
 final class MimicStoreStore: ObservableObject {
     static let appGroupID = "group.com.jonny.mimicstore"
@@ -12,19 +32,82 @@ final class MimicStoreStore: ObservableObject {
     @Published var sources: [SubscribedSource] = []
     @Published var busyMessage: String?
 
-    let engine: GuestEngine = PrototypeGuestEngine()
+    /// 引擎运行状态的镜像（Combine 同步），界面直接读这里。
+    @Published var runningIDs: Set<UUID> = []
+    @Published var activeGuestID: UUID?
+    /// 签名未完成、等待补签的客体集合（持久化在 defaults "mimicstore-needs-sign"）。
+    @Published private(set) var needsSignIDs: Set<UUID> = []
+
+    let engine = LiveGuestEngine()
 
     private let fm = FileManager.default
+    private var cancellables = Set<AnyCancellable>()
+    private let needsSignKey = "mimicstore-needs-sign"
 
     var documentsURL: URL {
         fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
     var appsRootURL: URL { documentsURL.appendingPathComponent("Apps", isDirectory: true) }
-    var groupURL: URL? { fm.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID) }
+    var tweaksURL: URL { documentsURL.appendingPathComponent("Tweaks", isDirectory: true) }
+    var groupURL: URL? {
+        fm.containerURL(forSecurityApplicationGroupIdentifier: MimicSigner.resolvedAppGroupID())
+            ?? fm.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID)
+    }
 
     init() {
+        loadNeedsSign()
         loadApps()
         loadSources()
+        try? fm.createDirectory(at: tweaksURL, withIntermediateDirectories: true)
+        bindEngine()
+        // 启动时校验全部客体签名，失效的自动重签（见签名日志）。
+        Task {
+            await engine.verifyAndRepairSignatures(apps: apps)
+            refreshNeedsSignFromEngine()
+        }
+    }
+
+    private func bindEngine() {
+        engine.$runningIDs
+            .sink { [weak self] value in
+                MainActor.assumeIsolated { self?.runningIDs = value }
+            }
+            .store(in: &cancellables)
+        engine.$activeGuestID
+            .sink { [weak self] value in
+                MainActor.assumeIsolated { self?.activeGuestID = value }
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - 待签名登记
+
+    func needsSign(app: MimicApp) -> Bool {
+        needsSignIDs.contains(app.id)
+    }
+
+    private func loadNeedsSign() {
+        let stored = UserDefaults.standard.stringArray(forKey: needsSignKey) ?? []
+        needsSignIDs = Set(stored.compactMap { UUID(uuidString: $0) })
+    }
+
+    private func persistNeedsSign() {
+        UserDefaults.standard.set(needsSignIDs.map { $0.uuidString }, forKey: needsSignKey)
+    }
+
+    private func setNeedsSign(_ id: UUID, _ flag: Bool) {
+        if flag { needsSignIDs.insert(id) } else { needsSignIDs.remove(id) }
+        persistNeedsSign()
+    }
+
+    /// 按引擎的实际校验结果刷新待签名集合（重签后调用）。
+    func refreshNeedsSignFromEngine() {
+        var refreshed = Set<UUID>()
+        for app in apps where engine.needsSigning(app: app) {
+            refreshed.insert(app.id)
+        }
+        needsSignIDs = refreshed
+        persistNeedsSign()
     }
 
     // MARK: - 索引持久化
@@ -63,10 +146,16 @@ final class MimicStoreStore: ObservableObject {
     func dataFolderURL(for app: MimicApp) -> URL {
         documentsURL.appendingPathComponent(app.dataRelativePath)
     }
+    func tweaksURL(for app: MimicApp) -> URL {
+        appsRootURL.appendingPathComponent(app.id.uuidString, isDirectory: true)
+            .appendingPathComponent("Tweaks", isDirectory: true)
+    }
 
     // MARK: - 安装
 
     /// 从 IPA 文件安装。sourceName 为来源源名称（文件导入传 nil）。
+    /// 签名在登记前尝试：没证书或签名失败时照样登记，标记待签名，
+    /// 等导入证书后在打开前补签（或设置页一键重签）。
     func installIPA(at fileURL: URL, sourceName: String?) async throws -> MimicApp {
         busyMessage = "正在安装…"
         defer { busyMessage = nil }
@@ -100,6 +189,8 @@ final class MimicStoreStore: ObservableObject {
         try fm.createDirectory(at: payloadDir, withIntermediateDirectories: true)
         try fm.createDirectory(at: appRoot.appendingPathComponent("Data", isDirectory: true),
                                withIntermediateDirectories: true)
+        try? fm.createDirectory(at: appRoot.appendingPathComponent("Tweaks", isDirectory: true),
+                                withIntermediateDirectories: true)
 
         // 解包 Payload/<App>.app/** （跳过 __MACOSX 等杂项）
         var totalSize: Int64 = 0
@@ -108,7 +199,7 @@ final class MimicStoreStore: ObservableObject {
             totalSize += Int64(entry.uncompressedSize)
         }
 
-        // 图标：散装 PNG 优先（Assets.car 提取在第 1 期补，见 PLAN.md）
+        // 图标：散装 PNG 优先（Assets.car 提取后续补，见 PLAN.md）
         if let iconData = extractIcon(zip: zip, bundleName: String(bundleName), plist: plist) {
             try? iconData.write(to: appRoot.appendingPathComponent("icon.png"), options: .atomic)
         }
@@ -119,8 +210,15 @@ final class MimicStoreStore: ObservableObject {
             installedAt: Date(), sourceName: sourceName,
             appBundleName: String(bundleName), sizeBytes: totalSize)
 
-        // 签名管线（原型期为空转，第 1 期接 ZSign）
-        try await engine.sign(appBundleAt: appBundleURL(for: app))
+        // 签名管线：成功清掉待签名标记；失败不阻断登记，留待补签。
+        do {
+            busyMessage = "正在签名 \(name)…"
+            try await engine.sign(appBundleAt: appBundleURL(for: app))
+            setNeedsSign(id, false)
+        } catch {
+            setNeedsSign(id, true)
+            SignLog.append("安装 \(name)：签名未完成（\(error.localizedDescription)），已登记为待签名")
+        }
 
         if let existing, let idx = apps.firstIndex(of: existing) {
             apps[idx] = app
@@ -130,6 +228,26 @@ final class MimicStoreStore: ObservableObject {
         apps.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         persist()
         return app
+    }
+
+    /// 从直链下载 IPA 并安装。
+    func installFromLink(urlString: String) async throws -> MimicApp {
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw InstallError.badSourceURL
+        }
+        busyMessage = "正在下载…"
+        defer { busyMessage = nil }
+        let (tempURL, response) = try await URLSession.shared.download(from: url)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw InstallError.downloadFailed("服务器返回 \(http.statusCode)")
+        }
+        let ipaURL = fm.temporaryDirectory.appendingPathComponent("mimic-\(UUID().uuidString).ipa")
+        try? fm.removeItem(at: ipaURL)
+        try fm.moveItem(at: tempURL, to: ipaURL)
+        defer { try? fm.removeItem(at: ipaURL) }
+        return try await installIPA(at: ipaURL, sourceName: nil)
     }
 
     private func extractIcon(zip: ZipArchive, bundleName: String, plist: [String: Any]) -> Data? {
@@ -157,9 +275,61 @@ final class MimicStoreStore: ObservableObject {
         return nil
     }
 
+    // MARK: - 运行控制（界面动作）
+
+    /// 打开客体：待签名时先补签（无证书直接抛错引导去设置页导入）。
+    func launchApp(_ app: MimicApp) async throws {
+        if needsSign(app: app) {
+            guard engine.hasCertificate else {
+                throw LiveGuestEngineError.noCertificate
+            }
+            busyMessage = "正在签名 \(app.name)…"
+            defer { busyMessage = nil }
+            try await engine.sign(appBundleAt: appBundleURL(for: app))
+            setNeedsSign(app.id, false)
+        }
+        busyMessage = "正在打开 \(app.name)…"
+        defer { busyMessage = nil }
+        try await engine.launch(app: app)
+    }
+
+    func terminateApp(_ app: MimicApp) async throws {
+        try await engine.terminate(app: app)
+    }
+
+    /// 显示客体界面：运行中直接切前台，未运行走完整启动流程。
+    func showGuest(_ app: MimicApp) {
+        if engine.isRunning(app: app) {
+            engine.bringToFront(app: app)
+        } else {
+            Task { try? await launchApp(app) }
+        }
+    }
+
+    /// 隐藏客体界面（进程继续运行）。
+    func hideGuest() {
+        engine.backgroundActiveGuest()
+    }
+
+    func hostViewController(for app: MimicApp) -> UIViewController? {
+        engine.hostViewController(for: app.id)
+    }
+
+    /// 重新签名全部应用（设置页按钮）：校验 + 补签后刷新待签名集合。
+    func resignAllApps() async {
+        busyMessage = "正在重新签名…"
+        defer { busyMessage = nil }
+        await engine.verifyAndRepairSignatures(apps: apps)
+        refreshNeedsSignFromEngine()
+    }
+
     // MARK: - 卸载
 
     func uninstall(app: MimicApp) {
+        if engine.isRunning(app: app) {
+            Task { try? await engine.terminate(app: app) }
+        }
+        setNeedsSign(app.id, false)
         let appRoot = appsRootURL.appendingPathComponent(app.id.uuidString)
         try? fm.removeItem(at: appRoot)
         apps.removeAll { $0.id == app.id }
@@ -231,12 +401,14 @@ enum InstallError: Error, LocalizedError {
     case noAppBundle
     case badInfoPlist
     case badSourceURL
+    case downloadFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .noAppBundle: return "IPA 里找不到应用包（Payload/*.app）"
         case .badInfoPlist: return "应用包的 Info.plist 无法解析"
         case .badSourceURL: return "源地址或下载地址无效"
+        case .downloadFailed(let detail): return "下载失败：\(detail)"
         }
     }
 }

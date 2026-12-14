@@ -1,18 +1,28 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var store: MimicStoreStore
 
     var body: some View {
-        TabView {
-            AppListView()
-                .tabItem { Label("应用", systemImage: "square.grid.2x2") }
-            SourcesView()
-                .tabItem { Label("源管理", systemImage: "books.vertical") }
-            SettingsView()
-                .tabItem { Label("设置", systemImage: "gearshape") }
+        ZStack {
+            TabView {
+                AppListView()
+                    .tabItem { Label("应用", systemImage: "square.grid.2x2") }
+                SourcesView()
+                    .tabItem { Label("源管理", systemImage: "books.vertical") }
+                SettingsView()
+                    .tabItem { Label("设置", systemImage: "gearshape") }
+            }
+
+            if let guestID = store.activeGuestID {
+                GuestOverlayView(appID: guestID)
+                    .transition(.opacity.combined(with: .offset(y: 24)))
+                    .zIndex(1)
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: store.activeGuestID)
         .overlay(alignment: .bottom) {
             if let message = store.busyMessage {
                 HStack(spacing: 10) {
@@ -27,47 +37,124 @@ struct ContentView: View {
     }
 }
 
+// MARK: - 客体全屏层
+
+struct GuestOverlayView: View {
+    @EnvironmentObject var store: MimicStoreStore
+    let appID: UUID
+
+    @State private var errorText: String?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Group {
+                if let host = store.engine.hostViewController(for: appID) {
+                    GuestHostView(controller: host)
+                        .id(appID)
+                        .ignoresSafeArea()
+                } else {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                        Text("正在启动…").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(.systemBackground))
+                    .ignoresSafeArea()
+                }
+            }
+
+            HStack {
+                Button {
+                    store.hideGuest()
+                } label: {
+                    Label("返回", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    terminateActiveGuest()
+                } label: {
+                    Label("关闭应用", systemImage: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
+        .alert("出错了", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button("好", role: .cancel) {}
+        } message: { Text(errorText ?? "") }
+    }
+
+    private func terminateActiveGuest() {
+        guard let app = store.apps.first(where: { $0.id == appID }) else { return }
+        Task {
+            do {
+                try await store.terminateApp(app)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct GuestHostView: UIViewControllerRepresentable {
+    let controller: UIViewController
+
+    func makeUIViewController(context: Context) -> UIViewController { controller }
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
 // MARK: - 应用列表（TrollStore 式面板）
 
 struct AppListView: View {
     @EnvironmentObject var store: MimicStoreStore
+
+    @AppStorage("mimicDisplayMode") private var displayMode: Int = 1
+    @AppStorage("mimicLastListMode") private var lastListMode: Int = 1
+    @AppStorage("mimicLastGridMode") private var lastGridMode: Int = 3
+
     @State private var showImporter = false
+    @State private var showInstallMenu = false
+    @State private var showModeMenu = false
+    @State private var showLinkAlert = false
+    @State private var linkText = ""
     @State private var errorText: String?
     @State private var selectedApp: MimicApp?
+    @State private var homeGuideApp: MimicApp?
+    @State private var pendingUninstall: MimicApp?
+
+    private var isGridMode: Bool { displayMode >= 3 }
 
     var body: some View {
         NavigationStack {
             Group {
                 if store.apps.isEmpty {
-                    ContentUnavailableView {
-                        Label("还没有安装应用", systemImage: "app.dashed")
-                    } description: {
-                        Text("从源管理下载，或导入本地 IPA，应用会出现在这里。")
-                    } actions: {
-                        Button("导入 IPA") { showImporter = true }
-                    }
+                    emptyState
+                } else if isGridMode {
+                    gridContent
                 } else {
-                    List {
-                        Section {
-                            ForEach(store.apps) { app in
-                                Button { selectedApp = app } label: { AppRow(app: app) }
-                                    .buttonStyle(.plain)
-                                    .swipeActions(edge: .trailing) {
-                                        Button(role: .destructive) {
-                                            store.uninstall(app: app)
-                                        } label: { Label("卸载", systemImage: "trash") }
-                                    }
-                            }
-                        } header: {
-                            Text("已安装 \(store.apps.count) 个应用")
-                        }
-                    }
+                    listContent
                 }
             }
+            .animation(.easeInOut(duration: 0.25), value: displayMode)
             .navigationTitle("MimicStore")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showImporter = true } label: { Image(systemName: "plus") }
+                    HStack(spacing: 2) {
+                        modeButton
+                        plusButton
+                    }
                 }
             }
             .fileImporter(isPresented: $showImporter,
@@ -78,9 +165,283 @@ struct AppListView: View {
             .sheet(item: $selectedApp) { app in
                 AppDetailView(app: app)
             }
+            .sheet(item: $homeGuideApp) { app in
+                HomeIconGuideView(app: app)
+            }
+            .confirmationDialog("安装应用", isPresented: $showInstallMenu, titleVisibility: .visible) {
+                Button("通过 IPA 文件安装") { showImporter = true }
+                Button("通过链接安装") { showLinkAlert = true }
+                Button("取消", role: .cancel) {}
+            }
+            .confirmationDialog("显示方式", isPresented: $showModeMenu, titleVisibility: .visible) {
+                ForEach(1...5, id: \.self) { mode in
+                    Button {
+                        setMode(mode)
+                    } label: {
+                        Label(modeTitle(mode),
+                              systemImage: mode == displayMode ? "checkmark" : modeIcon(mode))
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .confirmationDialog("卸载 \(pendingUninstall?.name ?? "")？应用包与数据文件夹都会删除。",
+                                isPresented: Binding(get: { pendingUninstall != nil },
+                                                     set: { if !$0 { pendingUninstall = nil } }),
+                                titleVisibility: .visible) {
+                Button("卸载", role: .destructive) {
+                    if let app = pendingUninstall { uninstall(app) }
+                    pendingUninstall = nil
+                }
+                Button("取消", role: .cancel) { pendingUninstall = nil }
+            }
+            .alert("通过链接安装", isPresented: $showLinkAlert) {
+                TextField("IPA 下载链接", text: $linkText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                Button("安装") { installFromLink() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("粘贴 IPA 的直链，下载完成后自动安装。")
+            }
             .alert("出错了", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
                 Button("好", role: .cancel) {}
             } message: { Text(errorText ?? "") }
+            .onAppear { normalizeModes() }
+        }
+    }
+
+    // MARK: 空状态
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("还没有安装应用", systemImage: "app.dashed")
+        } description: {
+            Text("从源管理下载，或导入本地 IPA，应用会出现在这里。")
+        } actions: {
+            Button("导入 IPA") { showImporter = true }
+            Button("从链接安装") { showLinkAlert = true }
+        }
+    }
+
+    // MARK: 工具栏按钮（点按 / 长按分流）
+
+    private var plusButton: some View {
+        Image(systemName: "plus")
+            .font(.body.weight(.medium))
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+            .gesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .exclusively(before: TapGesture())
+                    .onEnded { value in
+                        switch value {
+                        case .first:
+                            haptic()
+                            showImporter = true
+                        case .second:
+                            showInstallMenu = true
+                        }
+                    }
+            )
+            .accessibilityLabel("安装应用")
+            .accessibilityHint("点按选择安装方式，长按直接导入 IPA")
+            .accessibilityAction(named: "直接导入 IPA") { showImporter = true }
+    }
+
+    private var modeButton: some View {
+        Image(systemName: isGridMode ? "square.grid.3x3" : "list.bullet")
+            .font(.body.weight(.medium))
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+            .gesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .exclusively(before: TapGesture())
+                    .onEnded { value in
+                        switch value {
+                        case .first:
+                            haptic()
+                            showModeMenu = true
+                        case .second:
+                            toggleMode()
+                        }
+                    }
+            )
+            .accessibilityLabel("显示方式")
+            .accessibilityHint("点按在列表和网格间切换，长按选择档位")
+            .accessibilityAction(named: "选择显示档位") { showModeMenu = true }
+    }
+
+    // MARK: 列表布局（模式 1 / 2）
+
+    private var listContent: some View {
+        List {
+            Section {
+                ForEach(store.apps) { app in
+                    Button { openApp(app) } label: {
+                        AppRow(app: app,
+                               compact: displayMode == 2,
+                               isRunning: store.runningIDs.contains(app.id))
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { appContextMenu(for: app) }
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            pendingUninstall = app
+                        } label: { Label("卸载", systemImage: "trash") }
+                    }
+                }
+            } header: {
+                Text("已安装 \(store.apps.count) 个应用")
+            }
+        }
+    }
+
+    // MARK: 网格布局（模式 3 / 4 / 5）
+
+    private var gridContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("已安装 \(store.apps.count) 个应用")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16),
+                                         count: min(max(displayMode, 3), 5)),
+                          spacing: 20) {
+                    ForEach(store.apps) { app in
+                        Button { openApp(app) } label: {
+                            AppGridCell(app: app,
+                                        isRunning: store.runningIDs.contains(app.id))
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { appContextMenu(for: app) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+    }
+
+    // MARK: 长按菜单
+
+    @ViewBuilder
+    private func appContextMenu(for app: MimicApp) -> some View {
+        Group {
+            Button { openApp(app) } label: { Label("打开", systemImage: "play.fill") }
+            if store.runningIDs.contains(app.id) {
+                Button { closeApp(app) } label: { Label("关闭", systemImage: "stop.fill") }
+            }
+            Button { openDataFolder(app) } label: { Label("数据文件夹", systemImage: "folder") }
+            Button { homeGuideApp = app } label: { Label("创建到桌面", systemImage: "house") }
+            Button { selectedApp = app } label: { Label("应用信息", systemImage: "info.circle") }
+            Divider()
+            Button(role: .destructive) { pendingUninstall = app } label: {
+                Label("卸载", systemImage: "trash")
+            }
+        }
+        .tint(.primary)
+    }
+
+    // MARK: 显示模式
+
+    private func modeTitle(_ mode: Int) -> String {
+        switch mode {
+        case 1: return "标准列表"
+        case 2: return "紧凑列表"
+        case 3: return "网格 · 3 列"
+        case 4: return "网格 · 4 列"
+        default: return "网格 · 5 列"
+        }
+    }
+
+    private func modeIcon(_ mode: Int) -> String {
+        mode <= 2 ? "list.bullet" : "square.grid.2x2"
+    }
+
+    private func setMode(_ mode: Int) {
+        displayMode = mode
+        if mode <= 2 { lastListMode = mode } else { lastGridMode = mode }
+    }
+
+    private func toggleMode() {
+        displayMode = isGridMode ? lastListMode : lastGridMode
+    }
+
+    private func normalizeModes() {
+        if !(1...5).contains(displayMode) { displayMode = 1 }
+        if !(1...2).contains(lastListMode) { lastListMode = 1 }
+        if !(3...5).contains(lastGridMode) { lastGridMode = 3 }
+    }
+
+    // MARK: 应用操作
+
+    private func openApp(_ app: MimicApp) {
+        if store.runningIDs.contains(app.id) {
+            store.showGuest(app)
+        } else {
+            Task {
+                do {
+                    try await store.launchApp(app)
+                } catch {
+                    errorText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func closeApp(_ app: MimicApp) {
+        Task {
+            do {
+                try await store.terminateApp(app)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    private func uninstall(_ app: MimicApp) {
+        if store.runningIDs.contains(app.id) {
+            Task {
+                try? await store.terminateApp(app)
+                store.uninstall(app: app)
+            }
+        } else {
+            store.uninstall(app: app)
+        }
+    }
+
+    private func openDataFolder(_ app: MimicApp) {
+        let folder = store.dataFolderURL(for: app)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // 经「文件」App 打开 MimicStore 的 Documents/Apps/<uuid>/Data
+        if let url = URL(string: "shareddocuments://\(folder.path)") {
+            UIApplication.shared.open(url) { ok in
+                if !ok {
+                    errorText = "没能直接打开「文件」。路径：MimicStore/Apps/\(app.id.uuidString)/Data，可在「文件」App 的 MimicStore 文件夹里找到。"
+                }
+            }
+        }
+    }
+
+    // MARK: 安装
+
+    private func installFromLink() {
+        let trimmed = linkText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorText = "链接是空的，先粘贴 IPA 的下载链接。"
+            return
+        }
+        Task {
+            do {
+                let installed = try await store.installFromLink(urlString: trimmed)
+                linkText = ""
+                selectedApp = installed
+            } catch {
+                errorText = error.localizedDescription
+            }
         }
     }
 
@@ -105,34 +466,118 @@ struct AppListView: View {
             errorText = error.localizedDescription
         }
     }
+
+    private func haptic() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+}
+
+// MARK: - 图标 / 行 / 格
+
+struct AppIconView: View {
+    @EnvironmentObject var store: MimicStoreStore
+    let app: MimicApp
+    let size: CGFloat
+    var cornerRadius: CGFloat? = nil
+
+    var body: some View {
+        Group {
+            if let icon = store.iconImage(for: app) {
+                Image(uiImage: icon).resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Color.secondary.opacity(0.12)
+                    Image(systemName: "app.fill")
+                        .font(.system(size: size * 0.45))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius ?? size * 0.22))
+    }
 }
 
 struct AppRow: View {
-    @EnvironmentObject var store: MimicStoreStore
     let app: MimicApp
+    var compact: Bool = false
+    var isRunning: Bool = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if let icon = store.iconImage(for: app) {
-                    Image(uiImage: icon).resizable().scaledToFit()
-                } else {
-                    Image(systemName: "app.fill").resizable().scaledToFit()
-                        .foregroundStyle(.secondary).padding(10)
+        if compact {
+            HStack(spacing: 10) {
+                AppIconView(app: app, size: 36, cornerRadius: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(app.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                        Text(app.version).font(.caption).foregroundStyle(.secondary)
+                        if isRunning {
+                            Circle().fill(.green).frame(width: 7, height: 7)
+                            Text("运行中").font(.caption).foregroundStyle(.green)
+                        }
+                    }
+                    Text(app.bundleIdentifier)
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+            }
+            .padding(.vertical, 2)
+        } else {
+            HStack(spacing: 12) {
+                AppIconView(app: app, size: 52, cornerRadius: 12)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(app.name).font(.headline)
+                    Text("\(app.version) · \(app.bundleIdentifier)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if isRunning {
+                        HStack(spacing: 5) {
+                            Circle().fill(.green).frame(width: 7, height: 7)
+                            Text("运行中").font(.caption).foregroundStyle(.green)
+                        }
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+struct AppGridCell: View {
+    let app: MimicApp
+    var isRunning: Bool = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            GeometryReader { geo in
+                iconWithBadge(size: geo.size.width * 0.72)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .aspectRatio(1, contentMode: .fit)
+
+            Text(app.name)
+                .font(.caption)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 30, alignment: .top)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func iconWithBadge(size: CGFloat) -> some View {
+        AppIconView(app: app, size: size)
+            .overlay(alignment: .topTrailing) {
+                if isRunning {
+                    Circle()
+                        .fill(.green)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                        .offset(x: 4, y: -4)
                 }
             }
-            .frame(width: 52, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(app.name).font(.headline)
-                Text("\(app.version) · \(app.bundleIdentifier)")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-        }
-        .padding(.vertical, 4)
     }
 }
 
@@ -147,37 +592,40 @@ struct AppDetailView: View {
     @State private var confirmUninstall = false
     @State private var showHomeIconGuide = false
 
+    private var isRunning: Bool { store.runningIDs.contains(app.id) }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Group {
-                            if let icon = store.iconImage(for: app) {
-                                Image(uiImage: icon).resizable().scaledToFit()
-                            } else {
-                                Image(systemName: "app.fill").resizable().scaledToFit()
-                                    .foregroundStyle(.secondary).padding(12)
-                            }
-                        }
-                        .frame(width: 64, height: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        AppIconView(app: app, size: 64, cornerRadius: 14)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(app.name).font(.title3.bold())
                             Text("版本 \(app.version)\(app.buildVersion.isEmpty ? "" : " (\(app.buildVersion))")")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             Text(app.bundleIdentifier).font(.caption).foregroundStyle(.secondary)
+                            if isRunning {
+                                HStack(spacing: 5) {
+                                    Circle().fill(.green).frame(width: 7, height: 7)
+                                    Text("运行中").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                                }
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Color.green.opacity(0.12), in: Capsule())
+                            }
                         }
                     }
                 }
 
                 Section("操作") {
                     Button {
-                        Task { await runEngineAction { try await store.engine.launch(app: app) } }
+                        openApp()
                     } label: { Label("打开", systemImage: "play.fill") }
-                    Button {
-                        Task { await runEngineAction { try await store.engine.terminate(app: app) } }
-                    } label: { Label("关闭", systemImage: "stop.fill") }
+                    if isRunning {
+                        Button {
+                            closeApp()
+                        } label: { Label("关闭", systemImage: "stop.fill") }
+                    }
                     Button {
                         openDataFolder()
                     } label: { Label("打开数据文件夹", systemImage: "folder") }
@@ -207,8 +655,7 @@ struct AppDetailView: View {
             .confirmationDialog("卸载 \(app.name)？应用包与数据文件夹都会删除。",
                                 isPresented: $confirmUninstall, titleVisibility: .visible) {
                 Button("卸载", role: .destructive) {
-                    store.uninstall(app: app)
-                    dismiss()
+                    uninstall()
                 }
                 Button("取消", role: .cancel) {}
             }
@@ -221,8 +668,43 @@ struct AppDetailView: View {
         }
     }
 
-    private func runEngineAction(_ action: () async throws -> Void) async {
-        do { try await action() } catch { notice = error.localizedDescription }
+    private func openApp() {
+        if isRunning {
+            store.showGuest(app)
+            dismiss()
+            return
+        }
+        Task {
+            do {
+                try await store.launchApp(app)
+                dismiss()
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    private func closeApp() {
+        Task {
+            do {
+                try await store.terminateApp(app)
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    private func uninstall() {
+        if isRunning {
+            Task {
+                try? await store.terminateApp(app)
+                store.uninstall(app: app)
+                dismiss()
+            }
+        } else {
+            store.uninstall(app: app)
+            dismiss()
+        }
     }
 
     private func openDataFolder() {

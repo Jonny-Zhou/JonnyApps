@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.115",
+      "name": "LiveContainer 3.8.15.115",
+      "stage": "准备中",
+      "percent": 5,
+      "detail": "下载页签跟随列表模式修复开工",
+      "startedAt": "2026-12-14T19:55:57Z",
+      "updatedAt": "2026-12-14T19:55:57Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.42",
       "name": "zContainer 2.0.0.42",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-14T16:36:44Z",
       "updatedAt": "2026-12-14T16:38:18Z",
       "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.38",
-      "name": "zContainer 2.0.0.38",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-14T16:28:53Z",
-      "updatedAt": "2026-12-14T16:37:36Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T19:44:34Z"
+  "updatedAt": "2026-12-14T19:55:57Z"
 }

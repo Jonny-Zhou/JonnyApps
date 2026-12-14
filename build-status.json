@@ -4,12 +4,12 @@
     {
       "id": "zc-2.0.0.39",
       "name": "zContainer 2.0.0.39",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "五项修复已落地，开始本地构建",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-14T17:07:47Z",
-      "updatedAt": "2026-12-14T17:12:55Z",
-      "state": "running"
+      "updatedAt": "2026-12-14T17:35:18Z",
+      "state": "done"
     },
     {
       "id": "mimic-0.3.12",
@@ -52,5 +52,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T17:12:55Z"
+  "updatedAt": "2026-12-14T17:35:18Z"
 }

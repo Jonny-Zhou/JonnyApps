@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.12",
+          "date": "2026-12-14T16:38:02Z",
+          "localizedDescription": "桌面铺内置测试应用图标（电话/Safari/信息/音乐等 20 个）：点按打开占位窗口，浅色白底、深色黑底，方便后期测试（0.3.12）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 3189710,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.11",
           "date": "2026-12-14T15:36:31Z",
           "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",

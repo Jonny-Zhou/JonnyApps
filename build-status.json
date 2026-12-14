@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.38",
+      "name": "zContainer 2.0.0.38",
+      "stage": "准备中",
+      "percent": 5,
+      "detail": "定位长按菜单与 LC 子菜单实现",
+      "startedAt": "2026-12-14T16:28:53Z",
+      "updatedAt": "2026-12-14T16:28:53Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.37",
       "name": "zContainer 2.0.0.37",
       "stage": "完成",
@@ -22,5 +32,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T16:26:50Z"
+  "updatedAt": "2026-12-14T16:28:53Z"
 }

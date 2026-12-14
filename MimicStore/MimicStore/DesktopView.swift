@@ -118,18 +118,15 @@ struct HomeLayout {
             iconSize = layout.iconSize
             pitch = CGSize(width: layout.columnPitch(screenWidth: size.width), height: layout.rowPitch)
             firstIconCenter = CGPoint(x: layout.sideInset + iconSize / 2, y: layout.firstRowTop + iconSize / 2)
-            if isDockFlush {
-                dockFrame = CGRect(x: 0, y: size.height - layout.dockHeight, width: size.width, height: layout.dockHeight)
-                dockCornerRadius = 0
-            } else {
-                dockFrame = CGRect(
-                    x: layout.dockInset,
-                    y: size.height - layout.dockInset - layout.dockHeight,
-                    width: size.width - layout.dockInset * 2,
-                    height: layout.dockHeight
-                )
-                dockCornerRadius = layout.dockCornerRadius(scale: Double(UIScreen.main.scale))
-            }
+            // 与 ZC 一致：Dock 帧永远按实测 inset 悬浮（Home 键机型的实测
+            // dockInset 本身为 0，自然贴底）；贴底时只把圆角归零。
+            dockFrame = CGRect(
+                x: layout.dockInset,
+                y: size.height - layout.dockInset - layout.dockHeight,
+                width: size.width - layout.dockInset * 2,
+                height: layout.dockHeight
+            )
+            dockCornerRadius = isDockFlush ? 0 : layout.dockCornerRadius(scale: Double(UIScreen.main.scale))
             dockPitch = layout.dockPitch
             pillCenter = CGPoint(x: size.width / 2, y: dockFrame.minY - layout.pillAboveDock)
             editControlsCenterY = max(safeArea.top * 0.53, 28.0 / 2 + 4)
@@ -210,34 +207,54 @@ struct DesktopView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            let layout = HomeLayout(size: geo.size, safeArea: geo.safeAreaInsets)
-            ZStack {
-                wallpaper
-                pages(layout)
-                dock(layout)
-                pillRow(layout)
-                if editing {
-                    editControls(layout)
-                }
-                if showSettings {
-                    SettingsView(store: store) {
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
-                            showSettings = false
-                        }
+        // 与 ZC 一致：外层 reader 留在安全区内，内层铺满屏幕，insets 由
+        // 两者的帧差算出。直接在 ignoresSafeArea 的 reader 里读
+        // safeAreaInsets 会全为 0（Dock 被误判贴底、编辑按钮贴顶）。
+        GeometryReader { safeArea in
+            GeometryReader { screen in
+                let layout = HomeLayout(
+                    size: screen.size,
+                    safeArea: Self.insets(of: safeArea.size, within: screen.frame(in: .named(Self.safeAreaSpace)))
+                )
+                ZStack {
+                    wallpaper
+                    pages(layout)
+                    dock(layout)
+                    pillRow(layout)
+                    if editing {
+                        editControls(layout)
                     }
-                    .transition(.scale(scale: 0.94).combined(with: .opacity))
-                    .zIndex(10)
+                    if showSettings {
+                        SettingsView(store: store) {
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+                                showSettings = false
+                            }
+                        }
+                        .transition(.scale(scale: 0.94).combined(with: .opacity))
+                        .zIndex(10)
+                    }
                 }
+                .coordinateSpace(name: "desktop")
             }
-            .coordinateSpace(name: "desktop")
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
+        .coordinateSpace(.named(Self.safeAreaSpace))
         .statusBarHidden(editing)
         .modifier(StatusBarSchemeModifier(dark: !showSettings))
         .onChange(of: currentPage) { _, _ in
             flashPageDots()
         }
+    }
+
+    private static let safeAreaSpace = "DesktopSafeArea"
+
+    private static func insets(of safeArea: CGSize, within screen: CGRect) -> EdgeInsets {
+        EdgeInsets(
+            top: max(-screen.minY, 0),
+            leading: max(-screen.minX, 0),
+            bottom: max(screen.maxY - safeArea.height, 0),
+            trailing: max(screen.maxX - safeArea.width, 0)
+        )
     }
 
     // MARK: 壁纸
@@ -248,13 +265,13 @@ struct DesktopView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .overlay {
-                        if colorScheme == .dark {
-                            Color.black.opacity(0.22)
-                        }
-                    }
             } else {
                 DefaultWallpaperView()
+            }
+        }
+        .overlay {
+            if colorScheme == .dark {
+                Color.black.opacity(0.22)
             }
         }
         .ignoresSafeArea()
@@ -838,29 +855,12 @@ struct JiggleMotion: Equatable {
     }
 }
 
-// MARK: - 默认壁纸
+// MARK: - 默认壁纸（Jonny 的山湖图，与 ZC 默认壁纸同一张）
 
 struct DefaultWallpaperView: View {
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.10, green: 0.12, blue: 0.38),
-                    Color(red: 0.22, green: 0.20, blue: 0.55),
-                    Color(red: 0.05, green: 0.35, blue: 0.45)
-                ],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )
-            Circle()
-                .fill(Color(red: 0.45, green: 0.35, blue: 0.95).opacity(0.55))
-                .frame(width: 420, height: 420)
-                .blur(radius: 90)
-                .offset(x: -120, y: -260)
-            Circle()
-                .fill(Color(red: 0.10, green: 0.75, blue: 0.80).opacity(0.45))
-                .frame(width: 380, height: 380)
-                .blur(radius: 90)
-                .offset(x: 140, y: 300)
-        }
+        Image("DefaultWallpaper")
+            .resizable()
+            .scaledToFill()
     }
 }

@@ -109,7 +109,7 @@ struct SettingsView: View {
     }
 
     private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.8"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.9"
     }
 
     // MARK: 底部 Home 栏（与 ZC 的 HomeButtonBar 一致：52pt 圆玻璃按钮 + AssistiveTouch 圆环）

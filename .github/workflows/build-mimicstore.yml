@@ -164,6 +164,7 @@ jobs:
           LP_RULE=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule' "$APP/PlugIns/LiveProcess.appex/Info.plist")
           [ "$LP_RULE" = "FALSEPREDICATE" ] || { echo "::error::LiveProcess activation rule is $LP_RULE"; exit 1; }
           [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
+          strings "$APP/Assets.car" | grep -q "DefaultWallpaper" || { echo "::error::DefaultWallpaper missing from Assets.car"; exit 1; }
           [ -f "$APP/AppIcon60x60@3x.png" ] || { echo "::error::Missing loose AppIcon60x60@3x.png"; exit 1; }
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")
           file "$APP/$EXEC"

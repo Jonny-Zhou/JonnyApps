@@ -127,35 +127,49 @@ final class DesktopStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([DesktopItem].self, from: data),
            !decoded.isEmpty {
             items = decoded
-            migrateSettingsToGrid()
+            ensureSettingsOnGridOnce()
         } else {
             items = [
                 DesktopItem(id: Self.settingsID, name: "设置", symbol: "gearshape.fill", location: .grid(page: 0, col: 0, row: 0))
             ]
+            UserDefaults.standard.set(true, forKey: Self.settingsGridMigrationKey)
             saveLayout()
         }
     }
 
+    private static let settingsGridMigrationKey = "settingsGridMigrationV2"
+
     /// 0.3.0 把「设置」放在 Dock 里；新桌面与 ZC 一致，设置是网格上的桌面图标。
-    /// 旧存档里设置若在 Dock，迁到网格第一个空格。
-    private func migrateSettingsToGrid() {
-        guard let idx = items.firstIndex(where: { $0.id == Self.settingsID }),
-              case .dock = items[idx].location else { return }
+    /// 一次性迁移（带版本号标记）：旧存档里设置若在 Dock（或缺失），迁到网格
+    /// 第一个空格；迁移后用户再把设置拖进 Dock 不会被反复纠正。
+    private func ensureSettingsOnGridOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.settingsGridMigrationKey) else { return }
+        defaults.set(true, forKey: Self.settingsGridMigrationKey)
+        if let idx = items.firstIndex(where: { $0.id == Self.settingsID }) {
+            guard case .dock = items[idx].location else { return }
+            items[idx].location = firstFreeGridCell()
+        } else {
+            items.append(DesktopItem(id: Self.settingsID, name: "设置", symbol: "gearshape.fill", location: firstFreeGridCell()))
+        }
+        saveLayout()
+    }
+
+    private func firstFreeGridCell() -> ItemLocation {
         let occupied = Set(items.compactMap { item -> String? in
             if case .grid(let p, let c, let r) = item.location { return "\(p)-\(c)-\(r)" }
             return nil
         })
-        outer: for page in 0..<8 {
+        for page in 0..<8 {
             for row in 0..<DesktopMetrics.rows {
                 for col in 0..<DesktopMetrics.columns {
                     if !occupied.contains("\(page)-\(col)-\(row)") {
-                        items[idx].location = .grid(page: page, col: col, row: row)
-                        break outer
+                        return .grid(page: page, col: col, row: row)
                     }
                 }
             }
         }
-        saveLayout()
+        return .grid(page: 0, col: 0, row: 0)
     }
 
     private func saveLayout() {

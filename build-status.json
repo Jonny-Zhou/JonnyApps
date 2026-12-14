@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "builds": [
+    {
+      "id": "zc-2.0.0.36",
+      "name": "zContainer 2.0.0.36",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "本地构建已发布",
+      "startedAt": "2026-12-14T15:27:00Z",
+      "updatedAt": "2026-12-14T16:10:58Z",
+      "state": "done"
+    }
+  ],
+  "updatedAt": "2026-12-14T16:23:52Z"
+}

@@ -75,6 +75,11 @@ struct MimicStoreApp: App {
             let age = Date().timeIntervalSince1970 - writtenAt
             guard writtenAt > 0, age >= 0, age < 120,
                   let uuid = UUID(uuidString: idString) else { continue }
+            // 容器内运行没有客体运行时：消费掉请求并记日志，不尝试拉起。
+            if HostEnvironment.isGuestHosted {
+                SignLog.append("容器内运行，忽略桌面图标启动请求")
+                return
+            }
             openApp(uuid: uuid)
             return
         }
@@ -82,16 +87,10 @@ struct MimicStoreApp: App {
 }
 
 // MARK: - App Group 解析（SideStore 重签会改写 group ID）
-
-@_silgen_name("SecTaskCreateFromSelf")
-private func mimicSecTaskCreateFromSelf(_ allocator: UnsafeRawPointer?) -> UnsafeMutableRawPointer?
-
-@_silgen_name("SecTaskCopyValueForEntitlement")
-private func mimicSecTaskCopyValueForEntitlement(
-    _ task: UnsafeMutableRawPointer,
-    _ entitlement: CFString,
-    _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?
-) -> Unmanaged<CFTypeRef>?
+//
+// 注意：不要在这里用 @_silgen_name 直连 SecTask 私有符号自行解析 entitlements。
+// 0.2.0 曾这样写且有 use-after-free（takeRetainedValue 后立即释放又继续使用 task），
+// 在容器客体环境下启动即闪退。统一走 MimicSigner 的 dlsym 实现（释放顺序正确）。
 
 enum MimicAppGroupResolver {
     static let declaredGroupID = "group.com.jonny.mimicstore"
@@ -99,31 +98,12 @@ enum MimicAppGroupResolver {
     static let pendingLaunchAtKey = "MimicPendingLaunchAt"
 
     /// 读自身 entitlements 里的 application-groups，取真正被授权的 group；
-    /// 读不到或容器不存在时退回声明值。
+    /// 读不到或容器不存在时退回声明值。实现见 MimicSigner（dlsym + 正确释放顺序）。
     static func resolvedGroupID() -> String {
-        if let group = entitlementGroupID(),
-           FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+        let group = MimicSigner.resolvedAppGroupID()
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
             return group
         }
         return declaredGroupID
-    }
-
-    private static func entitlementGroupID() -> String? {
-        guard let taskPtr = mimicSecTaskCreateFromSelf(nil) else { return nil }
-        // Create 规则返回 +1 引用：用 takeRetainedValue 接管给 ARC 自动释放。
-        _ = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeRetainedValue()
-
-        var error: Unmanaged<CFError>?
-        guard let value = mimicSecTaskCopyValueForEntitlement(
-            taskPtr,
-            "com.apple.security.application-groups" as CFString,
-            &error
-        )?.takeRetainedValue() else {
-            error?.release()
-            return nil
-        }
-
-        let groups = (value as? NSArray)?.compactMap { $0 as? String } ?? []
-        return groups.first(where: { $0.contains("mimicstore") }) ?? groups.first
     }
 }

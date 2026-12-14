@@ -23,6 +23,18 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: store.activeGuestID)
+        .overlay(alignment: .top) {
+            if HostEnvironment.isGuestHosted {
+                Text(HostEnvironment.guestHostedNotice)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+            }
+        }
         .overlay(alignment: .bottom) {
             if let message = store.busyMessage {
                 HStack(spacing: 10) {

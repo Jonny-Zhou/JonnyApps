@@ -103,7 +103,9 @@ final class MimicStoreStore: ObservableObject {
     }
 
     /// 按引擎的实际校验结果刷新待签名集合（重签后调用）。
+    /// 容器内运行跳过校验，保留既有登记。
     func refreshNeedsSignFromEngine() {
+        if HostEnvironment.isGuestHosted { return }
         var refreshed = Set<UUID>()
         for app in apps where engine.needsSigning(app: app) {
             refreshed.insert(app.id)
@@ -280,7 +282,11 @@ final class MimicStoreStore: ObservableObject {
     // MARK: - 运行控制（界面动作）
 
     /// 打开客体：待签名时先补签（无证书直接抛错引导去设置页导入）。
+    /// 容器内运行直接给出容器模式提示，不走签名/启动路径。
     func launchApp(_ app: MimicApp) async throws {
+        if HostEnvironment.isGuestHosted {
+            throw LiveGuestEngineError.containerMode
+        }
         if needsSign(app: app) {
             guard engine.hasCertificate else {
                 throw LiveGuestEngineError.noCertificate

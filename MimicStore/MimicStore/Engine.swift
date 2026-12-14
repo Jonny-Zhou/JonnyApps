@@ -31,6 +31,7 @@ enum LiveGuestEngineError: Error, LocalizedError {
     case signFailed(String)
     case launchFailed(String)
     case appBundleMissing(String)
+    case containerMode
 
     var errorDescription: String? {
         switch self {
@@ -42,8 +43,32 @@ enum LiveGuestEngineError: Error, LocalizedError {
             return "打开应用失败：\(detail)"
         case .appBundleMissing(let name):
             return "找不到「\(name)」的应用包，可能已被移动或删除，请重新安装。"
+        case .containerMode:
+            return "当前在容器内运行，客体启动需独立安装 MimicStore 后使用。"
         }
     }
+}
+
+// MARK: - 运行环境检测
+
+/// MimicStore 是独立安装运行，还是作为客体跑在 LC/ZC 等容器里。
+/// 独立安装的主包位于 /private/var/containers/Bundle/Application/<uuid>/ 下；
+/// 容器客体的主包位于宿主数据容器内，且没有自己的 LiveProcess 扩展可用。
+/// 容器内只提供界面预览：客体启动、签名、测试签名等独立安装能力一律软失败，
+/// 绝不让启动路径崩溃（0.2.0 容器内闪退的教训）。
+enum HostEnvironment {
+    static let guestHostedNotice = "当前在容器内运行，客体启动与签名需独立安装 MimicStore 后使用；应用列表、源管理与设置可正常预览。"
+
+    static let isGuestHosted: Bool = {
+        let bundlePath = Bundle.main.bundlePath
+        let standaloneLocation = bundlePath.hasPrefix("/private/var/containers/Bundle/Application/")
+        if !standaloneLocation { return true }
+        // 独立位置但扩展不可用（安装不完整）同样按容器模式降级，避免运行时崩溃。
+        var error: NSError?
+        let ext = NSExtension.extensionWithIdentifier(
+            "com.jonny.mimicstore.LiveProcess", error: &error)
+        return ext == nil
+    }()
 }
 
 // MARK: - 证书存储
@@ -260,7 +285,11 @@ final class LiveGuestEngine: ObservableObject {
     var hasCertificate: Bool { CertificateStore.hasCertificate }
 
     /// 给客体应用包签名。没有证书时抛 noCertificate，界面据此引导导入。
+    /// 容器内运行直接抛 containerMode，不触碰签名 SPI。
     func sign(appBundleAt url: URL) async throws {
+        if HostEnvironment.isGuestHosted {
+            throw LiveGuestEngineError.containerMode
+        }
         guard let cert = CertificateStore.load() else {
             throw LiveGuestEngineError.noCertificate
         }
@@ -321,7 +350,12 @@ final class LiveGuestEngine: ObservableObject {
     }
 
     /// 启动时逐个校验签名，失效的在有证书时自动重签；全程写签名日志。
+    /// 容器内运行跳过：客体签名校验依赖独立安装的签名环境，容器内无意义且有风险。
     func verifyAndRepairSignatures(apps: [MimicApp]) async {
+        if HostEnvironment.isGuestHosted {
+            SignLog.append("容器内运行，跳过启动签名校验")
+            return
+        }
         SignLog.append("启动时签名校验：共 \(apps.count) 个应用")
         for app in apps {
             if needsSigning(app: app) {
@@ -358,6 +392,9 @@ final class LiveGuestEngine: ObservableObject {
 
     /// 启动客体并置于前台。已运行的客体直接切到前台。
     func launch(app: MimicApp) async throws {
+        if HostEnvironment.isGuestHosted {
+            throw LiveGuestEngineError.containerMode
+        }
         if runningIDs.contains(app.id) {
             bringToFront(app: app)
             return

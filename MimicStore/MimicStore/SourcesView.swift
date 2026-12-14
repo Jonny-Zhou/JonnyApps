@@ -198,6 +198,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if HostEnvironment.isGuestHosted {
+                    Section {
+                        Label(HostEnvironment.guestHostedNotice, systemImage: "info.circle")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                    } header: {
+                        Text("容器内运行")
+                    }
+                }
+
                 Section {
                     if hasCert {
                         LabeledContent("状态", value: "已导入")
@@ -415,7 +425,11 @@ struct SettingsView: View {
     }
 
     /// 测试签名：把宿主可执行文件拷到临时目录签名并校验，确认证书真的可用。
+    /// 容器内主可执行文件是宿主的，跳过测试签名。
     private func testSignCertificate() async -> String {
+        if HostEnvironment.isGuestHosted {
+            return "容器内运行，跳过测试签名（独立安装后可验证）。"
+        }
         guard let cert = CertificateStore.load(),
               let executable = Bundle.main.executableURL else {
             return "无法做测试签名。"
@@ -625,7 +639,8 @@ struct JITLessDiagnoseView: View {
         case .running: return "正在签名并校验…"
         case .passed: return "签名并校验通过，证书可用"
         case .failed(let detail): return detail
-        case .skipped: return "没有证书，跳过"
+        case .skipped:
+            return HostEnvironment.isGuestHosted ? "容器内运行，跳过（独立安装后可验证）" : "没有证书，跳过"
         }
     }
 
@@ -649,6 +664,11 @@ struct JITLessDiagnoseView: View {
     }
 
     private func runTestSign() async {
+        // 容器内主可执行文件是宿主的，测试签名无意义且有风险，直接跳过。
+        if HostEnvironment.isGuestHosted {
+            testSignState = .skipped
+            return
+        }
         guard let cert = CertificateStore.load(), let executable = Bundle.main.executableURL else {
             testSignState = .skipped
             return

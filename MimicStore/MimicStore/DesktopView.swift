@@ -234,7 +234,7 @@ struct DesktopView: View {
         }
         .ignoresSafeArea()
         .statusBarHidden(editing)
-        .toolbarColorScheme(showSettings ? nil : .dark, for: .statusBar)
+        .modifier(StatusBarSchemeModifier(dark: !showSettings))
         .onChange(of: currentPage) { _, _ in
             flashPageDots()
         }
@@ -536,6 +536,19 @@ struct DesktopView: View {
             withAnimation(.easeInOut(duration: 0.3)) {
                 currentPage = 0
             }
+        }
+    }
+}
+
+// MARK: - 状态栏样式（桌面上浅色文字；.statusBar placement 仅 iOS 27+）
+
+struct StatusBarSchemeModifier: ViewModifier {
+    let dark: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.toolbarColorScheme(dark ? .dark : nil, for: .statusBar)
+        } else {
+            content
         }
     }
 }

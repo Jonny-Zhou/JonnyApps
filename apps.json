@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.2.3",
+          "buildVersion": "5",
+          "date": "2026-12-14T10:09:27Z",
+          "localizedDescription": "顶部改 LC 式双胶囊：左胶囊加号与 SideStore 预留位，右胶囊链接安装与显示模式，源页同步",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 910943,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.2.2",
           "buildVersion": "4",
           "date": "2026-12-14T09:58:27Z",
@@ -129,11 +138,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "应用安装与管理面板",
-      "version": "0.2.2",
-      "versionDate": "2026-12-14T09:58:27Z",
-      "versionDescription": "容器提示改底部自动消失浮层，不再遮挡按钮，版本号 0.2.2",
+      "version": "0.2.3",
+      "versionDate": "2026-12-14T10:09:27Z",
+      "versionDescription": "顶部改 LC 式双胶囊：左胶囊加号与 SideStore 预留位，右胶囊链接安装与显示模式，源页同步",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 810235,
+      "size": 910943,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

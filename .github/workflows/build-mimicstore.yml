@@ -243,6 +243,7 @@ jobs:
           })
           entry["versions"] = versions
           entry["name"] = "MimicStore"
+          entry["localizedDescription"] = "仿巨魔商店的应用安装与管理面板：源管理下载、IPA 导入、应用列表管理，安装后可为应用创建桌面图标。客体运行时已接通（LiveProcess 独立进程 + 免 JIT 签名），应用可直接打开运行。"
           entry["subtitle"] = "应用安装与管理面板"
           entry["version"] = version
           entry["versionDate"] = now

@@ -168,10 +168,12 @@ enum InstallerKind: String {
 enum InstallerDetector {
     static func detect() -> InstallerKind {
         let bid = Bundle.main.bundleIdentifier ?? "com.jonny.mimicstore"
-        if UTType(identifier: "io.sidestore.Installed.\(bid)", allowUndeclared: false) != nil {
+        // UTType(identifier:) 在 iOS 27 SDK 改了签名且新签名仅 iOS 27+ 可用，
+        // 用等价的 C API 查 UTType 声明，部署目标 17 也能编译。
+        if UTTypeCopyDeclaration("io.sidestore.Installed.\(bid)" as CFString) != nil {
             return .sideStore
         }
-        if UTType(identifier: "io.altstore.Installed.\(bid)", allowUndeclared: false) != nil {
+        if UTTypeCopyDeclaration("io.altstore.Installed.\(bid)" as CFString) != nil {
             return .altStore
         }
         if let group = MimicSigner.resolvedGroupID(containing: "SideStore"),

@@ -152,9 +152,9 @@
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
       "version": "3.8.15.114",
-      "versionDate": "2026-12-15T00:00:00Z",
-      "versionDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+      "versionDate": "2026-12-14T19:24:30Z",
+      "versionDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成；发布资产上传通道故障，改由 lc-release 分支直发。\n",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/lc-release/LiveContainer.ipa",
       "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
@@ -220,9 +220,9 @@
       "versions": [
         {
           "version": "3.8.15.114",
-          "date": "2026-12-15T00:00:00Z",
-          "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "date": "2026-12-14T19:24:30Z",
+          "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成；发布资产上传通道故障，改由 lc-release 分支直发。\n",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/lc-release/LiveContainer.ipa",
           "size": 11242101,
           "commit": "d4132dc",
           "headline": "源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊"
@@ -234,9 +234,9 @@
           "releases": [
             {
               "version": "3.8.15.114",
-              "date": "2026-12-15T00:00:00Z",
-              "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
-              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+              "date": "2026-12-14T19:24:30Z",
+              "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成；发布资产上传通道故障，改由 lc-release 分支直发。\n",
+              "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/lc-release/LiveContainer.ipa",
               "size": 11242101,
               "commit": "d4132dc",
               "headline": "源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊"

@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.2.0",
+          "buildVersion": "2",
+          "date": "2026-12-14T08:51:16Z",
+          "localizedDescription": "修复 Swift 中 CFRelease 不可用：改用 takeRetainedValue 接管",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 778181,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.1.0",
           "buildVersion": "1",
           "date": "2026-12-14T08:10:13Z",
@@ -99,11 +108,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "应用安装与管理面板",
-      "version": "0.1.0",
-      "versionDate": "2026-12-14T08:10:13Z",
-      "versionDescription": "修复 MimicStore 图标集配置，生成 Assets.car",
+      "version": "0.2.0",
+      "versionDate": "2026-12-14T08:51:16Z",
+      "versionDescription": "修复 Swift 中 CFRelease 不可用：改用 takeRetainedValue 接管",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 212720,
+      "size": 778181,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

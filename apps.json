@@ -16,6 +16,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.8",
+          "buildVersion": "9",
+          "date": "2026-12-14T03:31:03Z",
+          "localizedDescription": "0.1.8：快捷入口改用各应用真实图标",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+          "size": 1722532,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.1.7",
           "buildVersion": "8",
           "date": "2026-12-13T22:09:46Z",
@@ -63,11 +72,11 @@
       ],
       "name": "App ID 管家",
       "subtitle": "App ID 额度管理 + IPA 体检",
-      "version": "0.1.7",
-      "versionDate": "2026-12-13T22:09:46Z",
-      "versionDescription": "0.1.7：移除设置页重复的快捷入口",
+      "version": "0.1.8",
+      "versionDate": "2026-12-14T03:31:03Z",
+      "versionDescription": "0.1.8：快捷入口改用各应用真实图标",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-      "size": 1642630,
+      "size": 1722532,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
     }
   ],

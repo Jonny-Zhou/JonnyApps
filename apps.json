@@ -249,17 +249,25 @@
       "tintColor": "#CE55A2",
       "screenshotURLs": [],
       "category": "utilities",
-      "version": "2.0.0.35",
-      "versionDate": "2026-12-14T15:09:55Z",
-      "versionDescription": "恢复上一版图标，修复主屏幕图标空白；长按菜单去掉分组分隔、全部项目连成一列；文件夹改大小时图标不再残影。",
+      "version": "2.0.0.38",
+      "versionDate": "2026-12-14T16:36:55Z",
+      "versionDescription": "长按菜单「添加到主屏幕」改为子菜单：可复制启动链接（配合快捷指令「启动应用」建主屏幕启动）、保存 App 图标到相册、创建 AppClip。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 11417669,
+      "size": 12001395,
       "versions": [
+        {
+          "version": "2.0.0.38",
+          "date": "2026-12-14T16:36:55Z",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 12001395,
+          "localizedDescription": "长按菜单「添加到主屏幕」改为子菜单：可复制启动链接（配合快捷指令「启动应用」建主屏幕启动）、保存 App 图标到相册、创建 AppClip。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.0.0.37",
           "date": "2026-12-14T16:26:27Z",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 11998112,
+          "size": 12100943,
           "localizedDescription": "新增内置应用「软件源」：桌面上直接订阅软件源，浏览软件、点获取安装到 zContainer、检测并更新已装应用，支持下载管理。",
           "minOSVersion": "17.0"
         },

@@ -151,15 +151,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.109",
-      "versionDate": "2026-12-14T09:18:39Z",
-      "versionDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+      "version": "3.8.15.114",
+      "versionDate": "2026-12-15T00:00:00Z",
+      "versionDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
       "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 11210683,
+      "size": 11242101,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -219,13 +219,13 @@
       },
       "versions": [
         {
-          "version": "3.8.15.109",
-          "date": "2026-12-14T09:18:39Z",
-          "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+          "version": "3.8.15.114",
+          "date": "2026-12-15T00:00:00Z",
+          "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 11210683,
-          "commit": "20a8c05",
-          "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
+          "size": 11242101,
+          "commit": "d4132dc",
+          "headline": "源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊"
         }
       ],
       "releaseChannels": [
@@ -233,19 +233,19 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.109",
-              "date": "2026-12-14T09:18:39Z",
-              "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+              "version": "3.8.15.114",
+              "date": "2026-12-15T00:00:00Z",
+              "localizedDescription": "构建自提交 [d4132dc](https://github.com/Jonny-Zhou/LiveContainer/commit/d4132dc): 源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊\n\n本地构建：GitHub Actions xcode-27 构建机连续分配失败，改由本地流水线（Linux + Darwin SDK 27.2）生成。\n",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 11210683,
-              "commit": "20a8c05",
-              "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
+              "size": 11242101,
+              "commit": "d4132dc",
+              "headline": "源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊"
             }
           ]
         }
       ],
-      "commit": "20a8c05",
-      "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
+      "commit": "d4132dc",
+      "headline": "源页下载标签改列表行：图标、名称、版本大小日期、操作胶囊"
     },
     {
       "name": "zContainer",
@@ -257,12 +257,20 @@
       "tintColor": "#CE55A2",
       "screenshotURLs": [],
       "category": "utilities",
-      "version": "2.0.0.41",
-      "versionDate": "2026-12-14T18:49:03Z",
-      "versionDescription": "新增桌面小组件：时钟、万年历（农历、干支、节气）、天气（跟随定位或选城市）、快捷开关（深色模式、动画、换壁纸、软件源更新）。长按桌面「添加小组件」放置，可拖动、移除，布局重启保持。",
+      "version": "2.0.0.42",
+      "versionDate": "2026-12-14T19:43:26Z",
+      "versionDescription": "修复文件夹抖动传染与拖应用进文件夹闪退；重置主屏幕后设置与软件源默认留在 Dock；设置三级页面壁纸全屏连续、卡片换玻璃、选择器换玻璃选择页；设置与软件源打开关闭恢复 iOS 图标缩放动画，关闭手势改左边缘内滑；悬浮按钮桌面与内置应用均可显示、隐藏后点按屏幕唤回；桌面小组件换毛玻璃、修复万年历日期截断，四个小组件均支持 2×2 与 4×2 两种尺寸。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 12745293,
+      "size": 12817474,
       "versions": [
+        {
+          "version": "2.0.0.42",
+          "date": "2026-12-14T19:43:26Z",
+          "localizedDescription": "修复文件夹抖动传染与拖应用进文件夹闪退；重置主屏幕后设置与软件源默认留在 Dock；设置三级页面壁纸全屏连续、卡片换玻璃、选择器换玻璃选择页；设置与软件源打开关闭恢复 iOS 图标缩放动画，关闭手势改左边缘内滑；悬浮按钮桌面与内置应用均可显示、隐藏后点按屏幕唤回；桌面小组件换毛玻璃、修复万年历日期截断，四个小组件均支持 2×2 与 4×2 两种尺寸。",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 12817474,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.0.0.41",
           "date": "2026-12-14T18:49:03Z",

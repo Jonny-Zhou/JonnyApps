@@ -110,7 +110,7 @@ App Group 共享容器/
 | 期 | 目标 | 交付物 | 状态 |
 | --- | --- | --- | --- |
 | 0 期 · 原型 | 面板形态成立：列表/导入/卸载/数据文件夹/源浏览下载/桌面图标意图 | 0.1.0 IPA（本体 + LaunchAppExtension） | 已发布 |
-| 1 期 · 客体运行时 | 接入 LiveProcess + LCBootstrap + ZSign：客体真能打开、关闭、多开隔离 | 0.2.x | 0.2.0 已实现（LiveProcess 独立进程 + 场景托管、SecCodeSigner 签名、证书导入、签名日志与启动复检；模块注入为 dlopen 基础版，TweakLoader 级 substrate 兼容留待 2 期），待真机验收 |
+| 1 期 · 客体运行时 | 接入 LiveProcess + LCBootstrap + ZSign：客体真能打开、关闭、多开隔离 | 0.2.x | 0.2.0 已实现（LiveProcess 独立进程 + 场景托管、SecCodeSigner 签名、按安装来源刷新证书、免 JIT 诊断、签名日志与启动复检；模块注入为 dlopen 基础版，TweakLoader 级 substrate 兼容留待 2 期），待真机验收 |
 | 2 期 · 模块与签名 | TweakLoader 注入、模块开关、签名自动刷新（吸取 ZC TweakLoader 更新后手动签的教训：启动预签 + 强制重签 + 日志） | 0.3.x | 待开发 |
 | 3 期 · 更新与打磨 | 源内更新检查、桌面图标引导打磨、数据导出/导入、图标失效提示 | 0.4.x | 待开发 |
 | 4 期 · 可选 | ShareExtension 导入、客体小组件、内置 SideStore 续期（评估 App ID 与复杂度后决定） | — | 评估中 |

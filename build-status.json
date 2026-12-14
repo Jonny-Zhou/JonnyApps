@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.43",
+      "name": "zContainer 2.0.0.43",
+      "stage": "准备",
+      "percent": 5,
+      "detail": "分析 .42 失效根因",
+      "startedAt": "2026-12-14T20:45:31Z",
+      "updatedAt": "2026-12-14T20:45:31Z",
+      "state": "running"
+    },
+    {
       "id": "lc-3.8.15.115",
       "name": "LiveContainer 3.8.15.115",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-14T17:07:47Z",
       "updatedAt": "2026-12-14T17:35:18Z",
       "state": "done"
-    },
-    {
-      "id": "mimic-0.3.12",
-      "name": "MimicStore 0.3.12",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-14T16:36:44Z",
-      "updatedAt": "2026-12-14T16:38:18Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T20:04:12Z"
+  "updatedAt": "2026-12-14T20:45:31Z"
 }

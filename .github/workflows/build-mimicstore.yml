@@ -1,0 +1,255 @@
+name: Build MimicStore
+
+# 构建 MimicStore 并发布到 release 分支（AltStore 源「Jonny's Apps」，与 App ID 管家并列）。
+# 与管家管线一致：未签名归档 → ad-hoc 签名 → 校验 → IPA。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "MimicStore/**"
+      - ".github/workflows/build-mimicstore.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build IPA (Xcode)
+    runs-on: xcode-27
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+      description: ${{ steps.meta.outputs.description }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project MimicStore/MimicStore.xcodeproj \
+            -scheme MimicStore \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -archivePath archive \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee xcodebuild.log | tail -n 60
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          echo "===== Swift/compile errors ====="
+          grep -E ": error:" xcodebuild.log | head -n 120 || true
+          echo "===== tail of xcodebuild.log ====="
+          tail -n 120 xcodebuild.log
+
+      - name: Stage app
+        run: |
+          APP_SRC=$(find archive.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
+          echo "Built app: $APP_SRC"
+          mkdir -p Payload
+          cp -R "$APP_SRC" Payload/MimicStore.app
+          ls Payload/MimicStore.app
+          ls Payload/MimicStore.app/PlugIns || echo "no PlugIns"
+
+      # LiveContainer 等容器按 CFBundleIconFiles 读散装图标，只靠 Assets.car 会显示空白。
+      - name: Add loose icon PNGs
+        run: |
+          APP=Payload/MimicStore.app
+          SRC=MimicStore/MimicStore/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+          sips -z 180 180 "$SRC" --out "$APP/AppIcon60x60@3x.png" >/dev/null
+          sips -z 120 120 "$SRC" --out "$APP/AppIcon60x60@2x.png" >/dev/null
+          sips -z 167 167 "$SRC" --out "$APP/AppIcon83.5x83.5@2x~ipad.png" >/dev/null
+          sips -z 152 152 "$SRC" --out "$APP/AppIcon76x76@2x~ipad.png" >/dev/null
+          sips -z 120 120 "$SRC" --out "$APP/AppIcon40x40@3x.png" >/dev/null
+          sips -z 80 80 "$SRC" --out "$APP/AppIcon40x40@2x.png" >/dev/null
+          sips -z 87 87 "$SRC" --out "$APP/AppIcon29x29@3x.png" >/dev/null
+          sips -z 58 58 "$SRC" --out "$APP/AppIcon29x29@2x.png" >/dev/null
+          sips -z 60 60 "$SRC" --out "$APP/AppIcon20x20@3x.png" >/dev/null
+          sips -z 40 40 "$SRC" --out "$APP/AppIcon20x20@2x.png" >/dev/null
+          PLIST="$APP/Info.plist"
+          for ROOT in CFBundleIcons "CFBundleIcons~ipad"; do
+            /usr/libexec/PlistBuddy -c "Delete :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
+            for F in AppIcon60x60 AppIcon40x40 AppIcon29x29 AppIcon20x20 AppIcon76x76 AppIcon83.5x83.5; do
+              /usr/libexec/PlistBuddy -c "Add :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles: string $F" "$PLIST"
+            done
+          done
+          ls "$APP" | grep AppIcon
+
+      - name: Ad-hoc sign
+        run: |
+          codesign --force --sign - --timestamp=none Payload/MimicStore.app/PlugIns/LaunchAppExtension.appex
+          codesign --force --sign - --timestamp=none Payload/MimicStore.app
+          codesign --verify --strict Payload/MimicStore.app
+          codesign -dv Payload/MimicStore.app 2>&1 | head -n 12
+
+      - name: Verify bundle
+        id: meta
+        run: |
+          APP=Payload/MimicStore.app
+          PLIST="$APP/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
+          echo "version=$VERSION build=$BUILD bundle=$BID"
+          [ "$BID" = "com.jonny.mimicstore" ] || { echo "::error::Unexpected bundle ID $BID"; exit 1; }
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST")
+          [ "$DISPLAY_NAME" = "MimicStore" ] || { echo "::error::CFBundleDisplayName is $DISPLAY_NAME"; exit 1; }
+          [ -d "$APP/PlugIns/LaunchAppExtension.appex" ] || { echo "::error::Missing LaunchAppExtension.appex"; exit 1; }
+          EXT_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LaunchAppExtension.appex/Info.plist")
+          [ "$EXT_BID" = "com.jonny.mimicstore.LaunchAppExtension" ] || { echo "::error::Extension BID is $EXT_BID"; exit 1; }
+          [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
+          [ -f "$APP/AppIcon60x60@3x.png" ] || { echo "::error::Missing loose AppIcon60x60@3x.png"; exit 1; }
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")
+          file "$APP/$EXEC"
+          DESC=$(git log -1 --format=%B | sed -e 's/[[:space:]]*$//')
+          {
+            echo "version=$VERSION"
+            echo "build=$BUILD"
+            echo "description<<EOF_DESC"
+            echo "$DESC"
+            echo "EOF_DESC"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Package IPA
+        run: |
+          zip -qrX -y MimicStore.ipa Payload
+          ls -lh MimicStore.ipa
+          shasum -a 256 MimicStore.ipa
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimicstore-artifacts
+          path: |
+            MimicStore.ipa
+            MimicStore/MimicStore/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+
+  publish:
+    name: Publish to release
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mimicstore-artifacts
+
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: repo
+
+      - name: Prepare release branch
+        working-directory: repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin release >/dev/null 2>&1; then
+            git checkout release
+          else
+            git checkout --orphan release
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+      - name: Update source and IPA
+        working-directory: repo
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          DESCRIPTION: ${{ needs.build.outputs.description }}
+        run: |
+          cp ../MimicStore.ipa MimicStore.ipa
+          cp ../MimicStore/MimicStore/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png mimic-icon.png
+          python3 - <<'PY'
+          import json, os, datetime
+
+          version = os.environ["VERSION"]
+          build = os.environ["BUILD"]
+          desc = os.environ["DESCRIPTION"].strip()
+          size = os.path.getsize("MimicStore.ipa")
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          base = "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release"
+          url = base + "/MimicStore.ipa"
+          icon = base + "/mimic-icon.png"
+
+          if os.path.exists("apps.json"):
+              with open("apps.json", encoding="utf-8") as f:
+                  src = json.load(f)
+          else:
+              src = {
+                  "name": "Jonny's Apps",
+                  "identifier": "com.jonny.appidmanager.source",
+                  "website": "https://github.com/Jonny-Zhou/JonnyApps",
+                  "subtitle": "Jonny 的自有 App 源",
+                  "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
+                  "tintColor": "#7A5CFF",
+                  "iconURL": base + "/appid-icon.png",
+                  "apps": [],
+                  "news": [],
+              }
+
+          entry = None
+          for app in src.get("apps", []):
+              if app.get("bundleIdentifier") == "com.jonny.mimicstore":
+                  entry = app
+                  break
+          if entry is None:
+              entry = {
+                  "bundleIdentifier": "com.jonny.mimicstore",
+                  "developerName": "Jonny",
+                  "localizedDescription": "仿巨魔商店的应用安装与管理面板：源管理下载、IPA 导入、应用列表管理，安装后可为应用创建桌面图标。客体运行时分期接入中。",
+                  "tintColor": "#5AC8FA",
+                  "screenshotURLs": [],
+                  "category": "utilities",
+                  "versions": [],
+              }
+              src.setdefault("apps", []).append(entry)
+
+          versions = [v for v in entry.get("versions", []) if v.get("version") != version]
+          versions.insert(0, {
+              "version": version,
+              "buildVersion": build,
+              "date": now,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "17.0",
+          })
+          entry["versions"] = versions
+          entry["name"] = "MimicStore"
+          entry["subtitle"] = "应用安装与管理面板"
+          entry["version"] = version
+          entry["versionDate"] = now
+          entry["versionDescription"] = desc
+          entry["downloadURL"] = url
+          entry["size"] = size
+          entry["iconURL"] = icon
+
+          with open("apps.json", "w", encoding="utf-8") as f:
+              json.dump(src, f, ensure_ascii=False, indent=2)
+          print("apps.json updated:", version, build, size)
+          PY
+          git add apps.json MimicStore.ipa mimic-icon.png
+          git commit -m "发布 MimicStore ${VERSION} (${BUILD})" || echo "no changes"
+          git push origin release

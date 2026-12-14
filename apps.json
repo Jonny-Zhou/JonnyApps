@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.2.4",
+          "buildVersion": "6",
+          "date": "2026-12-14T10:38:46Z",
+          "localizedDescription": "修复源页卡死（后台解析+缓存+派生数据预计算），新增模块管理页与四页签，+ 号菜单改二级菜单，版本号 0.2.4",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 1001550,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.2.3",
           "buildVersion": "5",
           "date": "2026-12-14T10:09:27Z",
@@ -138,11 +147,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "应用安装与管理面板",
-      "version": "0.2.3",
-      "versionDate": "2026-12-14T10:09:27Z",
-      "versionDescription": "顶部改 LC 式双胶囊：左胶囊加号与 SideStore 预留位，右胶囊链接安装与显示模式，源页同步",
+      "version": "0.2.4",
+      "versionDate": "2026-12-14T10:38:46Z",
+      "versionDescription": "修复源页卡死（后台解析+缓存+派生数据预计算），新增模块管理页与四页签，+ 号菜单改二级菜单，版本号 0.2.4",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 910943,
+      "size": 1001550,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

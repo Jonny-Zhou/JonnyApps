@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "mimicstore-0.3.13",
+      "name": "MimicStore 0.3.13",
+      "stage": "准备中",
+      "percent": 5,
+      "detail": "iOS 式打开/关闭动画改造中",
+      "startedAt": "2026-12-14T21:04:18Z",
+      "updatedAt": "2026-12-14T21:04:18Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.43",
       "name": "zContainer 2.0.0.43",
       "stage": "编译",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-14T17:35:34Z",
       "updatedAt": "2026-12-14T18:22:34Z",
       "state": "running"
-    },
-    {
-      "id": "zc-2.0.0.39",
-      "name": "zContainer 2.0.0.39",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-14T17:07:47Z",
-      "updatedAt": "2026-12-14T17:35:18Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T20:55:54Z"
+  "updatedAt": "2026-12-14T21:04:18Z"
 }

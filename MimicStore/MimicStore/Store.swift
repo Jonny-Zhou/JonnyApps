@@ -35,6 +35,8 @@ final class MimicStoreStore: ObservableObject {
     /// 引擎运行状态的镜像（Combine 同步），界面直接读这里。
     @Published var runningIDs: Set<UUID> = []
     @Published var activeGuestID: UUID?
+    /// 证书经 URL 回调更新时递增，设置页据此刷新证书状态。
+    @Published var certificateVersion = 0
     /// 签名未完成、等待补签的客体集合（持久化在 defaults "mimicstore-needs-sign"）。
     @Published private(set) var needsSignIDs: Set<UUID> = []
 

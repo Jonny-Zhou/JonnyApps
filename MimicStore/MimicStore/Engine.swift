@@ -22,6 +22,7 @@
 
 import Foundation
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - 错误
 
@@ -139,6 +140,57 @@ enum SignLog {
         queue.sync {
             try? "".write(to: fileURL, atomically: true, encoding: .utf8)
         }
+    }
+}
+
+// MARK: - 安装来源检测（免 JIT 证书刷新用）
+
+/// MimicStore 是被哪个签名工具安装的。检测方式与 LC 一致：
+/// 先看 SideStore/AltStore 为已装应用登记的 UTType
+/// （io.sidestore.Installed.<BID> / io.altstore.Installed.<BID>），
+/// 再看自身 entitlements 里带团队后缀的共享组。
+enum InstallerKind: String {
+    case sideStore = "SideStore"
+    case altStore = "AltStore"
+    case unknown = "未知"
+
+    /// 证书导出回调的 URL scheme（SideStore/AltStore Classic 支持
+    /// <scheme>://certificate?callback_template=… 导出签名证书）。
+    var certificateScheme: String? {
+        switch self {
+        case .sideStore: return "sidestore"
+        case .altStore: return "altstore-classic"
+        case .unknown: return nil
+        }
+    }
+}
+
+enum InstallerDetector {
+    static func detect() -> InstallerKind {
+        let bid = Bundle.main.bundleIdentifier ?? "com.jonny.mimicstore"
+        if UTType(identifier: "io.sidestore.Installed.\(bid)") != nil {
+            return .sideStore
+        }
+        if UTType(identifier: "io.altstore.Installed.\(bid)") != nil {
+            return .altStore
+        }
+        if let group = MimicSigner.resolvedGroupID(containing: "SideStore"),
+           group != "group.com.SideStore.SideStore" {
+            return .sideStore
+        }
+        if let group = MimicSigner.resolvedGroupID(containing: "AltStore"),
+           group != "group.com.rileytestut.AltStore" {
+            return .altStore
+        }
+        return .unknown
+    }
+
+    /// 向安装工具索取证书的 URL：工具会回调 mimicstore://certificate?cert=…&password=…。
+    static func certificateRequestURL(for kind: InstallerKind) -> URL? {
+        guard let scheme = kind.certificateScheme else { return nil }
+        let template = "mimicstore://certificate?cert=$(BASE64_CERT)&password=$(PASSWORD)"
+        let encoded = template.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? template
+        return URL(string: "\(scheme)://certificate?callback_template=\(encoded)")
     }
 }
 

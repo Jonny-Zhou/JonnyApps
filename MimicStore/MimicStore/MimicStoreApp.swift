@@ -10,8 +10,13 @@ struct MimicStoreApp: App {
             ContentView()
                 .environmentObject(store)
                 .onOpenURL { url in
+                    guard url.scheme == "mimicstore" else { return }
+                    if url.host == "certificate" {
+                        handleCertificateCallback(url)
+                        return
+                    }
                     // mimicstore://open/<uuid> —— 桌面图标直达入口。
-                    guard url.scheme == "mimicstore", url.host == "open",
+                    guard url.host == "open",
                           let uuid = UUID(uuidString: url.lastPathComponent) else { return }
                     openApp(uuid: uuid)
                 }
@@ -20,6 +25,22 @@ struct MimicStoreApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { checkPendingLaunch() }
         }
+    }
+
+    /// SideStore/AltStore 证书导出回调：mimicstore://certificate?cert=<base64>&password=<密码>。
+    private func handleCertificateCallback(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let values = Dictionary(items.map { ($0.name.lowercased(), $0.value ?? "") },
+                                uniquingKeysWith: { first, _ in first })
+        guard let encoded = values["cert"]?.removingPercentEncoding,
+              let data = Data(base64Encoded: encoded) else {
+            SignLog.append("证书回调解析失败：缺少有效的 cert 参数")
+            return
+        }
+        let password = values["password"] ?? ""
+        CertificateStore.save(data: data, password: password)
+        SignLog.append("已通过安装工具回调更新证书")
+        store.certificateVersion += 1
     }
 
     private func openApp(uuid: UUID) {

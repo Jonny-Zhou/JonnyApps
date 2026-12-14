@@ -10,6 +10,31 @@
 		000000000000000000000011 /* MimicStoreApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* MimicStoreApp.swift */; };
 		000000000000000000000012 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Models.swift */; };
 		000000000000000000000013 /* DesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* DesktopView.swift */; };
+		000000000000000000000014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* SettingsView.swift */; };
+		000000000000000000000200 /* alipay.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000100 /* alipay.png */; };
+		000000000000000000000201 /* amap.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000101 /* amap.png */; };
+		000000000000000000000202 /* bilibili.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000102 /* bilibili.png */; };
+		000000000000000000000203 /* dewu.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000103 /* dewu.png */; };
+		000000000000000000000204 /* didi.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000104 /* didi.png */; };
+		000000000000000000000205 /* doubao.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000105 /* doubao.png */; };
+		000000000000000000000206 /* douyin.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000106 /* douyin.png */; };
+		000000000000000000000207 /* eleme.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000107 /* eleme.png */; };
+		000000000000000000000208 /* iqiyi.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000108 /* iqiyi.png */; };
+		000000000000000000000209 /* jd.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000109 /* jd.png */; };
+		000000000000000000000210 /* kuaishou.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000110 /* kuaishou.png */; };
+		000000000000000000000211 /* meituan.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000111 /* meituan.png */; };
+		000000000000000000000212 /* muse.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000112 /* muse.png */; };
+		000000000000000000000213 /* netease.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000113 /* netease.png */; };
+		000000000000000000000214 /* pinduoduo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000114 /* pinduoduo.png */; };
+		000000000000000000000215 /* qq.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000115 /* qq.png */; };
+		000000000000000000000216 /* qqmusic.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000116 /* qqmusic.png */; };
+		000000000000000000000217 /* rail12306.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000117 /* rail12306.png */; };
+		000000000000000000000218 /* taobao.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000118 /* taobao.png */; };
+		000000000000000000000219 /* tencentvideo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000119 /* tencentvideo.png */; };
+		000000000000000000000220 /* wechat.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000120 /* wechat.png */; };
+		000000000000000000000221 /* weibo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000121 /* weibo.png */; };
+		000000000000000000000222 /* xianyu.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000122 /* xianyu.png */; };
+		000000000000000000000223 /* xiaohongshu.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000123 /* xiaohongshu.png */; };
 		000000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -19,6 +44,31 @@
 		000000000000000000000001 /* MimicStoreApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimicStoreApp.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* DesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopView.swift; sourceTree = "<group>"; };
+		000000000000000000000004 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		000000000000000000000100 /* alipay.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/alipay.png; sourceTree = "<group>"; };
+		000000000000000000000101 /* amap.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/amap.png; sourceTree = "<group>"; };
+		000000000000000000000102 /* bilibili.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/bilibili.png; sourceTree = "<group>"; };
+		000000000000000000000103 /* dewu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/dewu.png; sourceTree = "<group>"; };
+		000000000000000000000104 /* didi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/didi.png; sourceTree = "<group>"; };
+		000000000000000000000105 /* doubao.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/doubao.png; sourceTree = "<group>"; };
+		000000000000000000000106 /* douyin.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/douyin.png; sourceTree = "<group>"; };
+		000000000000000000000107 /* eleme.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/eleme.png; sourceTree = "<group>"; };
+		000000000000000000000108 /* iqiyi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/iqiyi.png; sourceTree = "<group>"; };
+		000000000000000000000109 /* jd.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/jd.png; sourceTree = "<group>"; };
+		000000000000000000000110 /* kuaishou.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/kuaishou.png; sourceTree = "<group>"; };
+		000000000000000000000111 /* meituan.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/meituan.png; sourceTree = "<group>"; };
+		000000000000000000000112 /* muse.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/muse.png; sourceTree = "<group>"; };
+		000000000000000000000113 /* netease.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/netease.png; sourceTree = "<group>"; };
+		000000000000000000000114 /* pinduoduo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/pinduoduo.png; sourceTree = "<group>"; };
+		000000000000000000000115 /* qq.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/qq.png; sourceTree = "<group>"; };
+		000000000000000000000116 /* qqmusic.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/qqmusic.png; sourceTree = "<group>"; };
+		000000000000000000000117 /* rail12306.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/rail12306.png; sourceTree = "<group>"; };
+		000000000000000000000118 /* taobao.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/taobao.png; sourceTree = "<group>"; };
+		000000000000000000000119 /* tencentvideo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/tencentvideo.png; sourceTree = "<group>"; };
+		000000000000000000000120 /* wechat.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/wechat.png; sourceTree = "<group>"; };
+		000000000000000000000121 /* weibo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/weibo.png; sourceTree = "<group>"; };
+		000000000000000000000122 /* xianyu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/xianyu.png; sourceTree = "<group>"; };
+		000000000000000000000123 /* xiaohongshu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/xiaohongshu.png; sourceTree = "<group>"; };
 		000000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000007 /* MimicStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MimicStore.entitlements; sourceTree = "<group>"; };
@@ -50,6 +100,31 @@
 				000000000000000000000001 /* MimicStoreApp.swift */,
 				000000000000000000000002 /* Models.swift */,
 				000000000000000000000003 /* DesktopView.swift */,
+				000000000000000000000004 /* SettingsView.swift */,
+				000000000000000000000100 /* alipay.png */,
+				000000000000000000000101 /* amap.png */,
+				000000000000000000000102 /* bilibili.png */,
+				000000000000000000000103 /* dewu.png */,
+				000000000000000000000104 /* didi.png */,
+				000000000000000000000105 /* doubao.png */,
+				000000000000000000000106 /* douyin.png */,
+				000000000000000000000107 /* eleme.png */,
+				000000000000000000000108 /* iqiyi.png */,
+				000000000000000000000109 /* jd.png */,
+				000000000000000000000110 /* kuaishou.png */,
+				000000000000000000000111 /* meituan.png */,
+				000000000000000000000112 /* muse.png */,
+				000000000000000000000113 /* netease.png */,
+				000000000000000000000114 /* pinduoduo.png */,
+				000000000000000000000115 /* qq.png */,
+				000000000000000000000116 /* qqmusic.png */,
+				000000000000000000000117 /* rail12306.png */,
+				000000000000000000000118 /* taobao.png */,
+				000000000000000000000119 /* tencentvideo.png */,
+				000000000000000000000120 /* wechat.png */,
+				000000000000000000000121 /* weibo.png */,
+				000000000000000000000122 /* xianyu.png */,
+				000000000000000000000123 /* xiaohongshu.png */,
 				000000000000000000000005 /* Assets.xcassets */,
 				000000000000000000000006 /* Info.plist */,
 				000000000000000000000007 /* MimicStore.entitlements */,
@@ -124,6 +199,30 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000015 /* Assets.xcassets in Resources */,
+				000000000000000000000200 /* alipay.png in Resources */,
+				000000000000000000000201 /* amap.png in Resources */,
+				000000000000000000000202 /* bilibili.png in Resources */,
+				000000000000000000000203 /* dewu.png in Resources */,
+				000000000000000000000204 /* didi.png in Resources */,
+				000000000000000000000205 /* doubao.png in Resources */,
+				000000000000000000000206 /* douyin.png in Resources */,
+				000000000000000000000207 /* eleme.png in Resources */,
+				000000000000000000000208 /* iqiyi.png in Resources */,
+				000000000000000000000209 /* jd.png in Resources */,
+				000000000000000000000210 /* kuaishou.png in Resources */,
+				000000000000000000000211 /* meituan.png in Resources */,
+				000000000000000000000212 /* muse.png in Resources */,
+				000000000000000000000213 /* netease.png in Resources */,
+				000000000000000000000214 /* pinduoduo.png in Resources */,
+				000000000000000000000215 /* qq.png in Resources */,
+				000000000000000000000216 /* qqmusic.png in Resources */,
+				000000000000000000000217 /* rail12306.png in Resources */,
+				000000000000000000000218 /* taobao.png in Resources */,
+				000000000000000000000219 /* tencentvideo.png in Resources */,
+				000000000000000000000220 /* wechat.png in Resources */,
+				000000000000000000000221 /* weibo.png in Resources */,
+				000000000000000000000222 /* xianyu.png in Resources */,
+				000000000000000000000223 /* xiaohongshu.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,6 +236,7 @@
 				000000000000000000000011 /* MimicStoreApp.swift in Sources */,
 				000000000000000000000012 /* Models.swift in Sources */,
 				000000000000000000000013 /* DesktopView.swift in Sources */,
+				000000000000000000000014 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -194,7 +294,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.12;
+				CURRENT_PROJECT_VERSION = 0.3.13;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -203,7 +303,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.12;
+				MARKETING_VERSION = 0.3.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -219,7 +319,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.12;
+				CURRENT_PROJECT_VERSION = 0.3.13;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -228,7 +328,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.12;
+				MARKETING_VERSION = 0.3.13;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

@@ -61,19 +61,18 @@ struct DashboardView: View {
     private struct QuickEntry: Identifiable {
         var name: String
         var scheme: String
-        var symbol: String
-        var color: Color
+        var icon: String
         var id: String { scheme }
         var url: URL? { URL(string: scheme) }
     }
 
     private var quickEntries: [QuickEntry] {
         [
-            QuickEntry(name: "AltStore PAL", scheme: "altstore://", symbol: "storefront.fill", color: Color(red: 0.0, green: 0.72, blue: 0.65)),
-            QuickEntry(name: "AltStore Classic", scheme: "altstore-classic://", symbol: "storefront.fill", color: Color(red: 0.15, green: 0.55, blue: 0.95)),
-            QuickEntry(name: "SideStore", scheme: "sidestore://", symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.91, green: 0.27, blue: 0.48)),
-            QuickEntry(name: "LiveContainer", scheme: "livecontainer://", symbol: "shippingbox.fill", color: Color(red: 0.04, green: 0.52, blue: 1.0)),
-            QuickEntry(name: "zContainer", scheme: "zcontainer://", symbol: "square.grid.3x3.fill", color: Color(red: 0.85, green: 0.15, blue: 0.55)),
+            QuickEntry(name: "AltStore PAL", scheme: "altstore://", icon: "QEAltStore"),
+            QuickEntry(name: "AltStore Classic", scheme: "altstore-classic://", icon: "QEAltStore"),
+            QuickEntry(name: "SideStore", scheme: "sidestore://", icon: "QESideStore"),
+            QuickEntry(name: "LiveContainer", scheme: "livecontainer://", icon: "QELiveContainer"),
+            QuickEntry(name: "zContainer", scheme: "zcontainer://", icon: "QEZContainer"),
         ]
     }
 
@@ -96,13 +95,14 @@ struct DashboardView: View {
             openQuickEntry(entry)
         } label: {
             VStack(spacing: 6) {
-                Image(systemName: entry.symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(entry.color)
+                Image(entry.icon)
+                    .resizable()
+                    .scaledToFit()
                     .frame(width: 46, height: 46)
-                    .background(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(entry.color.opacity(0.16))
+                    .clipShape(RoundedRectangle(cornerRadius: 10.2, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10.2, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
                     )
                 Text(entry.name)
                     .font(.caption2)

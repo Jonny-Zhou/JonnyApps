@@ -148,6 +148,7 @@ struct HomeLayout {
 struct DesktopView: View {
     @StateObject private var store = DesktopStore()
     @State private var currentPage: Int? = 0
+    @State private var openedApp: TestApp?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -165,12 +166,18 @@ struct DesktopView: View {
                     pages(layout)
                     dock(layout)
                     pageDots(layout)
+                    if let app = openedApp {
+                        TestAppWindow(app: app) { openedApp = nil }
+                            .transition(.scale(scale: 0.92).combined(with: .opacity))
+                            .zIndex(10)
+                    }
                 }
+                .animation(.spring(response: 0.38, dampingFraction: 0.86), value: openedApp)
             }
             .ignoresSafeArea()
         }
         .coordinateSpace(.named(Self.safeAreaSpace))
-        .modifier(StatusBarSchemeModifier(dark: true))
+        .modifier(StatusBarSchemeModifier(dark: openedApp == nil || colorScheme == .dark))
     }
 
     private static let safeAreaSpace = "DesktopSafeArea"
@@ -204,13 +211,13 @@ struct DesktopView: View {
         .ignoresSafeArea()
     }
 
-    // MARK: 分页（空桌面，保留横向分页）
+    // MARK: 分页（测试应用图标网格）
 
     private func pages(_ layout: HomeLayout) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(0..<store.pageCount, id: \.self) { page in
-                    Color.clear
+                    pageContent(page, layout)
                         .frame(width: layout.size.width, height: layout.size.height)
                         .id(page)
                 }
@@ -221,14 +228,60 @@ struct DesktopView: View {
         .scrollPosition(id: $currentPage)
     }
 
-    // MARK: Dock（悬浮玻璃，空 Dock）
+    private func pageContent(_ page: Int, _ layout: HomeLayout) -> some View {
+        let apps = page < store.pageApps.count ? store.pageApps[page] : []
+        return ZStack {
+            Color.clear
+            ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
+                let column = index % DesktopMetrics.columns
+                let row = index / DesktopMetrics.columns
+                let center = CGPoint(
+                    x: layout.firstIconCenter.x + Double(column) * layout.pitch.width,
+                    y: layout.firstIconCenter.y + Double(row) * layout.pitch.height
+                )
+                VStack(spacing: 5) {
+                    TestAppIcon(app: app, size: layout.iconSize)
+                    Text(app.name)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                        .lineLimit(1)
+                }
+                .frame(width: layout.pitch.width)
+                .contentShape(Rectangle())
+                .onTapGesture { openedApp = app }
+                .contextMenu {
+                    Button { openedApp = app } label: {
+                        Label("打开", systemImage: "arrow.up.forward.app")
+                    }
+                }
+                .position(x: center.x, y: center.y + 9)
+            }
+        }
+    }
+
+    // MARK: Dock（悬浮玻璃 + 测试应用）
 
     private func dock(_ layout: HomeLayout) -> some View {
-        RoundedRectangle(cornerRadius: layout.dockCornerRadius, style: .continuous)
-            .fill(.clear)
-            .frame(width: layout.dockFrame.width, height: layout.dockFrame.height)
-            .modifier(DockGlass(cornerRadius: layout.dockCornerRadius))
-            .position(x: layout.dockFrame.midX, y: layout.dockFrame.midY)
+        ZStack {
+            RoundedRectangle(cornerRadius: layout.dockCornerRadius, style: .continuous)
+                .fill(.clear)
+                .frame(width: layout.dockFrame.width, height: layout.dockFrame.height)
+                .modifier(DockGlass(cornerRadius: layout.dockCornerRadius))
+                .position(x: layout.dockFrame.midX, y: layout.dockFrame.midY)
+            ForEach(Array(store.dockApps.enumerated()), id: \.element.id) { index, app in
+                let offset = (Double(index) - Double(store.dockApps.count - 1) / 2) * layout.dockPitch
+                TestAppIcon(app: app, size: layout.iconSize)
+                    .contentShape(Rectangle())
+                    .onTapGesture { openedApp = app }
+                    .contextMenu {
+                        Button { openedApp = app } label: {
+                            Label("打开", systemImage: "arrow.up.forward.app")
+                        }
+                    }
+                    .position(x: layout.dockFrame.midX + offset, y: layout.dockFrame.midY)
+            }
+        }
     }
 
     // MARK: 页点（Dock 上方玻璃胶囊）
@@ -307,5 +360,99 @@ struct DefaultWallpaperView: View {
                 .resizable()
                 .scaledToFill()
         }
+    }
+}
+
+// MARK: - 测试应用图标（通用字形 + 品牌感渐变底，非苹果原图）
+
+struct TestAppIcon: View {
+    let app: TestApp
+    let size: Double
+
+    var body: some View {
+        let radius = size * 0.2237
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(
+                    colors: [Color(hex: app.topHex), Color(hex: app.bottomHex)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+                .overlay {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+                }
+            glyph
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
+    }
+
+    @ViewBuilder
+    private var glyph: some View {
+        let image = Image(systemName: app.symbol)
+            .font(.system(size: size * 0.52, weight: .medium))
+        if app.multicolor {
+            image.symbolRenderingMode(.multicolor)
+        } else {
+            image.foregroundStyle(Color(hex: app.glyphHex))
+        }
+    }
+}
+
+// MARK: - 测试应用占位窗口（浅色白底 / 深色黑底，居中应用名）
+
+struct TestAppWindow: View {
+    let app: TestApp
+    let onClose: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var dragOffset: CGFloat = 0
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        ZStack {
+            (dark ? Color.black : Color.white)
+                .ignoresSafeArea()
+            VStack(spacing: 18) {
+                TestAppIcon(app: app, size: 88)
+                Text(app.name)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(dark ? Color.white : Color.black)
+                Text("测试应用 · \(dark ? "深色" : "浅色")占位窗口")
+                    .font(.system(size: 14))
+                    .foregroundStyle(dark ? Color.white.opacity(0.55) : Color.black.opacity(0.5))
+            }
+            VStack {
+                HStack {
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(dark ? Color.white.opacity(0.75) : Color.black.opacity(0.55))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+                Capsule()
+                    .fill(dark ? Color.white.opacity(0.6) : Color.black.opacity(0.35))
+                    .frame(width: 134, height: 5)
+                    .padding(.bottom, 8)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 54)
+        }
+        .offset(y: dragOffset)
+        .gesture(
+            DragGesture()
+                .onChanged { value in
+                    // 上滑关闭（Home 手势等价）；下拉也允许跟手，松手回弹。
+                    dragOffset = value.translation.height
+                }
+                .onEnded { value in
+                    if value.translation.height < -70 || value.predictedEndTranslation.height < -140 {
+                        onClose()
+                    }
+                    dragOffset = 0
+                }
+        )
     }
 }

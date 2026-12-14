@@ -82,11 +82,19 @@
     {
       "bundleIdentifier": "com.jonny.mimicstore",
       "developerName": "Jonny",
-      "localizedDescription": "拟态商店（桌面预览）：自带桌面与 Dock，图标自由放置、多页切换，设置里可换壁纸。商店功能后续长在桌面上。",
+      "localizedDescription": "拟态商店（桌面骨架）：仅保留桌面、Dock 与壁纸，横向分页加页点。暂时搁置，后续有灵感再继续。",
       "tintColor": "#5AC8FA",
       "screenshotURLs": [],
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.3.10",
+          "date": "2026-12-14T12:35:25Z",
+          "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 801119,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "0.3.9",
           "date": "2026-12-14T11:46:28Z",
@@ -113,12 +121,12 @@
         }
       ],
       "name": "MimicStore",
-      "subtitle": "拟态商店 · 桌面预览",
-      "version": "0.3.9",
-      "versionDate": "2026-12-14T11:46:28Z",
-      "versionDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
+      "subtitle": "拟态商店 · 桌面骨架",
+      "version": "0.3.10",
+      "versionDate": "2026-12-14T12:35:25Z",
+      "versionDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 891947,
+      "size": 801119,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

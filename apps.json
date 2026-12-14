@@ -241,12 +241,20 @@
       "tintColor": "#CE55A2",
       "screenshotURLs": [],
       "category": "utilities",
-      "version": "2.0.0.32",
-      "versionDate": "2026-12-14T12:27:08Z",
-      "versionDescription": "大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影。",
+      "version": "2.0.0.33",
+      "versionDate": "2026-12-14T12:49:26Z",
+      "versionDescription": "修复多任务下打开应用闪退：应用的数据容器对不上时自动修复到可用容器，多任务启动增加空值防护，不再因容器信息缺失崩溃。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 11381356,
+      "size": 11377252,
       "versions": [
+        {
+          "version": "2.0.0.33",
+          "date": "2026-12-14T12:49:26Z",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11377252,
+          "localizedDescription": "修复多任务下打开应用闪退：应用的数据容器对不上时自动修复到可用容器，多任务启动增加空值防护，不再因容器信息缺失崩溃。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.0.0.32",
           "date": "2026-12-14T12:27:08Z",
@@ -261,13 +269,6 @@
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
           "size": 11381142,
           "localizedDescription": "大文件夹 4×4 图标与 4×2 同比例、不再缩小；装不下的图标收进最后一格的三图标重叠堆，点它打开文件夹；调文件夹大小时图标平滑重排，不再短暂叠成一团"
-        },
-        {
-          "version": "2.0.0.30",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 11440890,
-          "localizedDescription": "多任务切换器滑动时卡片改用静态画面、更顺滑，个别卡片只有图标没有名称的问题已修复；大文件夹里的图标按格子平分排版，装不下的应用收进最后一格的缩略图；拖图标时用第二根手指划桌面就能换页，不用再贴屏幕边缘等",
-          "date": "2026-12-14T11:39:01Z"
         }
       ]
     }

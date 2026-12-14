@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.2.5",
+          "buildVersion": "7",
+          "date": "2026-12-14T10:47:54Z",
+          "localizedDescription": "修复 SideStore 安装后消失：桌面图标扩展改用 ExtensionKit 声明、签名带 entitlements、LiveProcess 扩展声明对齐 LC（0.2.5）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 1003530,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.2.4",
           "buildVersion": "6",
           "date": "2026-12-14T10:38:46Z",
@@ -147,11 +156,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "应用安装与管理面板",
-      "version": "0.2.4",
-      "versionDate": "2026-12-14T10:38:46Z",
-      "versionDescription": "修复源页卡死（后台解析+缓存+派生数据预计算），新增模块管理页与四页签，+ 号菜单改二级菜单，版本号 0.2.4",
+      "version": "0.2.5",
+      "versionDate": "2026-12-14T10:47:54Z",
+      "versionDescription": "修复 SideStore 安装后消失：桌面图标扩展改用 ExtensionKit 声明、签名带 entitlements、LiveProcess 扩展声明对齐 LC（0.2.5）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 1001550,
+      "size": 1003530,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

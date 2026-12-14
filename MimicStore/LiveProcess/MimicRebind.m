@@ -34,11 +34,28 @@
 #define RTLD_MAIN_ONLY ((void *)-5)
 #endif
 
-// TPRO 相关 SPI (iOS 17+)。弱链接声明: 旧系统上符号不存在时指针为 NULL,
-// 调用前会先判空, 因此可以安全降级。
-extern bool os_tpro_is_supported(void) __attribute__((weak_import));
-extern void os_thread_self_restrict_tpro_to_rw(void) __attribute__((weak_import));
-extern void os_thread_self_restrict_tpro_to_ro(void) __attribute__((weak_import));
+// TPRO 相关 SPI (iOS 17+)。SDK 存根未导出这些符号，运行时 dlsym 解析，
+// 解析不到时指针为 NULL，调用前判空安全降级。
+typedef bool (*MimicTPROSupportedFn)(void);
+typedef void (*MimicTPROFn)(void);
+static MimicTPROSupportedFn MimicTPROSupported(void) {
+    static MimicTPROSupportedFn fn;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ fn = (MimicTPROSupportedFn)dlsym(RTLD_DEFAULT, "os_tpro_is_supported"); });
+    return fn;
+}
+static MimicTPROFn MimicTPROToRW(void) {
+    static MimicTPROFn fn;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ fn = (MimicTPROFn)dlsym(RTLD_DEFAULT, "os_thread_self_restrict_tpro_to_rw"); });
+    return fn;
+}
+static MimicTPROFn MimicTPROToRO(void) {
+    static MimicTPROFn fn;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ fn = (MimicTPROFn)dlsym(RTLD_DEFAULT, "os_thread_self_restrict_tpro_to_ro"); });
+    return fn;
+}
 
 // ---------------------------------------------------------------------------
 // aarch64 指令模拟
@@ -148,10 +165,13 @@ BOOL MimicWritePointer(void **slot, void *value) {
     }
 
     // TPRO 页无法 vm_protect, 改用 per-thread 的 TPRO RW 模式
-    if (os_tpro_is_supported && os_tpro_is_supported()) {
-        os_thread_self_restrict_tpro_to_rw();
+    MimicTPROSupportedFn tproSupported = MimicTPROSupported();
+    MimicTPROFn tproRW = MimicTPROToRW();
+    MimicTPROFn tproRO = MimicTPROToRO();
+    if (tproSupported && tproSupported() && tproRW && tproRO) {
+        tproRW();
         *slot = value;
-        os_thread_self_restrict_tpro_to_ro();
+        tproRO();
         return YES;
     }
 

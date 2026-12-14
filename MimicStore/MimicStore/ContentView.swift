@@ -4,16 +4,21 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var store: MimicStoreStore
+    @State private var selectedTab = 0
+    @State private var showContainerToast = HostEnvironment.isGuestHosted
 
     var body: some View {
         ZStack {
-            TabView {
+            TabView(selection: $selectedTab) {
                 AppListView()
                     .tabItem { Label("应用", systemImage: "square.grid.2x2") }
+                    .tag(0)
                 SourcesView()
                     .tabItem { Label("源管理", systemImage: "books.vertical") }
+                    .tag(1)
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
+                    .tag(2)
             }
 
             if let guestID = store.activeGuestID {
@@ -23,27 +28,41 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: store.activeGuestID)
-        .overlay(alignment: .top) {
-            if HostEnvironment.isGuestHosted {
-                Text(HostEnvironment.guestHostedNotice)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-            }
-        }
         .overlay(alignment: .bottom) {
-            if let message = store.busyMessage {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(message).font(.subheadline)
+            VStack(spacing: 10) {
+                if showContainerToast && selectedTab == 0 && store.activeGuestID == nil {
+                    Label(HostEnvironment.guestHostedNotice, systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                        .padding(.horizontal, 16)
+                        .allowsHitTesting(false)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 60)
+
+                if let message = store.busyMessage {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(message).font(.subheadline)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .allowsHitTesting(false)
+                }
+            }
+            .padding(.bottom, 60)
+            .animation(.easeInOut(duration: 0.3), value: showContainerToast)
+            .animation(.easeInOut(duration: 0.25), value: store.busyMessage)
+        }
+        .task {
+            guard showContainerToast else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                showContainerToast = false
             }
         }
     }

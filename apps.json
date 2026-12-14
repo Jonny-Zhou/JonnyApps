@@ -120,6 +120,149 @@
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
       "size": 891947,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
+    },
+    {
+      "beta": false,
+      "name": "LiveContainer + SideStore",
+      "bundleIdentifier": "com.kdt.livecontainer",
+      "developerName": "Jonny",
+      "subtitle": "无需真正安装，就能在 LiveContainer 里运行 iOS 应用！",
+      "version": "3.8.15.109",
+      "versionDate": "2026-12-14T11:35:42Z",
+      "versionDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
+      "localizedDescription": "LiveContainer 与 SideStore 的二合一版本：无需真正安装，就能在 LiveContainer 里运行 iOS 应用。内置 SideStore，可直接续签和管理应用，支持蜂窝数据刷新。无需越狱，无需电脑。",
+      "iconURL": "https://raw.githubusercontent.com/vaeann/LiveContainer/main/screenshots/AppIcon1024.png",
+      "tintColor": "#0784FC",
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
+        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
+        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-3.jpg"
+      ],
+      "category": "utilities",
+      "size": 31916513,
+      "appPermissions": {
+        "entitlements": [
+          "application-identifier",
+          "com.apple.security.application-groups",
+          "get-task-allow",
+          "keychain-access-groups",
+          "com.apple.developer.kernel.extended-virtual-addressing",
+          "com.apple.developer.kernel.increased-memory-limit",
+          "com.apple.developer.healthkit.background-delivery",
+          "com.apple.developer.healthkit",
+          "com.apple.developer.healthkit.access"
+        ],
+        "privacy": {
+          "LSRequiresIPhoneOS": "访客应用正在请求此权限。",
+          "NFCReaderUsageDescription": "访客应用正在请求此权限。",
+          "NSAppleMusicUsageDescription": "访客应用正在请求此权限。",
+          "NSBluetoothAlwaysUsageDescription": "访客应用正在请求此权限。",
+          "NSBluetoothPeripheralUsageDescription": "访客应用正在请求此权限。",
+          "NSCalendarsFullAccessUsageDescription": "访客应用正在请求此权限。",
+          "NSCalendarsWriteOnlyAccessUsageDescription": "访客应用正在请求此权限。",
+          "NSCameraUsageDescription": "访客应用正在请求此权限。",
+          "NSContactsUsageDescription": "访客应用正在请求此权限。",
+          "NSFaceIDUsageDescription": "访客应用正在请求此权限。",
+          "NSFallDetectionUsageDescription": "访客应用正在请求此权限。",
+          "NSGKFriendListUsageDescription": "访客应用正在请求此权限。",
+          "NSHealthClinicalHealthRecordsShareUsageDescription": "访客应用正在请求此权限。",
+          "NSHealthRequiredReadAuthorizationTypeIdentifiers": "访客应用正在请求此权限。",
+          "NSHomeKitUsageDescription": "访客应用正在请求此权限。",
+          "NSIdentityUsageDescription": "访客应用正在请求此权限。",
+          "NSLocalNetworkUsageDescription": "访客应用正在请求此权限。",
+          "NSLocationDefaultAccuracyReduced": "访客应用正在请求此权限。",
+          "NSLocationTemporaryUsageDescriptionDictionary": "访客应用正在请求此权限。",
+          "NSLocationUsageDescription": "访客应用正在请求此权限。",
+          "NSLocationWhenInUseUsageDescription": "访客应用正在请求此权限。",
+          "NSMicrophoneUsageDescription": "访客应用正在请求此权限。",
+          "NSMotionUsageDescription": "访客应用正在请求此权限。",
+          "NSNearbyInteractionAllowOnceUsageDescription": "访客应用正在请求此权限。",
+          "NSNearbyInteractionUsageDescription": "访客应用正在请求此权限。",
+          "NSPhotoLibraryAddUsageDescription": "访客应用正在请求此权限。",
+          "NSPhotoLibraryUsageDescription": "访客应用正在请求此权限。",
+          "NSRemindersFullAccessUsageDescription": "访客应用正在请求此权限。",
+          "NSSensorKitUsageDescription": "访客应用正在请求此权限。",
+          "NSSiriUsageDescription": "访客应用正在请求此权限。",
+          "NSSpeechRecognitionUsageDescription": "访客应用正在请求此权限。",
+          "NSUserTrackingUsageDescription": "访客应用正在请求此权限。",
+          "SBAppUsesLocalNotifications": "访客应用正在请求此权限。",
+          "UIApplicationSceneManifest": "访客应用正在请求此权限。",
+          "NSHealthUpdateUsageDescription": "访客应用正在请求此权限。",
+          "NSHealthShareUsageDescription": "访客应用正在请求此权限。",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "访客应用正在请求此权限。"
+        }
+      },
+      "versions": [
+        {
+          "version": "3.8.15.109",
+          "date": "2026-12-14T11:35:42Z",
+          "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
+          "size": 31916513
+        }
+      ],
+      "releaseChannels": [
+        {
+          "track": "nightly",
+          "releases": [
+            {
+              "version": "3.8.15.109",
+              "date": "2026-12-14T11:35:42Z",
+              "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
+              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
+              "size": 31916513
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zContainer",
+      "bundleIdentifier": "app.reiko.zcontainer",
+      "developerName": "Jonny",
+      "subtitle": "桌面式容器应用",
+      "localizedDescription": "多任务切换器滑动时卡片改用静态画面、更顺滑，个别卡片只有图标没有名称的问题已修复；大文件夹里的图标按格子平分排版，装不下的应用收进最后一格的缩略图；拖图标时用第二根手指划桌面就能换页，不用再贴屏幕边缘等",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
+      "tintColor": "#CE55A2",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "version": "2.0.0.32",
+      "versionDate": "2026-12-14T12:24:56Z",
+      "versionDescription": "2.0.0.32：大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+      "size": 11443633,
+      "versions": [
+        {
+          "version": "2.0.0.32",
+          "date": "2026-12-14T12:24:56Z",
+          "localizedDescription": "2.0.0.32：大文件夹装不下的图标改回 2×2 小图标缩略图；调文件夹大小时图标跟随瓷砖同步缩放，不再先跳变；拖动设置图标时不再有黑色方影",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11443633,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "2.0.0.31",
+          "date": "2026-12-14T12:04:41Z",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11381142,
+          "localizedDescription": "大文件夹 4×4 图标与 4×2 同比例、不再缩小；装不下的图标收进最后一格的三图标重叠堆，点它打开文件夹；调文件夹大小时图标平滑重排，不再短暂叠成一团"
+        },
+        {
+          "version": "2.0.0.30",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11440890,
+          "localizedDescription": "多任务切换器滑动时卡片改用静态画面、更顺滑，个别卡片只有图标没有名称的问题已修复；大文件夹里的图标按格子平分排版，装不下的应用收进最后一格的缩略图；拖图标时用第二根手指划桌面就能换页，不用再贴屏幕边缘等",
+          "date": "2026-12-14T11:39:01Z"
+        },
+        {
+          "version": "2.0.0.29",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11367353,
+          "localizedDescription": "桌面图标可以自由放置了：拖到空格就停在空格，拖到图标上会把图标挤开，新装的应用落在第一个空格；大文件夹只保留 1×1、2×2、4×2、4×4，旧的 1×2、2×1 自动变 2×2，文件夹里的图标从顶部排起；多任务切换器滑动更顺（掉帧专项优化）；在切换器里切后台再回来，等画面重连好再显示，不再黑闪自动打开应用",
+          "date": "2026-12-14T11:15:14Z"
+        }
+      ]
     }
   ],
   "news": []

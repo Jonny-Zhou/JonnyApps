@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.13",
       "name": "MimicStore 0.3.13",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "本地构建中（缩放动画+编辑模式+文件夹+设置+真实图标）",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "备份优先发布中",
       "startedAt": "2026-12-14T21:04:18Z",
-      "updatedAt": "2026-12-14T21:11:28Z",
+      "updatedAt": "2026-12-14T21:12:24Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-14T21:11:28Z"
+  "updatedAt": "2026-12-14T21:12:24Z"
 }

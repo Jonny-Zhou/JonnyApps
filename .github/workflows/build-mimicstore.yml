@@ -100,7 +100,6 @@ jobs:
           import plistlib
           TEAM = "AAAAA11111"
           jobs = [
-              ("MimicStore/LiveProcess/LiveProcess.entitlements", "com.jonny.mimicstore.LiveProcess", "/tmp/ent-live.plist"),
               ("MimicStore/MimicStore/MimicStore.entitlements", "com.jonny.mimicstore", "/tmp/ent-app.plist"),
           ]
           def expand(v):
@@ -121,11 +120,10 @@ jobs:
                   plistlib.dump(ent, f, fmt=plistlib.FMT_XML)
               print(dst, sorted(ent.keys()))
           PY
-          codesign --force --sign - --timestamp=none --entitlements /tmp/ent-live.plist Payload/MimicStore.app/PlugIns/LiveProcess.appex
           codesign --force --sign - --timestamp=none --entitlements /tmp/ent-app.plist Payload/MimicStore.app
           codesign --verify --strict Payload/MimicStore.app
           echo "===== entitlements check ====="
-          for B in Payload/MimicStore.app Payload/MimicStore.app/PlugIns/LiveProcess.appex; do
+          for B in Payload/MimicStore.app; do
             echo "--- $B"
             codesign -d --entitlements - "$B" 2>/dev/null | grep -q "com.apple.security.application-groups" || { echo "::error::missing entitlements blob in $B"; exit 1; }
             codesign -d --entitlements - "$B" 2>/dev/null | grep -q "application-identifier" || { echo "::error::missing application-identifier in $B"; exit 1; }
@@ -148,21 +146,6 @@ jobs:
           [ "$VERSION" = "$BUILD" ] || { echo "::error::CFBundleVersion $BUILD != version $VERSION"; exit 1; }
           DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST")
           [ "$DISPLAY_NAME" = "MimicStore" ] || { echo "::error::CFBundleDisplayName is $DISPLAY_NAME"; exit 1; }
-          [ -d "$APP/PlugIns/LiveProcess.appex" ] || { echo "::error::Missing LiveProcess.appex"; exit 1; }
-          LP_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          [ "$LP_BID" = "com.jonny.mimicstore.LiveProcess" ] || { echo "::error::LiveProcess BID is $LP_BID"; exit 1; }
-          LP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          LP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          [ "$LP_VERSION" = "$VERSION" ] && [ "$LP_BUILD" = "$VERSION" ] || { echo "::error::LiveProcess version $LP_VERSION ($LP_BUILD) != $VERSION"; exit 1; }
-          [ -f "$APP/PlugIns/LiveProcess.appex/LiveProcess" ] || { echo "::error::Missing LiveProcess executable"; exit 1; }
-          # 扩展点必须是可 provisioning 的真实扩展点（与 LC 一致的 ar.viewer 通道）；
-          # 写错通道会被 installd 拒绝、SideStore 安装静默消失。
-          LP_POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          [ "$LP_POINT" = "com.apple.ar.viewer" ] || { echo "::error::LiveProcess point is $LP_POINT"; exit 1; }
-          LP_HOST=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionContextHostClass' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          [ "$LP_HOST" = "NSExtensionContext" ] || { echo "::error::LiveProcess NSExtensionContextHostClass is $LP_HOST"; exit 1; }
-          LP_RULE=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule' "$APP/PlugIns/LiveProcess.appex/Info.plist")
-          [ "$LP_RULE" = "FALSEPREDICATE" ] || { echo "::error::LiveProcess activation rule is $LP_RULE"; exit 1; }
           [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
           strings "$APP/Assets.car" | grep -q "DefaultWallpaper" || { echo "::error::DefaultWallpaper missing from Assets.car"; exit 1; }
           [ -f "$APP/AppIcon60x60@3x.png" ] || { echo "::error::Missing loose AppIcon60x60@3x.png"; exit 1; }
@@ -270,7 +253,7 @@ jobs:
               entry = {
                   "bundleIdentifier": "com.jonny.mimicstore",
                   "developerName": "Jonny",
-                  "localizedDescription": "拟态商店（桌面预览）：自带桌面与 Dock，图标自由放置、多页切换，设置里可换壁纸。商店功能后续长在桌面上。",
+                  "localizedDescription": "拟态商店（桌面骨架）：仅保留桌面、Dock 与壁纸，横向分页加页点。暂时搁置，后续有灵感再继续。",
                   "tintColor": "#5AC8FA",
                   "screenshotURLs": [],
                   "category": "utilities",
@@ -292,8 +275,8 @@ jobs:
           })
           entry["versions"] = versions
           entry["name"] = "MimicStore"
-          entry["localizedDescription"] = "拟态商店（桌面预览）：自带桌面与 Dock，图标自由放置、多页切换，设置里可换壁纸。商店功能后续长在桌面上。"
-          entry["subtitle"] = "拟态商店 · 桌面预览"
+          entry["localizedDescription"] = "拟态商店（桌面骨架）：仅保留桌面、Dock 与壁纸，横向分页加页点。暂时搁置，后续有灵感再继续。"
+          entry["subtitle"] = "拟态商店 · 桌面骨架"
           entry["version"] = version
           entry["versionDate"] = now
           entry["versionDescription"] = desc

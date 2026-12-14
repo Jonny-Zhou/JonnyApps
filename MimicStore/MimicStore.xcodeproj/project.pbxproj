@@ -10,60 +10,23 @@
 		000000000000000000000011 /* MimicStoreApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* MimicStoreApp.swift */; };
 		000000000000000000000012 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Models.swift */; };
 		000000000000000000000013 /* DesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* DesktopView.swift */; };
-		000000000000000000000014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* SettingsView.swift */; };
 		000000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* Assets.xcassets */; };
-		000000000000000000000016 /* LiveProcessExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000008 /* LiveProcessExtension.swift */; };
-		000000000000000000000017 /* LiveProcess.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000C /* LiveProcess.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
-/* Begin PBXContainerItemProxy section */
-		000000000000000000000030 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 000000000000000000000025 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 00000000000000000000001D;
-			remoteInfo = LiveProcess;
-		};
-/* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		000000000000000000000021 /* Embed App Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				000000000000000000000017 /* LiveProcess.appex in Embed App Extensions */,
-			);
-			name = "Embed App Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000001 /* MimicStoreApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MimicStoreApp.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* DesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopView.swift; sourceTree = "<group>"; };
-		000000000000000000000004 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000007 /* MimicStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MimicStore.entitlements; sourceTree = "<group>"; };
-		000000000000000000000008 /* LiveProcessExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveProcessExtension.swift; sourceTree = "<group>"; };
-		000000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		00000000000000000000000A /* LiveProcess.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiveProcess.entitlements; sourceTree = "<group>"; };
 		00000000000000000000000B /* MimicStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MimicStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		00000000000000000000000C /* LiveProcess.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveProcess.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		00000000000000000000001F /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		000000000000000000000023 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -77,7 +40,6 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000019 /* MimicStore */,
-				00000000000000000000001A /* LiveProcess */,
 				00000000000000000000001B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,7 +50,6 @@
 				000000000000000000000001 /* MimicStoreApp.swift */,
 				000000000000000000000002 /* Models.swift */,
 				000000000000000000000003 /* DesktopView.swift */,
-				000000000000000000000004 /* SettingsView.swift */,
 				000000000000000000000005 /* Assets.xcassets */,
 				000000000000000000000006 /* Info.plist */,
 				000000000000000000000007 /* MimicStore.entitlements */,
@@ -96,21 +57,10 @@
 			path = MimicStore;
 			sourceTree = "<group>";
 		};
-		00000000000000000000001A /* LiveProcess */ = {
-			isa = PBXGroup;
-			children = (
-				000000000000000000000008 /* LiveProcessExtension.swift */,
-				000000000000000000000009 /* Info.plist */,
-				00000000000000000000000A /* LiveProcess.entitlements */,
-			);
-			path = LiveProcess;
-			sourceTree = "<group>";
-		};
 		00000000000000000000001B /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				00000000000000000000000B /* MimicStore.app */,
-				00000000000000000000000C /* LiveProcess.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -125,34 +75,15 @@
 				00000000000000000000001E /* Sources */,
 				00000000000000000000001F /* Frameworks */,
 				000000000000000000000020 /* Resources */,
-				000000000000000000000021 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				00000000000000000000002F /* PBXTargetDependency */,
 			);
 			name = MimicStore;
 			productName = MimicStore;
 			productReference = 00000000000000000000000B /* MimicStore.app */;
 			productType = "com.apple.product-type.application";
-		};
-		00000000000000000000001D /* LiveProcess */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000028 /* Build configuration list for PBXNativeTarget "LiveProcess" */;
-			buildPhases = (
-				000000000000000000000022 /* Sources */,
-				000000000000000000000023 /* Frameworks */,
-				000000000000000000000024 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = LiveProcess;
-			productName = LiveProcess;
-			productReference = 00000000000000000000000C /* LiveProcess.appex */;
-			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -165,9 +96,6 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					00000000000000000000001C = {
-						CreatedOnToolsVersion = 16.0;
-					};
-					00000000000000000000001D = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -186,7 +114,6 @@
 			projectRoot = "";
 			targets = (
 				00000000000000000000001C /* MimicStore */,
-				00000000000000000000001D /* LiveProcess */,
 			);
 		};
 /* End PBXProject section */
@@ -200,13 +127,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		000000000000000000000024 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -217,27 +137,11 @@
 				000000000000000000000011 /* MimicStoreApp.swift in Sources */,
 				000000000000000000000012 /* Models.swift in Sources */,
 				000000000000000000000013 /* DesktopView.swift in Sources */,
-				000000000000000000000014 /* SettingsView.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		000000000000000000000022 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				000000000000000000000016 /* LiveProcessExtension.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
-/* Begin PBXTargetDependency section */
-		00000000000000000000002F /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 00000000000000000000001D /* LiveProcess */;
-			targetProxy = 000000000000000000000030 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		000000000000000000000029 /* Debug */ = {
@@ -290,7 +194,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.9;
+				CURRENT_PROJECT_VERSION = 0.3.10;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -299,7 +203,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.9;
+				MARKETING_VERSION = 0.3.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -315,7 +219,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.9;
+				CURRENT_PROJECT_VERSION = 0.3.10;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -324,58 +228,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.9;
+				MARKETING_VERSION = 0.3.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		00000000000000000000002D /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = LiveProcess/LiveProcess.entitlements;
-				CODE_SIGN_STYLE = Manual;
-				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.9;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = LiveProcess/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.3.9;
-				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore.LiveProcess;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		00000000000000000000002E /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = LiveProcess/LiveProcess.entitlements;
-				CODE_SIGN_STYLE = Manual;
-				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.9;
-				DEVELOPMENT_TEAM = "";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = LiveProcess/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.3.9;
-				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore.LiveProcess;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -398,15 +254,6 @@
 			buildConfigurations = (
 				00000000000000000000002B /* Debug */,
 				00000000000000000000002C /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		000000000000000000000028 /* Build configuration list for PBXNativeTarget "LiveProcess" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				00000000000000000000002D /* Debug */,
-				00000000000000000000002E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

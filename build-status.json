@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.40",
+      "name": "zContainer 2.0.0.40",
+      "stage": "准备中",
+      "percent": 5,
+      "detail": "六项修复开工",
+      "startedAt": "2026-12-14T18:04:11Z",
+      "updatedAt": "2026-12-14T18:04:11Z",
+      "state": "running"
+    },
+    {
       "id": "lc-3.8.15.110",
       "name": "LiveContainer 3.8.15.111",
       "stage": "编译中",
@@ -62,5 +72,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T17:52:17Z"
+  "updatedAt": "2026-12-14T18:04:11Z"
 }

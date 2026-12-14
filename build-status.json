@@ -4,12 +4,12 @@
     {
       "id": "lc-3.8.15.114",
       "name": "LiveContainer 3.8.15.114",
-      "stage": "发布失败",
-      "percent": 0,
-      "detail": "uploads.github.com 返回 401，资产上传被拒；nightly 发布已重建但暂无资产",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已恢复：lc-release 分支直发（资产上传通道仍故障）",
       "startedAt": "2026-12-14T18:36:42Z",
-      "updatedAt": "2026-12-14T19:23:30Z",
-      "state": "failed"
+      "updatedAt": "2026-12-14T19:26:21Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.42",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T19:23:30Z"
+  "updatedAt": "2026-12-14T19:26:21Z"
 }

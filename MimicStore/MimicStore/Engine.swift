@@ -166,17 +166,21 @@ enum InstallerKind: String {
 }
 
 enum InstallerDetector {
-    // UTTypeCopyDeclaration 已从 iOS 27 SDK 的 Swift 覆盖层移除，
-    // 运行时符号仍在，手动声明后照常可用。
-    @_silgen_name("UTTypeCopyDeclaration")
-    private static func copyUTTypeDeclaration(_ identifier: CFString) -> CFDictionary?
+    // UTTypeCopyDeclaration 已从 iOS 27 SDK 的存根中移除，运行时 dlsym 解析。
+    private typealias CopyDeclarationFn = @convention(c) (CFString) -> CFDictionary?
+    private static let copyDeclaration: CopyDeclarationFn? = {
+        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "UTTypeCopyDeclaration") else {
+            return nil
+        }
+        return unsafeBitCast(sym, to: CopyDeclarationFn.self)
+    }()
 
     static func detect() -> InstallerKind {
         let bid = Bundle.main.bundleIdentifier ?? "com.jonny.mimicstore"
-        if copyUTTypeDeclaration("io.sidestore.Installed.\(bid)" as CFString) != nil {
+        if copyDeclaration?("io.sidestore.Installed.\(bid)" as CFString) != nil {
             return .sideStore
         }
-        if copyUTTypeDeclaration("io.altstore.Installed.\(bid)" as CFString) != nil {
+        if copyDeclaration?("io.altstore.Installed.\(bid)" as CFString) != nil {
             return .altStore
         }
         if let group = MimicSigner.resolvedGroupID(containing: "SideStore"),

@@ -4,11 +4,11 @@
     {
       "id": "mimic-0.3.12",
       "name": "MimicStore 0.3.12",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送源码与 IPA",
+      "stage": "验证中",
+      "percent": 96,
+      "detail": "核对线上源与 IPA",
       "startedAt": "2026-12-14T16:36:44Z",
-      "updatedAt": "2026-12-14T16:37:48Z",
+      "updatedAt": "2026-12-14T16:38:13Z",
       "state": "running"
     },
     {
@@ -42,5 +42,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T16:37:48Z"
+  "updatedAt": "2026-12-14T16:38:13Z"
 }

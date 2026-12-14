@@ -6,8 +6,8 @@ Jonny 的自有 App 集合。一个仓库，多个 App，各自独立工程、�
 
 | App | 状态 | 说明 |
 | --- | --- | --- |
-| App ID 管家 | 已发布 0.1.3 | App ID 额度管理 + IPA 体检（`AppIDManager/`）；源「Jonny's Apps」：https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/apps.json |
-| Jonny2 | 预留 | 待开发 |
+| App ID 管家 | 已发布 0.1.8 | App ID 额度管理 + IPA 体检（`AppIDManager/`）；源「Jonny's Apps」：https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/apps.json |
+| MimicStore | 规划中 | 待开发 |
 | Jonny3 | 预留 | 待开发 |
 
 ## 约定

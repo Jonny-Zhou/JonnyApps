@@ -90,10 +90,10 @@
         {
           "version": "0.2.0",
           "buildVersion": "2",
-          "date": "2026-12-14T09:19:11Z",
-          "localizedDescription": "修复 UTType 声明查询：改为运行时 dlsym 解析",
+          "date": "2026-12-14T09:21:46Z",
+          "localizedDescription": "发布脚本同步更新源描述，避免旧文案残留",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 802884,
+          "size": 802886,
           "minOSVersion": "17.0"
         },
         {
@@ -109,10 +109,10 @@
       "name": "MimicStore",
       "subtitle": "应用安装与管理面板",
       "version": "0.2.0",
-      "versionDate": "2026-12-14T09:19:11Z",
-      "versionDescription": "修复 UTType 声明查询：改为运行时 dlsym 解析",
+      "versionDate": "2026-12-14T09:21:46Z",
+      "versionDescription": "发布脚本同步更新源描述，避免旧文案残留",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 802884,
+      "size": 802886,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

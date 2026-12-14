@@ -63,11 +63,10 @@ enum HostEnvironment {
         let bundlePath = Bundle.main.bundlePath
         let standaloneLocation = bundlePath.hasPrefix("/private/var/containers/Bundle/Application/")
         if !standaloneLocation { return true }
-        // 独立位置但扩展不可用（安装不完整）同样按容器模式降级，避免运行时崩溃。
-        var error: NSError?
-        let ext = NSExtension.extensionWithIdentifier(
-            "com.jonny.mimicstore.LiveProcess", error: &error)
-        return ext == nil
+        // 独立位置但扩展缺失（安装不完整）同样按容器模式降级，避免运行时崩溃。
+        guard let plugIns = Bundle.main.builtInPlugInsPath else { return true }
+        let appex = (plugIns as NSString).appendingPathComponent("LiveProcess.appex")
+        return !FileManager.default.fileExists(atPath: appex)
     }()
 }
 

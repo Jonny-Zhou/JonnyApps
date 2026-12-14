@@ -257,12 +257,20 @@
       "tintColor": "#CE55A2",
       "screenshotURLs": [],
       "category": "utilities",
-      "version": "2.0.0.38",
+      "version": "2.0.0.39",
       "versionDate": "2026-12-14T16:36:55Z",
       "versionDescription": "长按菜单「添加到主屏幕」改为子菜单：可复制启动链接（配合快捷指令「启动应用」建主屏幕启动）、保存 App 图标到相册、创建 AppClip。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
       "size": 12001395,
       "versions": [
+        {
+          "version": "2.0.0.39",
+          "date": "2026-12-14T17:34:08Z",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 12012566,
+          "localizedDescription": "文件夹改大小不再残影拉伸；内置应用（设置、软件源）去掉黑色主页条，背景改为当前桌面壁纸，设置页换液态玻璃；多任务新增悬浮主页键（点按回桌面、双击任务切换、长按关闭全部）；软件源换 App Store 风格图标，浅色/深色自动切换；修复下载页文案。",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.0.0.38",
           "date": "2026-12-14T16:36:55Z",

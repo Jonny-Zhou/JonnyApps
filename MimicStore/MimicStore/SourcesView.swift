@@ -23,10 +23,13 @@ import UniformTypeIdentifiers
 // MARK: - 源
 
 /// 目录中的一个条目：某个源里的一个应用（同一应用可出现在多个源）。
+/// sortDate / searchKey 在后台重建时预计算，界面过滤与排序不再重复解析。
 struct SourceCatalogEntry: Identifiable {
     let source: SubscribedSource
     let sourceName: String
     let app: AltSourceApp
+    var sortDate: Date = .distantPast
+    var searchKey: String = ""
 
     var id: String { "\(source.id.uuidString)|\(app.bundleIdentifier)" }
     var latest: AltSourceVersion? { app.latestVersion }
@@ -52,11 +55,12 @@ struct SourcesView: View {
     @AppStorage("mimicSourceLastGridMode") private var lastGridMode: Int = 3
 
     @State private var segment: SourceSegment = .software
-    @State private var fetched: [UUID: AltSource] = [:]
-    @State private var loadErrors: [UUID: String] = [:]
-    @State private var isLoading = false
     @State private var selectedSourceID: UUID?
     @State private var searchText = ""
+
+    /// 派生数据在输入变化时重算一次存好，body 里只读，不再每次渲染全量过滤/排序。
+    @State private var visibleEntries: [SourceCatalogEntry] = []
+    @State private var updateItems: [UpdateItem] = []
 
     @State private var showAdd = false
     @State private var newSourceURL = ""
@@ -65,62 +69,13 @@ struct SourcesView: View {
     @State private var showSideStoreToast = false
     @State private var errorText: String?
 
-    // MARK: 派生数据
-
-    private var allEntries: [SourceCatalogEntry] {
-        var entries: [SourceCatalogEntry] = []
-        for source in store.sources {
-            guard let catalog = fetched[source.id] else { continue }
-            let name = catalog.name.isEmpty ? source.name : catalog.name
-            for app in catalog.apps {
-                entries.append(SourceCatalogEntry(source: source, sourceName: name, app: app))
-            }
-        }
-        return entries.sorted { lhs, rhs in
-            let lDate = SourceDate.parse(lhs.latest?.date) ?? .distantPast
-            let rDate = SourceDate.parse(rhs.latest?.date) ?? .distantPast
-            if lDate != rDate { return lDate > rDate }
-            return lhs.app.name.localizedStandardCompare(rhs.app.name) == .orderedAscending
-        }
-    }
-
-    private var filteredEntries: [SourceCatalogEntry] {
-        var entries = allEntries
-        if let selectedSourceID {
-            entries = entries.filter { $0.source.id == selectedSourceID }
-        }
-        if !searchText.isEmpty {
-            entries = entries.filter {
-                $0.app.name.localizedCaseInsensitiveContains(searchText)
-                    || $0.app.bundleIdentifier.localizedCaseInsensitiveContains(searchText)
-            }
-        }
-        return entries
-    }
+    // MARK: 派生数据（输入变化时重算，见 recomputeDerived）
 
     /// 有可用更新的已装应用：每个应用取所有源里版本最高的一条。
     private struct UpdateItem: Identifiable {
         let installed: MimicApp
         let entry: SourceCatalogEntry
         var id: UUID { installed.id }
-    }
-
-    private var updateEntries: [UpdateItem] {
-        var result: [UpdateItem] = []
-        for installed in store.apps {
-            let candidates = allEntries.filter {
-                $0.app.bundleIdentifier == installed.bundleIdentifier
-                    && SourceVersion.isNewer($0.latest, than: installed)
-            }
-            if let best = candidates.max(by: {
-                SourceVersion.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedAscending
-            }) {
-                result.append(UpdateItem(installed: installed, entry: best))
-            }
-        }
-        return result.sorted {
-            $0.installed.name.localizedStandardCompare($1.installed.name) == .orderedAscending
-        }
     }
 
     private var activeDownloadCount: Int {
@@ -130,7 +85,43 @@ struct SourcesView: View {
     }
 
     private func count(for source: SubscribedSource) -> Int? {
-        fetched[source.id]?.apps.count
+        store.catalogs[source.id]?.apps.count
+    }
+
+    private var isRefreshingAny: Bool { !store.loadingSourceIDs.isEmpty }
+
+    /// 目录、筛选、搜索或已装列表变化时重算派生数据。
+    /// 条目已在后台排好序，这里只做线性过滤，不再排序、不再解析日期。
+    private func recomputeDerived() {
+        var entries = store.catalogEntries
+        if let selectedSourceID {
+            entries = entries.filter { $0.source.id == selectedSourceID }
+        }
+        let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        if !query.isEmpty {
+            entries = entries.filter { $0.searchKey.contains(query) }
+        }
+        visibleEntries = entries
+
+        // 更新列表：按 bundleIdentifier 建索引后逐个已装应用查最高版本。
+        var byBundleID: [String: [SourceCatalogEntry]] = [:]
+        for entry in store.catalogEntries {
+            byBundleID[entry.app.bundleIdentifier, default: []].append(entry)
+        }
+        var updates: [UpdateItem] = []
+        for installed in store.apps {
+            let candidates = (byBundleID[installed.bundleIdentifier] ?? []).filter {
+                SourceVersion.isNewer($0.latest, than: installed)
+            }
+            if let best = candidates.max(by: {
+                SourceVersion.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedAscending
+            }) {
+                updates.append(UpdateItem(installed: installed, entry: best))
+            }
+        }
+        updateItems = updates.sorted {
+            $0.installed.name.localizedStandardCompare($1.installed.name) == .orderedAscending
+        }
     }
 
     // MARK: 界面
@@ -163,12 +154,18 @@ struct SourcesView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 0) {
                         Button {
-                            Task { await loadAll() }
+                            Task { await store.refreshSources(force: true) }
                         } label: {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 19, weight: .semibold))
-                                .frame(width: 54, height: 44)
-                                .contentShape(Rectangle())
+                            Group {
+                                if isRefreshingAny {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(.system(size: 19, weight: .semibold))
+                                }
+                            }
+                            .frame(width: 54, height: 44)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("刷新源")
@@ -200,7 +197,7 @@ struct SourcesView: View {
                     let url = newSourceURL
                     newSourceURL = ""
                     store.addSource(urlString: url)
-                    Task { await loadAll() }
+                    Task { await store.refreshSources(force: false) }
                 }
                 Button("取消", role: .cancel) { newSourceURL = "" }
             }
@@ -211,8 +208,6 @@ struct SourcesView: View {
                 Button("删除源", role: .destructive) {
                     if let source = pendingDeleteSource {
                         if selectedSourceID == source.id { selectedSourceID = nil }
-                        fetched[source.id] = nil
-                        loadErrors[source.id] = nil
                         store.removeSource(source)
                     }
                     pendingDeleteSource = nil
@@ -225,7 +220,20 @@ struct SourcesView: View {
             .alert("出错了", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
                 Button("好", role: .cancel) {}
             } message: { Text(errorText ?? "") }
-            .task { await loadAll() }
+            .task {
+                // 缓存先行、后台刷新；加载全程不阻塞界面，分段与页签照常可点。
+                store.ensureCatalogsLoaded()
+                recomputeDerived()
+            }
+            .onChange(of: store.catalogRevision) { _, _ in recomputeDerived() }
+            .onChange(of: selectedSourceID) { _, _ in recomputeDerived() }
+            .onChange(of: store.apps) { _, _ in recomputeDerived() }
+            .task(id: searchText) {
+                // 搜索防抖：停顿 250ms 后再过滤，避免逐字全量扫描。
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard !Task.isCancelled else { return }
+                recomputeDerived()
+            }
         }
     }
 
@@ -258,7 +266,7 @@ struct SourcesView: View {
     private func segmentLabel(_ item: SourceSegment) -> String {
         switch item {
         case .software: return "软件"
-        case .updates: return "更新 (\(updateEntries.count))"
+        case .updates: return "更新 (\(updateItems.count))"
         case .downloads: return "下载 (\(activeDownloadCount))"
         }
     }
@@ -268,20 +276,23 @@ struct SourcesView: View {
     private var sourceChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip(title: "全部源", count: allEntries.count, iconURL: nil,
-                     selected: selectedSourceID == nil) {
+                chip(title: "全部源", count: store.catalogEntries.count, iconURL: nil,
+                     selected: selectedSourceID == nil, loading: false, failed: false) {
                     selectedSourceID = nil
                 }
                 ForEach(store.sources) { source in
                     chip(title: displayName(for: source),
                          count: count(for: source),
-                         iconURL: fetched[source.id]?.iconURL,
-                         selected: selectedSourceID == source.id) {
+                         iconURL: store.catalogs[source.id]?.iconURL,
+                         selected: selectedSourceID == source.id,
+                         loading: store.loadingSourceIDs.contains(source.id),
+                         failed: store.catalogErrors[source.id] != nil
+                            && store.catalogs[source.id] == nil) {
                         selectedSourceID = source.id
                     }
                     .contextMenu {
                         Button {
-                            Task { await load(source) }
+                            Task { await store.refreshSource(source) }
                         } label: { Label("刷新此源", systemImage: "arrow.clockwise") }
                         Button {
                             UIPasteboard.general.string = source.urlString
@@ -299,15 +310,21 @@ struct SourcesView: View {
     }
 
     private func displayName(for source: SubscribedSource) -> String {
-        if let name = fetched[source.id]?.name, !name.isEmpty { return name }
+        if let name = store.catalogs[source.id]?.name, !name.isEmpty { return name }
         return source.name.isEmpty ? "未命名源" : source.name
     }
 
     private func chip(title: String, count: Int?, iconURL: String?, selected: Bool,
+                      loading: Bool, failed: Bool,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let iconURL, let url = URL(string: iconURL) {
+                if loading {
+                    ProgressView().controlSize(.small)
+                } else if failed {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                } else if let iconURL, let url = URL(string: iconURL) {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
@@ -349,21 +366,44 @@ struct SourcesView: View {
             } actions: {
                 Button("添加源") { showAdd = true }
             }
-        } else if isLoading && fetched.isEmpty {
-            ProgressView("正在加载源…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if filteredEntries.isEmpty {
-            ContentUnavailableView("没有应用", systemImage: "magnifyingglass",
-                                   description: Text(loadErrorSummary ?? "换个源或搜索词试试。"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if visibleEntries.isEmpty && (!store.catalogCacheReady || isRefreshingAny)
+                    && store.catalogEntries.isEmpty {
+            // 首次加载且无缓存：只占内容区，分段/chips/页签照常可点。
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("正在加载源…").font(.subheadline).foregroundStyle(.secondary)
+                Text("加载在后台进行，可先切换到其他页签。")
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if visibleEntries.isEmpty {
+            ContentUnavailableView {
+                Label("没有应用", systemImage: "magnifyingglass")
+            } description: {
+                Text(loadErrorSummary ?? "换个源或搜索词试试。")
+            } actions: {
+                if loadErrorSummary != nil {
+                    Button("重新加载") {
+                        Task { await store.refreshSources(force: true) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if isRefreshingAny {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("正在后台刷新源…")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     if let loadErrorSummary {
                         Label(loadErrorSummary, systemImage: "exclamationmark.triangle")
                             .font(.caption).foregroundStyle(.orange)
                     }
-                    catalogGrid(entries: filteredEntries)
+                    catalogGrid(entries: visibleEntries)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -374,10 +414,13 @@ struct SourcesView: View {
     }
 
     private var loadErrorSummary: String? {
-        let failed = loadErrors.filter { fetched[$0.key] == nil }
+        let failed = store.catalogErrors.filter { store.catalogs[$0.key] == nil }
         guard !failed.isEmpty else { return nil }
-        let names = store.sources.filter { failed[$0.id] != nil }.map { displayName(for: $0) }
-        return "源加载失败：\(names.joined(separator: "、"))，点右上角刷新重试。"
+        let parts = store.sources.compactMap { source -> String? in
+            guard let reason = failed[source.id] else { return nil }
+            return "\(displayName(for: source))（\(reason)）"
+        }
+        return "源加载失败：\(parts.joined(separator: "、"))，点右上角刷新重试。"
     }
 
     @ViewBuilder
@@ -411,14 +454,16 @@ struct SourcesView: View {
 
     @ViewBuilder
     private var updatesContent: some View {
-        if updateEntries.isEmpty {
+        if updateItems.isEmpty {
             ContentUnavailableView("没有可用更新", systemImage: "checkmark.circle",
-                                   description: Text("已安装应用都是源里的最新版。"))
+                                   description: Text(store.catalogEntries.isEmpty
+                                       ? "源还在加载，加载完成后这里会列出可更新的应用。"
+                                       : "已安装应用都是源里的最新版。"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(updateEntries) { item in
+                    ForEach(updateItems) { item in
                         SourceAppCard(entry: item.entry, style: .row, errorText: $errorText,
                                       updateFrom: item.installed.version)
                             .onTapGesture { detailEntry = item.entry }
@@ -501,26 +546,6 @@ struct SourcesView: View {
             } catch {
                 errorText = error.localizedDescription
             }
-        }
-    }
-
-    // MARK: 加载
-
-    private func loadAll() async {
-        guard !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
-        for source in store.sources {
-            await load(source)
-        }
-    }
-
-    private func load(_ source: SubscribedSource) async {
-        do {
-            fetched[source.id] = try await store.fetchSource(source)
-            loadErrors[source.id] = nil
-        } catch {
-            loadErrors[source.id] = error.localizedDescription
         }
     }
 }
@@ -822,25 +847,39 @@ struct SourceAppDetailView: View {
 // MARK: - 工具
 
 enum SourceDate {
+    // 格式化器全局复用：源条目上万时逐条新建格式化器是卡死元凶之一。
+    private static let fractionalFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let plainFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+    private static let dayOnlyFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        return formatter
+    }()
+    private static let shortFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd"
+        return formatter
+    }()
+
     static func parse(_ text: String?) -> Date? {
         guard let text, !text.isEmpty else { return nil }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: text) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        if let date = plain.date(from: text) { return date }
-        let dayOnly = DateFormatter()
-        dayOnly.dateFormat = "yyyy-MM-dd"
-        dayOnly.locale = Locale(identifier: "en_US_POSIX")
-        return dayOnly.date(from: text)
+        if let date = fractionalFormatter.date(from: text) { return date }
+        if let date = plainFormatter.date(from: text) { return date }
+        return dayOnlyFormatter.date(from: text)
     }
 
     static func shortText(_ text: String?) -> String? {
         guard let date = parse(text) else { return nil }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MM-dd"
-        return formatter.string(from: date)
+        return shortFormatter.string(from: date)
     }
 
     static func fullText(_ text: String?) -> String? {
@@ -888,7 +927,7 @@ enum SourceBadgeColor {
     }
 }
 
-// MARK: - 设置
+// MARK: - 配置
 
 struct SettingsView: View {
     @EnvironmentObject var store: MimicStoreStore
@@ -926,7 +965,7 @@ struct SettingsView: View {
     }
 
     private var versionText: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.3"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.4"
     }
 
     var body: some View {
@@ -1035,11 +1074,11 @@ struct SettingsView: View {
                     LabeledContent("订阅源", value: "\(store.sources.count) 个")
                 }
                 Section("数据位置") {
-                    Text("应用包与数据在「文件」App 的 MimicStore/Apps 文件夹下，可直接查看与备份。全局模块放在 MimicStore/Tweaks，单个应用的模块放在其 Apps/<编号>/Tweaks 里。")
+                    Text("应用包与数据在「文件」App 的 MimicStore/Apps 文件夹下，可直接查看与备份。注入模块在「模块」页统一管理，文件存放在 MimicStore/Modules 文件夹。")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("设置")
+            .navigationTitle("配置")
             .onAppear {
                 installer = InstallerDetector.detect()
                 refreshCertStatus()

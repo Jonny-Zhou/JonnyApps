@@ -57,7 +57,7 @@ enum LiveGuestEngineError: Error, LocalizedError {
 /// 容器内只提供界面预览：客体启动、签名、测试签名等独立安装能力一律软失败，
 /// 绝不让启动路径崩溃（0.2.0 容器内闪退的教训）。
 enum HostEnvironment {
-    static let guestHostedNotice = "当前在容器内运行，客体启动与签名需独立安装 MimicStore 后使用；应用列表、源与设置可正常预览。"
+    static let guestHostedNotice = "当前在容器内运行，客体启动与签名需独立安装 MimicStore 后使用；应用列表、源、模块与配置可正常预览。"
 
     static let isGuestHosted: Bool = {
         let bundlePath = Bundle.main.bundlePath
@@ -275,6 +275,14 @@ final class LiveGuestEngine: ObservableObject {
         documentsURL.appendingPathComponent("Tweaks", isDirectory: true)
     }
 
+    private var modulesURL: URL {
+        documentsURL.appendingPathComponent("Modules", isDirectory: true)
+    }
+
+    /// 模块库注入清单提供者（Store 注入）：返回某应用应注入的模块文件。
+    /// 为 nil 时退回旧行为（扫描 Tweaks 文件夹）。
+    var modulesProvider: ((MimicApp) -> [URL])?
+
     private func guestTweaksURL(for app: MimicApp) -> URL {
         documentsURL.appendingPathComponent("Apps/\(app.id.uuidString)/Tweaks", isDirectory: true)
     }
@@ -410,6 +418,7 @@ final class LiveGuestEngine: ObservableObject {
                 withIntermediateDirectories: true)
         }
         try? fm.createDirectory(at: globalTweaksURL, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: modulesURL, withIntermediateDirectories: true)
         try? fm.createDirectory(at: guestTweaksURL(for: app), withIntermediateDirectories: true)
 
         // 清掉上次的客体错误信息，避免把旧错误误报成本次的。
@@ -420,7 +429,7 @@ final class LiveGuestEngine: ObservableObject {
 
         let groupID = CertificateStore.groupID
         let groupPath = fm.containerURL(forSecurityApplicationGroupIdentifier: groupID)?.path ?? ""
-        let bookmarks = [bundle, container, globalTweaksURL, guestTweaksURL(for: app)]
+        let bookmarks = [bundle, container, modulesURL, globalTweaksURL, guestTweaksURL(for: app)]
             .compactMap { bookmark(for: $0) }
 
         let info: [AnyHashable: Any] = [
@@ -499,13 +508,17 @@ final class LiveGuestEngine: ObservableObject {
 
     // MARK: 模块与书签
 
-    /// 收集全局 + 客体专属模块，未签名的先签名，签不好的跳过并记日志。
+    /// 收集应注入的模块（模块库注册表优先），未签名的先签名，签不好的跳过并记日志。
     private func prepareTweaks(for app: MimicApp) async -> [String] {
         var candidates: [URL] = []
-        for folder in [globalTweaksURL, guestTweaksURL(for: app)] {
-            let contents = (try? fm.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: nil)) ?? []
-            candidates += contents.filter { $0.pathExtension.lowercased() == "dylib" }
+        if let modulesProvider {
+            candidates = modulesProvider(app)
+        } else {
+            for folder in [globalTweaksURL, guestTweaksURL(for: app)] {
+                let contents = (try? fm.contentsOfDirectory(
+                    at: folder, includingPropertiesForKeys: nil)) ?? []
+                candidates += contents.filter { $0.pathExtension.lowercased() == "dylib" }
+            }
         }
         var ready: [String] = []
         for tweak in candidates {

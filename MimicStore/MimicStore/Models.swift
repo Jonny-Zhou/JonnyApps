@@ -80,3 +80,54 @@ struct SubscribedSource: Identifiable, Codable, Equatable {
     var name: String = ""
     var lastFetchedAt: Date?
 }
+
+// MARK: - 模块
+
+/// 一个注入模块（.dylib）。文件本体在 Documents/Modules/ 下，
+/// 启用且作用范围命中的应用在启动时注入。
+struct MimicModule: Identifiable, Codable, Equatable {
+    enum Scope: Codable, Equatable {
+        /// 全部应用都注入。
+        case global
+        /// 只注入指定应用（MimicApp.id 列表）。
+        case apps([UUID])
+    }
+
+    var id: UUID = UUID()
+    /// Modules 文件夹里的实际文件名。
+    var fileName: String
+    /// 展示名（默认取文件名主干去掉版本号部分）。
+    var displayName: String
+    /// 从文件名解析的版本号，解析不到为空。
+    var version: String = ""
+    var enabled: Bool = true
+    var scope: Scope = .global
+    var addedAt: Date = Date()
+    var sizeBytes: Int64 = 0
+
+    func applies(to app: MimicApp) -> Bool {
+        guard enabled else { return false }
+        switch scope {
+        case .global: return true
+        case .apps(let ids): return ids.contains(app.id)
+        }
+    }
+
+    /// 从文件名解析展示名与版本号：认 "Name_1.2.3" / "Name-1.2" / "Name 1.2.3" 这类尾缀。
+    static func parseNameAndVersion(fileName: String) -> (name: String, version: String) {
+        let stem = (fileName as NSString).deletingPathExtension
+        let pattern = #"^(.*?)[\s_\-vV]*(\d+(?:\.\d+){1,3})$"#
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(in: stem, range: NSRange(stem.startIndex..., in: stem)),
+           match.numberOfRanges == 3,
+           let nameRange = Range(match.range(at: 1), in: stem),
+           let versionRange = Range(match.range(at: 2), in: stem) {
+            let name = String(stem[nameRange])
+                .trimmingCharacters(in: CharacterSet(charactersIn: " _-"))
+            if !name.isEmpty {
+                return (name, String(stem[versionRange]))
+            }
+        }
+        return (stem, "")
+    }
+}

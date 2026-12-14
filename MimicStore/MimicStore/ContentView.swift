@@ -16,9 +16,12 @@ struct ContentView: View {
                 SourcesView()
                     .tabItem { Label("源", systemImage: "books.vertical") }
                     .tag(1)
-                SettingsView()
-                    .tabItem { Label("设置", systemImage: "gearshape") }
+                ModulesView()
+                    .tabItem { Label("模块", systemImage: "puzzlepiece.extension") }
                     .tag(2)
+                SettingsView()
+                    .tabItem { Label("配置", systemImage: "gearshape") }
+                    .tag(3)
             }
 
             if let guestID = store.activeGuestID {
@@ -221,11 +224,6 @@ struct AppListView: View {
             .sheet(item: $homeGuideApp) { app in
                 HomeIconGuideView(app: app)
             }
-            .confirmationDialog("安装应用", isPresented: $showInstallMenu, titleVisibility: .visible) {
-                Button("通过 IPA 文件安装") { showImporter = true }
-                Button("通过链接安装") { showLinkAlert = true }
-                Button("取消", role: .cancel) {}
-            }
             .confirmationDialog("卸载 \(pendingUninstall?.name ?? "")？应用包与数据文件夹都会删除。",
                                 isPresented: Binding(get: { pendingUninstall != nil },
                                                      set: { if !$0 { pendingUninstall = nil } }),
@@ -300,6 +298,46 @@ struct AppListView: View {
             .accessibilityLabel("安装应用")
             .accessibilityHint("点按选择安装方式，长按直接导入 IPA")
             .accessibilityAction(named: "直接导入 IPA") { showImporter = true }
+            // 二级菜单：贴着 + 号展开，不再单独弹大卡片。
+            .popover(isPresented: $showInstallMenu, arrowEdge: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    installMenuRow(icon: "doc.badge.plus", title: "通过 IPA 文件安装") {
+                        showInstallMenu = false
+                        presentAfterMenuDismiss { showImporter = true }
+                    }
+                    Divider().padding(.leading, 46)
+                    installMenuRow(icon: "link.badge.plus", title: "通过链接安装") {
+                        showInstallMenu = false
+                        presentAfterMenuDismiss { showLinkAlert = true }
+                    }
+                }
+                .frame(width: 252)
+                .presentationCompactAdaptation(.popover)
+            }
+    }
+
+    private func installMenuRow(icon: String, title: String,
+                                action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 17))
+                    .frame(width: 22)
+                Text(title).font(.subheadline)
+                Spacer()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 等菜单收起动画结束再呈现下一个界面，避免呈现冲突。
+    private func presentAfterMenuDismiss(_ present: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            present()
+        }
     }
 
     // MARK: 列表布局（模式 1 = 列表 · 1 列，模式 2 = 列表 · 2 列卡片）

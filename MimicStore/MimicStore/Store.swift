@@ -30,9 +30,32 @@ final class MimicStoreStore: ObservableObject {
 
     @Published var apps: [MimicApp] = []
     @Published var sources: [SubscribedSource] = []
+    /// 注入模块注册表（文件在 Documents/Modules/）。
+    @Published var modules: [MimicModule] = []
     /// 源下载记录（「源」页下载分段），最新在前，最多保留 30 条。
     @Published var sourceDownloads: [SourceDownload] = []
     @Published var busyMessage: String?
+
+    // MARK: 源目录（解码/排序在后台完成，主线程只读成品，避免界面卡死）
+
+    /// 每个源解析后的目录（磁盘缓存先行，后台刷新替换）。
+    @Published private(set) var catalogs: [UUID: AltSource] = [:]
+    /// 全部源合并并按发布日期排好序的条目，界面直接过滤使用。
+    @Published private(set) var catalogEntries: [SourceCatalogEntry] = []
+    /// 目录每次重建后递增，界面据此刷新派生数据。
+    @Published private(set) var catalogRevision = 0
+    /// 每个源最近一次刷新失败的原因（成功后清除）。
+    @Published private(set) var catalogErrors: [UUID: String] = [:]
+    /// 正在后台刷新的源集合。
+    @Published private(set) var loadingSourceIDs: Set<UUID> = []
+    /// 磁盘缓存是否已读完（读完前源页显示加载中）。
+    @Published private(set) var catalogCacheReady = false
+
+    private var catalogLoadStarted = false
+    private var rebuildTask: Task<Void, Never>?
+
+    /// 缓存超过这个时长（秒）才在进源页时后台刷新。
+    private static let catalogStaleInterval: TimeInterval = 30 * 60
 
     /// 引擎运行状态的镜像（Combine 同步），界面直接读这里。
     @Published var runningIDs: Set<UUID> = []
@@ -53,6 +76,7 @@ final class MimicStoreStore: ObservableObject {
     }
     var appsRootURL: URL { documentsURL.appendingPathComponent("Apps", isDirectory: true) }
     var tweaksURL: URL { documentsURL.appendingPathComponent("Tweaks", isDirectory: true) }
+    var modulesURL: URL { documentsURL.appendingPathComponent("Modules", isDirectory: true) }
     var groupURL: URL? {
         fm.containerURL(forSecurityApplicationGroupIdentifier: MimicSigner.resolvedAppGroupID())
             ?? fm.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID)
@@ -62,7 +86,13 @@ final class MimicStoreStore: ObservableObject {
         loadNeedsSign()
         loadApps()
         loadSources()
+        loadModules()
         try? fm.createDirectory(at: tweaksURL, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: modulesURL, withIntermediateDirectories: true)
+        migrateLegacyTweaksIfNeeded()
+        engine.modulesProvider = { [weak self] app in
+            self?.enabledModuleURLs(for: app) ?? []
+        }
         bindEngine()
         // 启动时校验全部客体签名，失效的自动重签（见签名日志）。
         Task {
@@ -377,18 +407,293 @@ final class MimicStoreStore: ObservableObject {
     func removeSource(_ source: SubscribedSource) {
         sources.removeAll { $0.id == source.id }
         persistSources()
+        catalogs[source.id] = nil
+        catalogErrors[source.id] = nil
+        loadingSourceIDs.remove(source.id)
+        try? fm.removeItem(at: cacheFileURL(for: source))
+        scheduleRebuildEntries()
     }
 
-    func fetchSource(_ source: SubscribedSource) async throws -> AltSource {
+    // MARK: 源目录加载（缓存先行 + 后台刷新）
+
+    private var sourceCacheURL: URL {
+        documentsURL.appendingPathComponent("SourceCache", isDirectory: true)
+    }
+
+    private func cacheFileURL(for source: SubscribedSource) -> URL {
+        sourceCacheURL.appendingPathComponent("\(source.id.uuidString).json")
+    }
+
+    /// 进源页时调用：先读磁盘缓存秒开，再后台刷新过期/缺失的源。
+    /// 只启动一次，重复进页签不会重复全量加载。
+    func ensureCatalogsLoaded() {
+        guard !catalogLoadStarted else { return }
+        catalogLoadStarted = true
+        Task {
+            await loadDiskCaches()
+            await refreshSources(force: false)
+        }
+    }
+
+    /// 刷新全部源。force=false 时只刷新无缓存或缓存过期的源。
+    func refreshSources(force: Bool) async {
+        let targets = sources.filter { source in
+            if loadingSourceIDs.contains(source.id) { return false }
+            if force { return true }
+            guard catalogs[source.id] != nil else { return true }
+            guard let fetchedAt = source.lastFetchedAt else { return true }
+            return Date().timeIntervalSince(fetchedAt) > Self.catalogStaleInterval
+        }
+        guard !targets.isEmpty else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for source in targets {
+                group.addTask { await self.refreshSource(source) }
+            }
+        }
+    }
+
+    /// 后台刷新单个源：下载与 JSON 解码都在后台执行，主线程只接收成品。
+    func refreshSource(_ source: SubscribedSource) async {
+        guard !loadingSourceIDs.contains(source.id) else { return }
+        loadingSourceIDs.insert(source.id)
+        defer { loadingSourceIDs.remove(source.id) }
+        do {
+            let catalog = try await Self.downloadAndDecode(source)
+            catalogs[source.id] = catalog
+            catalogErrors[source.id] = nil
+            if let idx = sources.firstIndex(where: { $0.id == source.id }) {
+                sources[idx].name = catalog.name
+                sources[idx].lastFetchedAt = Date()
+                persistSources()
+            }
+            scheduleRebuildEntries()
+        } catch {
+            catalogErrors[source.id] = Self.friendlyFetchError(error)
+        }
+    }
+
+    private nonisolated static func friendlyFetchError(_ error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut: return "连接超时"
+            case .notConnectedToInternet, .networkConnectionLost: return "网络不可用"
+            case .cannotFindHost, .cannotConnectToHost: return "连不上源服务器"
+            default: return urlError.localizedDescription
+            }
+        }
+        if error is DecodingError { return "源数据格式无法解析" }
+        return error.localizedDescription
+    }
+
+    /// 下载并解码一个源（后台执行），成功后把原始数据写进磁盘缓存。
+    private nonisolated static func downloadAndDecode(_ source: SubscribedSource) async throws -> AltSource {
         guard let url = URL(string: source.urlString) else { throw InstallError.badSourceURL }
-        let (data, _) = try await URLSession.shared.data(from: url)
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw InstallError.downloadFailed("服务器返回 \(http.statusCode)")
+        }
         let decoded = try JSONDecoder().decode(AltSource.self, from: data)
-        if let idx = sources.firstIndex(where: { $0.id == source.id }) {
-            sources[idx].name = decoded.name
-            sources[idx].lastFetchedAt = Date()
-            persistSources()
+        // 解码成功才落缓存，避免把坏数据写进去。
+        let fm = FileManager.default
+        if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let dir = docs.appendingPathComponent("SourceCache", isDirectory: true)
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: dir.appendingPathComponent("\(source.id.uuidString).json"),
+                            options: .atomic)
         }
         return decoded
+    }
+
+    /// 从磁盘缓存读全部源（后台解码），读完立刻上屏。
+    private func loadDiskCaches() async {
+        let snapshot = sources
+        let loaded = await Task.detached(priority: .userInitiated) { () -> [UUID: AltSource] in
+            var result: [UUID: AltSource] = [:]
+            let fm = FileManager.default
+            guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return result }
+            for source in snapshot {
+                let file = docs.appendingPathComponent("SourceCache/\(source.id.uuidString).json")
+                if let data = try? Data(contentsOf: file),
+                   let decoded = try? JSONDecoder().decode(AltSource.self, from: data) {
+                    result[source.id] = decoded
+                }
+            }
+            return result
+        }.value
+        if !loaded.isEmpty {
+            for (id, catalog) in loaded where catalogs[id] == nil {
+                catalogs[id] = catalog
+            }
+            scheduleRebuildEntries()
+        }
+        catalogCacheReady = true
+    }
+
+    /// 后台重建合并条目：日期只解析一次、排序只做一次，成品再回主线程发布。
+    private func scheduleRebuildEntries() {
+        rebuildTask?.cancel()
+        let catalogSnapshot = catalogs
+        let sourceSnapshot = sources
+        rebuildTask = Task { [weak self] in
+            let entries = await Task.detached(priority: .userInitiated) {
+                Self.buildEntries(catalogs: catalogSnapshot, sources: sourceSnapshot)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.catalogEntries = entries
+            self.catalogRevision += 1
+        }
+    }
+
+    private nonisolated static func buildEntries(catalogs: [UUID: AltSource],
+                                                 sources: [SubscribedSource]) -> [SourceCatalogEntry] {
+        var entries: [SourceCatalogEntry] = []
+        for source in sources {
+            guard let catalog = catalogs[source.id] else { continue }
+            let name = catalog.name.isEmpty ? source.name : catalog.name
+            for app in catalog.apps {
+                entries.append(SourceCatalogEntry(
+                    source: source, sourceName: name, app: app,
+                    sortDate: SourceDate.parse(app.latestVersion?.date) ?? .distantPast,
+                    searchKey: "\(app.name) \(app.bundleIdentifier)".lowercased()))
+            }
+        }
+        entries.sort { lhs, rhs in
+            if lhs.sortDate != rhs.sortDate { return lhs.sortDate > rhs.sortDate }
+            return lhs.app.name.localizedStandardCompare(rhs.app.name) == .orderedAscending
+        }
+        return entries
+    }
+
+    // MARK: - 模块管理
+
+    private var modulesFileURL: URL { documentsURL.appendingPathComponent("mimicstore-modules.json") }
+
+    func moduleFileURL(for module: MimicModule) -> URL {
+        modulesURL.appendingPathComponent(module.fileName)
+    }
+
+    private func loadModules() {
+        if let data = try? Data(contentsOf: modulesFileURL),
+           let decoded = try? JSONDecoder().decode([MimicModule].self, from: data) {
+            modules = decoded
+        }
+    }
+
+    private func persistModules() {
+        if let data = try? JSONEncoder().encode(modules) {
+            try? data.write(to: modulesFileURL, options: .atomic)
+        }
+    }
+
+    /// 把旧版放在 Tweaks 文件夹里的 dylib 登记进模块库（全局→全部应用，客体专属→该应用）。
+    private func migrateLegacyTweaksIfNeeded() {
+        var changed = false
+        func register(folder: URL, scope: MimicModule.Scope) {
+            let contents = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in contents where file.pathExtension.lowercased() == "dylib" {
+                let destination = uniqueModuleDestination(for: file.lastPathComponent)
+                do {
+                    try fm.moveItem(at: file, to: destination)
+                } catch {
+                    continue
+                }
+                let parsed = MimicModule.parseNameAndVersion(fileName: destination.lastPathComponent)
+                let size = (try? fm.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+                modules.append(MimicModule(fileName: destination.lastPathComponent,
+                                           displayName: parsed.name,
+                                           version: parsed.version,
+                                           enabled: true, scope: scope,
+                                           addedAt: Date(), sizeBytes: size))
+                changed = true
+                SignLog.append("旧模块已登记：\(destination.lastPathComponent)")
+            }
+        }
+        register(folder: tweaksURL, scope: .global)
+        for app in apps {
+            register(folder: tweaksURL(for: app), scope: .apps([app.id]))
+        }
+        if changed { persistModules() }
+    }
+
+    private func uniqueModuleDestination(for fileName: String) -> URL {
+        var candidate = modulesURL.appendingPathComponent(fileName)
+        var counter = 2
+        let stem = (fileName as NSString).deletingPathExtension
+        let ext = (fileName as NSString).pathExtension
+        while fm.fileExists(atPath: candidate.path) {
+            candidate = modulesURL.appendingPathComponent("\(stem)-\(counter).\(ext)")
+            counter += 1
+        }
+        return candidate
+    }
+
+    /// 导入一个 .dylib 模块文件（拷贝进模块库并登记，默认启用、全部应用）。
+    func importModule(at url: URL) throws -> MimicModule {
+        guard url.pathExtension.lowercased() == "dylib" else {
+            throw InstallError.downloadFailed("只支持 .dylib 模块文件")
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        try fm.createDirectory(at: modulesURL, withIntermediateDirectories: true)
+        let destination = uniqueModuleDestination(for: url.lastPathComponent)
+        try fm.copyItem(at: url, to: destination)
+        let parsed = MimicModule.parseNameAndVersion(fileName: destination.lastPathComponent)
+        let size = (try? fm.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+        let module = MimicModule(fileName: destination.lastPathComponent,
+                                 displayName: parsed.name,
+                                 version: parsed.version,
+                                 enabled: true, scope: .global,
+                                 addedAt: Date(), sizeBytes: size)
+        modules.append(module)
+        persistModules()
+        SignLog.append("模块已导入：\(module.fileName)")
+        return module
+    }
+
+    func setModuleEnabled(_ module: MimicModule, enabled: Bool) {
+        guard let idx = modules.firstIndex(where: { $0.id == module.id }) else { return }
+        modules[idx].enabled = enabled
+        persistModules()
+    }
+
+    func setModuleScope(_ module: MimicModule, scope: MimicModule.Scope) {
+        guard let idx = modules.firstIndex(where: { $0.id == module.id }) else { return }
+        modules[idx].scope = scope
+        persistModules()
+    }
+
+    func deleteModule(_ module: MimicModule) {
+        try? fm.removeItem(at: moduleFileURL(for: module))
+        modules.removeAll { $0.id == module.id }
+        persistModules()
+        SignLog.append("模块已删除：\(module.fileName)")
+    }
+
+    /// 模块签名是否有效。容器内返回 nil（签名环境不可用，界面显示容器提示）。
+    func moduleSignatureValid(_ module: MimicModule) -> Bool? {
+        if HostEnvironment.isGuestHosted { return nil }
+        let file = moduleFileURL(for: module)
+        guard fm.fileExists(atPath: file.path) else { return false }
+        return MimicSigner.verifyFile(at: file)
+    }
+
+    /// 给模块重新签名。容器内直接抛 containerMode，界面据此提示。
+    func resignModule(_ module: MimicModule) async throws {
+        if HostEnvironment.isGuestHosted {
+            throw LiveGuestEngineError.containerMode
+        }
+        try await engine.signFiles(at: [moduleFileURL(for: module)])
+        SignLog.append("模块已重签：\(module.fileName)")
+    }
+
+    /// 某应用启动时应注入的模块文件（启用且作用范围命中）。
+    func enabledModuleURLs(for app: MimicApp) -> [URL] {
+        modules.filter { $0.applies(to: app) }
+            .map { moduleFileURL(for: $0) }
+            .filter { fm.fileExists(atPath: $0.path) }
     }
 
     /// 从源下载并安装一个应用，进度登记到 sourceDownloads 供下载分段显示。

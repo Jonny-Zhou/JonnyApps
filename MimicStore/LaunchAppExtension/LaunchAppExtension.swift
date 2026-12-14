@@ -1,8 +1,10 @@
 import AppIntents
+import ExtensionFoundation
 import Foundation
 
 /// MimicStore 的桌面图标扩展：以 App Intents 暴露「打开应用」，
 /// 客体列表来自 App Group 中的精简索引（宿主安装/卸载时同步）。
+@main
 struct MimicLaunchExtension: AppIntentsExtension {}
 
 struct MimicAppEntity: AppEntity {
@@ -105,20 +107,23 @@ enum MimicAppGroupResolver {
 
     private static func entitlementGroupID() -> String? {
         guard let taskPtr = mimicSecTaskCreateFromSelf(nil) else { return nil }
-        // Create 规则返回 +1 引用：用 takeRetainedValue 接管给 ARC 自动释放。
-        _ = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeRetainedValue()
+        // Create 规则返回 +1 引用：用 takeRetainedValue 接管给 ARC，
+        // 并在整个读取期间保活 task，避免指针提前释放（use-after-free）。
+        let task = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeRetainedValue()
 
-        var error: Unmanaged<CFError>?
-        guard let value = mimicSecTaskCopyValueForEntitlement(
-            taskPtr,
-            "com.apple.security.application-groups" as CFString,
-            &error
-        )?.takeRetainedValue() else {
-            error?.release()
-            return nil
+        return withExtendedLifetime(task) {
+            var error: Unmanaged<CFError>?
+            guard let value = mimicSecTaskCopyValueForEntitlement(
+                taskPtr,
+                "com.apple.security.application-groups" as CFString,
+                &error
+            )?.takeRetainedValue() else {
+                error?.release()
+                return nil
+            }
+
+            let groups = (value as? NSArray)?.compactMap { $0 as? String } ?? []
+            return groups.first(where: { $0.contains("mimicstore") }) ?? groups.first
         }
-
-        let groups = (value as? NSArray)?.compactMap { $0 as? String } ?? []
-        return groups.first(where: { $0.contains("mimicstore") }) ?? groups.first
     }
 }

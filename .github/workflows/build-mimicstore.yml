@@ -90,12 +90,49 @@ jobs:
           done
           ls "$APP" | grep AppIcon
 
-      - name: Ad-hoc sign
+      # 必须带 entitlements 签名：SideStore/AltStore 从二进制的 entitlements blob 读取
+      # app groups 与 capability 来注册 App ID；无 blob 时扩展 provisioning 失败、
+      # 安装在签名阶段被静默丢弃。用 LC 同款假 team（AAAAA11111）展开 $(AppIdentifierPrefix)。
+      - name: Ad-hoc sign (with entitlements)
         run: |
-          codesign --force --sign - --timestamp=none Payload/MimicStore.app/PlugIns/LaunchAppExtension.appex
-          codesign --force --sign - --timestamp=none Payload/MimicStore.app/PlugIns/LiveProcess.appex
-          codesign --force --sign - --timestamp=none Payload/MimicStore.app
+          set -euo pipefail
+          python3 - <<'PY'
+          import plistlib
+          TEAM = "AAAAA11111"
+          jobs = [
+              ("MimicStore/LaunchAppExtension/LaunchAppExtension.entitlements", "com.jonny.mimicstore.LaunchAppExtension", "/tmp/ent-launch.plist"),
+              ("MimicStore/LiveProcess/LiveProcess.entitlements", "com.jonny.mimicstore.LiveProcess", "/tmp/ent-live.plist"),
+              ("MimicStore/MimicStore/MimicStore.entitlements", "com.jonny.mimicstore", "/tmp/ent-app.plist"),
+          ]
+          def expand(v):
+              if isinstance(v, str):
+                  return v.replace("$(AppIdentifierPrefix)", TEAM + ".")
+              if isinstance(v, list):
+                  return [expand(x) for x in v]
+              if isinstance(v, dict):
+                  return {k: expand(x) for k, x in v.items()}
+              return v
+          for src, bid, dst in jobs:
+              with open(src, "rb") as f:
+                  ent = expand(plistlib.load(f))
+              ent["application-identifier"] = f"{TEAM}.{bid}"
+              ent["com.apple.developer.team-identifier"] = TEAM
+              assert ent.get("com.apple.security.application-groups"), f"no app groups in {src}"
+              with open(dst, "wb") as f:
+                  plistlib.dump(ent, f, fmt=plistlib.FMT_XML)
+              print(dst, sorted(ent.keys()))
+          PY
+          codesign --force --sign - --timestamp=none --entitlements /tmp/ent-launch.plist Payload/MimicStore.app/PlugIns/LaunchAppExtension.appex
+          codesign --force --sign - --timestamp=none --entitlements /tmp/ent-live.plist Payload/MimicStore.app/PlugIns/LiveProcess.appex
+          codesign --force --sign - --timestamp=none --entitlements /tmp/ent-app.plist Payload/MimicStore.app
           codesign --verify --strict Payload/MimicStore.app
+          echo "===== entitlements check ====="
+          for B in Payload/MimicStore.app Payload/MimicStore.app/PlugIns/LaunchAppExtension.appex Payload/MimicStore.app/PlugIns/LiveProcess.appex; do
+            echo "--- $B"
+            codesign -d --entitlements - "$B" 2>/dev/null | grep -q "com.apple.security.application-groups" || { echo "::error::missing entitlements blob in $B"; exit 1; }
+            codesign -d --entitlements - "$B" 2>/dev/null | grep -q "application-identifier" || { echo "::error::missing application-identifier in $B"; exit 1; }
+            echo "entitlements OK"
+          done
           codesign -dv Payload/MimicStore.app 2>&1 | head -n 12
 
       - name: Verify bundle
@@ -117,6 +154,20 @@ jobs:
           LP_BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
           [ "$LP_BID" = "com.jonny.mimicstore.LiveProcess" ] || { echo "::error::LiveProcess BID is $LP_BID"; exit 1; }
           [ -f "$APP/PlugIns/LiveProcess.appex/LiveProcess" ] || { echo "::error::Missing LiveProcess executable"; exit 1; }
+          # 扩展点必须是可 provisioning 的真实扩展点：App Intents 走 ExtensionKit 通道
+          # （EXAppExtensionAttributes），NSExtension 通道用 share-services（与 LC 一致）；
+          # 把 com.apple.appintents-extension 写进 NSExtensionPointIdentifier 会被 installd 拒绝。
+          EX_POINT=$(/usr/libexec/PlistBuddy -c 'Print :EXAppExtensionAttributes:EXExtensionPointIdentifier' "$APP/PlugIns/LaunchAppExtension.appex/Info.plist")
+          [ "$EX_POINT" = "com.apple.appintents-extension" ] || { echo "::error::EXExtensionPointIdentifier is $EX_POINT"; exit 1; }
+          NS_POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/LaunchAppExtension.appex/Info.plist")
+          [ "$NS_POINT" = "com.apple.share-services" ] || { echo "::error::LaunchAppExtension NSExtensionPointIdentifier is $NS_POINT"; exit 1; }
+          [ -f "$APP/PlugIns/LaunchAppExtension.appex/Metadata.appintents/extract.actionsdata" ] || { echo "::error::Missing appintents metadata in LaunchAppExtension"; exit 1; }
+          LP_POINT=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          [ "$LP_POINT" = "com.apple.ar.viewer" ] || { echo "::error::LiveProcess point is $LP_POINT"; exit 1; }
+          LP_HOST=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionContextHostClass' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          [ "$LP_HOST" = "NSExtensionContext" ] || { echo "::error::LiveProcess NSExtensionContextHostClass is $LP_HOST"; exit 1; }
+          LP_RULE=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule' "$APP/PlugIns/LiveProcess.appex/Info.plist")
+          [ "$LP_RULE" = "FALSEPREDICATE" ] || { echo "::error::LiveProcess activation rule is $LP_RULE"; exit 1; }
           [ -f "$APP/Assets.car" ] || { echo "::error::Missing Assets.car"; exit 1; }
           [ -f "$APP/AppIcon60x60@3x.png" ] || { echo "::error::Missing loose AppIcon60x60@3x.png"; exit 1; }
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")

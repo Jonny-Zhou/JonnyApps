@@ -62,6 +62,7 @@ struct SourcesView: View {
     @State private var newSourceURL = ""
     @State private var pendingDeleteSource: SubscribedSource?
     @State private var detailEntry: SourceCatalogEntry?
+    @State private var showSideStoreToast = false
     @State private var errorText: String?
 
     // MARK: 派生数据
@@ -146,6 +147,19 @@ struct SourcesView: View {
             }
             .navigationTitle("源")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 0) {
+                        Button { showAdd = true } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 19, weight: .semibold))
+                                .frame(width: 54, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("添加源")
+                        SideStorePlaceholderButton { showSideStoreToast = true }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 0) {
                         Button {
@@ -161,16 +175,22 @@ struct SourcesView: View {
                         DisplayModeButton(mode: $displayMode,
                                           lastListMode: $lastListMode,
                                           lastGridMode: $lastGridMode)
-                        Button { showAdd = true } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 19, weight: .semibold))
-                                .frame(width: 54, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("添加源")
                     }
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if showSideStoreToast {
+                    SideStoreToast()
+                        .padding(.bottom, 60)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: showSideStoreToast)
+            .task(id: showSideStoreToast) {
+                guard showSideStoreToast else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                showSideStoreToast = false
             }
             .searchable(text: $searchText, prompt: "搜索应用")
             .alert("添加源", isPresented: $showAdd) {

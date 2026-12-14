@@ -158,6 +158,7 @@ struct AppListView: View {
     @State private var showImporter = false
     @State private var showInstallMenu = false
     @State private var showLinkAlert = false
+    @State private var showSideStoreToast = false
     @State private var linkText = ""
     @State private var errorText: String?
     @State private var selectedApp: MimicApp?
@@ -180,14 +181,34 @@ struct AppListView: View {
             .animation(.easeInOut(duration: 0.25), value: displayMode)
             .navigationTitle("MimicStore")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 0) {
+                        plusButton
+                        SideStorePlaceholderButton { showSideStoreToast = true }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 0) {
+                        linkButton
                         DisplayModeButton(mode: $displayMode,
                                           lastListMode: $lastListMode,
                                           lastGridMode: $lastGridMode)
-                        plusButton
                     }
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if showSideStoreToast {
+                    SideStoreToast()
+                        .padding(.bottom, 60)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: showSideStoreToast)
+            .task(id: showSideStoreToast) {
+                guard showSideStoreToast else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                showSideStoreToast = false
             }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data],
@@ -246,6 +267,17 @@ struct AppListView: View {
     }
 
     // MARK: 工具栏按钮（点按 / 长按分流）
+
+    private var linkButton: some View {
+        Button { showLinkAlert = true } label: {
+            Image(systemName: "link")
+                .font(.system(size: 19, weight: .semibold))
+                .frame(width: 54, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("链接安装")
+    }
 
     private var plusButton: some View {
         Image(systemName: "plus")
@@ -854,5 +886,34 @@ struct DisplayModeButton: View {
     private func setMode(_ newMode: Int) {
         mode = newMode
         if newMode <= 2 { lastListMode = newMode } else { lastGridMode = newMode }
+    }
+}
+
+// MARK: - SideStore 预留入口
+
+/// 左胶囊的 SideStore 预留位：图标先行，点按只弹「敬请期待」，不跳转。
+struct SideStorePlaceholderButton: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            Image(systemName: "storefront")
+                .font(.system(size: 19, weight: .semibold))
+                .frame(width: 54, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("SideStore（敬请期待）")
+    }
+}
+
+struct SideStoreToast: View {
+    var body: some View {
+        Label("SideStore 入口敬请期待", systemImage: "storefront")
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(.ultraThinMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .allowsHitTesting(false)
     }
 }

@@ -4,11 +4,11 @@
     {
       "id": "lc-3.8.15.114",
       "name": "LiveContainer 3.8.15.114",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "双 IPA 已生成，check+签名校验全过，与 .109 做结构对比",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "双 IPA 验证完毕（与 .109 结构/权益全对齐），准备上传发布",
       "startedAt": "2026-12-14T18:36:42Z",
-      "updatedAt": "2026-12-14T19:06:40Z",
+      "updatedAt": "2026-12-14T19:14:47Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T19:06:40Z"
+  "updatedAt": "2026-12-14T19:14:47Z"
 }

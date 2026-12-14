@@ -105,8 +105,8 @@ enum MimicAppGroupResolver {
 
     private static func entitlementGroupID() -> String? {
         guard let taskPtr = mimicSecTaskCreateFromSelf(nil) else { return nil }
-        let task = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeUnretainedValue()
-        defer { CFRelease(task) }
+        // Create 规则返回 +1 引用：用 takeRetainedValue 接管给 ARC 自动释放。
+        _ = Unmanaged<CFTypeRef>.fromOpaque(taskPtr).takeRetainedValue()
 
         var error: Unmanaged<CFError>?
         guard let value = mimicSecTaskCopyValueForEntitlement(

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// MimicStore 0.3.10 精简骨架：只保留桌面、Dock 与壁纸。
+// MimicStore 0.3.11 精简骨架：只保留桌面、Dock 与壁纸。
 // 设置/配置、编辑模式、图标与 LiveProcess 扩展均已删除（见 2026-12-14 决定）。
 
 enum DesktopMetrics {

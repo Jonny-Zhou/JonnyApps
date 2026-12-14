@@ -1,11 +1,17 @@
 # JonnyApps
 
-LiveContainer
+Jonny 的自有 App 集合。一个仓库，多个 App，各自独立工程、独立构建、独立发版。
 
-LiveContainer+SideStore
+## App 列表
 
-zContainer
+| App | 状态 |
+| --- | --- |
+| App ID 管家 | 已发布 0.1.8 |
+| MimicStore | 原型 0.1.0 |
+| Jonny3 | 预留 |
 
-App ID管家
+## 约定
 
-MinicStore
+- 每个 App 一个顶层文件夹，内含自己的工程、构建配置和说明。
+- 构建走 GitHub Actions，产物通过 AltStore 订阅源分发。
+- 提交信息用简短中文，写清这次改了什么。

@@ -529,7 +529,7 @@ struct JITLessDiagnoseView: View {
     @EnvironmentObject var store: MimicStoreStore
 
     @State private var installer: InstallerKind = .unknown
-    @State private var certInfo: (team: String, expiry: Date, name: String)?
+    @State private var certInfo: CertificateInfo?
     @State private var hasCert = false
     @State private var testSignState: TestSignState = .pending
     @State private var lastLaunchError: String?
@@ -558,8 +558,10 @@ struct JITLessDiagnoseView: View {
                 diagnoseRow("签名证书", ok: hasCert,
                             detail: hasCert ? "已导入" : "未导入")
                 if let certInfo {
-                    diagnoseRow("证书有效期", ok: certInfo.expiry > Date(),
-                                detail: certInfo.expiry.formatted(date: .abbreviated, time: .shortened))
+                    if let expiry = certInfo.expiry {
+                        diagnoseRow("证书有效期", ok: expiry > Date(),
+                                    detail: expiry.formatted(date: .abbreviated, time: .shortened))
+                    }
                     LabeledContent("证书团队", value: certInfo.team.isEmpty ? "—" : certInfo.team)
                 }
                 testSignRow

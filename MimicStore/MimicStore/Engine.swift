@@ -168,10 +168,10 @@ enum InstallerKind: String {
 enum InstallerDetector {
     static func detect() -> InstallerKind {
         let bid = Bundle.main.bundleIdentifier ?? "com.jonny.mimicstore"
-        if UTType(identifier: "io.sidestore.Installed.\(bid)") != nil {
+        if UTType(identifier: "io.sidestore.Installed.\(bid)", allowUndeclared: false) != nil {
             return .sideStore
         }
-        if UTType(identifier: "io.altstore.Installed.\(bid)") != nil {
+        if UTType(identifier: "io.altstore.Installed.\(bid)", allowUndeclared: false) != nil {
             return .altStore
         }
         if let group = MimicSigner.resolvedGroupID(containing: "SideStore"),

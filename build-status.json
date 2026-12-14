@@ -4,11 +4,11 @@
     {
       "id": "zc-2.0.0.37",
       "name": "zContainer 2.0.0.37",
-      "stage": "编译中",
-      "percent": 60,
-      "detail": "软件源移植完成，本地编译中",
+      "stage": "发布中",
+      "percent": 92,
+      "detail": "IPA 已打包，正在发布与验证",
       "startedAt": "2026-12-14T15:38:00Z",
-      "updatedAt": "2026-12-14T16:24:01Z",
+      "updatedAt": "2026-12-14T16:25:23Z",
       "state": "running"
     },
     {
@@ -22,5 +22,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-14T16:24:01Z"
+  "updatedAt": "2026-12-14T16:25:23Z"
 }

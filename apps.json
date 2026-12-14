@@ -131,24 +131,24 @@
     },
     {
       "beta": false,
-      "name": "LiveContainer + SideStore",
+      "name": "LiveContainer",
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
-      "subtitle": "无需真正安装，就能在 LiveContainer 里运行 iOS 应用！",
+      "subtitle": "无需真正安装即可运行 iOS 应用！",
       "version": "3.8.15.109",
-      "versionDate": "2026-12-14T11:35:42Z",
-      "versionDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
-      "localizedDescription": "LiveContainer 与 SideStore 的二合一版本：无需真正安装，就能在 LiveContainer 里运行 iOS 应用。内置 SideStore，可直接续签和管理应用，支持蜂窝数据刷新。无需越狱，无需电脑。",
-      "iconURL": "https://raw.githubusercontent.com/vaeann/LiveContainer/main/screenshots/AppIcon1024.png",
+      "versionDate": "2026-12-14T09:18:39Z",
+      "versionDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+      "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
+      "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
+      "category": "utilities",
+      "size": 11210683,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-3.jpg"
       ],
-      "category": "utilities",
-      "size": 31916513,
       "appPermissions": {
         "entitlements": [
           "application-identifier",
@@ -204,10 +204,12 @@
       "versions": [
         {
           "version": "3.8.15.109",
-          "date": "2026-12-14T11:35:42Z",
-          "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
-          "size": 31916513
+          "date": "2026-12-14T09:18:39Z",
+          "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "size": 11210683,
+          "commit": "20a8c05",
+          "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
         }
       ],
       "releaseChannels": [
@@ -216,14 +218,18 @@
           "releases": [
             {
               "version": "3.8.15.109",
-              "date": "2026-12-14T11:35:42Z",
-              "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05)：同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充",
-              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa",
-              "size": 31916513
+              "date": "2026-12-14T09:18:39Z",
+              "localizedDescription": "构建自提交 [20a8c05](https://github.com/Jonny-Zhou/LiveContainer/commit/20a8c05): 同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49276039514/attempts/1)）。\n",
+              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+              "size": 11210683,
+              "commit": "20a8c05",
+              "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
             }
           ]
         }
-      ]
+      ],
+      "commit": "20a8c05",
+      "headline": "同步上游：修复翻译与长按偏移，布局改居中弹窗，下载胶囊改底色填充"
     },
     {
       "name": "zContainer",

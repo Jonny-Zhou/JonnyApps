@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.9",
+          "date": "2026-12-14T11:46:28Z",
+          "localizedDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 891947,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.8",
           "date": "2026-12-14T11:30:30Z",
           "localizedDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
@@ -106,11 +114,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面预览",
-      "version": "0.3.8",
-      "versionDate": "2026-12-14T11:30:30Z",
-      "versionDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
+      "version": "0.3.9",
+      "versionDate": "2026-12-14T11:46:28Z",
+      "versionDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 586064,
+      "size": 891947,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     }
   ],

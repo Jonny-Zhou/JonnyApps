@@ -34,6 +34,7 @@ struct AltSource: Codable {
     var name: String
     var identifier: String?
     var subtitle: String?
+    var iconURL: String?
     var apps: [AltSourceApp]
 }
 
@@ -42,6 +43,8 @@ struct AltSourceApp: Codable, Identifiable {
     var bundleIdentifier: String
     var developerName: String?
     var subtitle: String?
+    var localizedDescription: String?
+    var description: String?
     var iconURL: String?
     var versions: [AltSourceVersion]?
     // 旧格式顶层字段

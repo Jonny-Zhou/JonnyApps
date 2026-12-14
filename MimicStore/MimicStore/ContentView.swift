@@ -14,7 +14,7 @@ struct ContentView: View {
                     .tabItem { Label("应用", systemImage: "square.grid.2x2") }
                     .tag(0)
                 SourcesView()
-                    .tabItem { Label("源管理", systemImage: "books.vertical") }
+                    .tabItem { Label("源", systemImage: "books.vertical") }
                     .tag(1)
                 SettingsView()
                     .tabItem { Label("设置", systemImage: "gearshape") }
@@ -157,7 +157,6 @@ struct AppListView: View {
 
     @State private var showImporter = false
     @State private var showInstallMenu = false
-    @State private var showModeMenu = false
     @State private var showLinkAlert = false
     @State private var linkText = ""
     @State private var errorText: String?
@@ -182,8 +181,10 @@ struct AppListView: View {
             .navigationTitle("MimicStore")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 2) {
-                        modeButton
+                    HStack(spacing: 0) {
+                        DisplayModeButton(mode: $displayMode,
+                                          lastListMode: $lastListMode,
+                                          lastGridMode: $lastGridMode)
                         plusButton
                     }
                 }
@@ -202,17 +203,6 @@ struct AppListView: View {
             .confirmationDialog("安装应用", isPresented: $showInstallMenu, titleVisibility: .visible) {
                 Button("通过 IPA 文件安装") { showImporter = true }
                 Button("通过链接安装") { showLinkAlert = true }
-                Button("取消", role: .cancel) {}
-            }
-            .confirmationDialog("显示方式", isPresented: $showModeMenu, titleVisibility: .visible) {
-                ForEach(1...5, id: \.self) { mode in
-                    Button {
-                        setMode(mode)
-                    } label: {
-                        Label(modeTitle(mode),
-                              systemImage: mode == displayMode ? "checkmark" : modeIcon(mode))
-                    }
-                }
                 Button("取消", role: .cancel) {}
             }
             .confirmationDialog("卸载 \(pendingUninstall?.name ?? "")？应用包与数据文件夹都会删除。",
@@ -248,7 +238,7 @@ struct AppListView: View {
         ContentUnavailableView {
             Label("还没有安装应用", systemImage: "app.dashed")
         } description: {
-            Text("从源管理下载，或导入本地 IPA，应用会出现在这里。")
+            Text("从源下载，或导入本地 IPA，应用会出现在这里。")
         } actions: {
             Button("导入 IPA") { showImporter = true }
             Button("从链接安装") { showLinkAlert = true }
@@ -259,8 +249,8 @@ struct AppListView: View {
 
     private var plusButton: some View {
         Image(systemName: "plus")
-            .font(.body.weight(.medium))
-            .frame(width: 36, height: 36)
+            .font(.system(size: 19, weight: .semibold))
+            .frame(width: 54, height: 44)
             .contentShape(Rectangle())
             .gesture(
                 LongPressGesture(minimumDuration: 0.45)
@@ -280,38 +270,24 @@ struct AppListView: View {
             .accessibilityAction(named: "直接导入 IPA") { showImporter = true }
     }
 
-    private var modeButton: some View {
-        Image(systemName: isGridMode ? "square.grid.3x3" : "list.bullet")
-            .font(.body.weight(.medium))
-            .frame(width: 36, height: 36)
-            .contentShape(Rectangle())
-            .gesture(
-                LongPressGesture(minimumDuration: 0.45)
-                    .exclusively(before: TapGesture())
-                    .onEnded { value in
-                        switch value {
-                        case .first:
-                            haptic()
-                            showModeMenu = true
-                        case .second:
-                            toggleMode()
-                        }
-                    }
-            )
-            .accessibilityLabel("显示方式")
-            .accessibilityHint("点按在列表和网格间切换，长按选择档位")
-            .accessibilityAction(named: "选择显示档位") { showModeMenu = true }
-    }
-
-    // MARK: 列表布局（模式 1 / 2）
+    // MARK: 列表布局（模式 1 = 列表 · 1 列，模式 2 = 列表 · 2 列卡片）
 
     private var listContent: some View {
+        Group {
+            if displayMode == 2 {
+                twoColumnContent
+            } else {
+                oneColumnContent
+            }
+        }
+    }
+
+    private var oneColumnContent: some View {
         List {
             Section {
                 ForEach(store.apps) { app in
                     Button { openApp(app) } label: {
                         AppRow(app: app,
-                               compact: displayMode == 2,
                                isRunning: store.runningIDs.contains(app.id))
                     }
                     .buttonStyle(.plain)
@@ -325,6 +301,32 @@ struct AppListView: View {
             } header: {
                 Text("已安装 \(store.apps.count) 个应用")
             }
+        }
+    }
+
+    private var twoColumnContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("已安装 \(store.apps.count) 个应用")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
+                                    GridItem(.flexible(), spacing: 12)],
+                          spacing: 12) {
+                    ForEach(store.apps) { app in
+                        Button { openApp(app) } label: {
+                            AppCardView(app: app,
+                                        isRunning: store.runningIDs.contains(app.id))
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { appContextMenu(for: app) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
     }
 
@@ -377,29 +379,6 @@ struct AppListView: View {
     }
 
     // MARK: 显示模式
-
-    private func modeTitle(_ mode: Int) -> String {
-        switch mode {
-        case 1: return "标准列表"
-        case 2: return "紧凑列表"
-        case 3: return "网格 · 3 列"
-        case 4: return "网格 · 4 列"
-        default: return "网格 · 5 列"
-        }
-    }
-
-    private func modeIcon(_ mode: Int) -> String {
-        mode <= 2 ? "list.bullet" : "square.grid.2x2"
-    }
-
-    private func setMode(_ mode: Int) {
-        displayMode = mode
-        if mode <= 2 { lastListMode = mode } else { lastGridMode = mode }
-    }
-
-    private func toggleMode() {
-        displayMode = isGridMode ? lastListMode : lastGridMode
-    }
 
     private func normalizeModes() {
         if !(1...5).contains(displayMode) { displayMode = 1 }
@@ -531,47 +510,73 @@ struct AppIconView: View {
 
 struct AppRow: View {
     let app: MimicApp
-    var compact: Bool = false
     var isRunning: Bool = false
 
     var body: some View {
-        if compact {
-            HStack(spacing: 10) {
-                AppIconView(app: app, size: 36, cornerRadius: 8)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(app.name).font(.subheadline.weight(.medium)).lineLimit(1)
-                        Text(app.version).font(.caption).foregroundStyle(.secondary)
-                        if isRunning {
-                            Circle().fill(.green).frame(width: 7, height: 7)
-                            Text("运行中").font(.caption).foregroundStyle(.green)
-                        }
-                    }
-                    Text(app.bundleIdentifier)
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-            }
-            .padding(.vertical, 2)
-        } else {
-            HStack(spacing: 12) {
-                AppIconView(app: app, size: 52, cornerRadius: 12)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(app.name).font(.headline)
-                    Text("\(app.version) · \(app.bundleIdentifier)")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if isRunning {
-                        HStack(spacing: 5) {
-                            Circle().fill(.green).frame(width: 7, height: 7)
-                            Text("运行中").font(.caption).foregroundStyle(.green)
-                        }
+        HStack(spacing: 12) {
+            AppIconView(app: app, size: 52, cornerRadius: 12)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(app.name).font(.headline).lineLimit(1)
+                Text("\(app.version) · \(app.bundleIdentifier)")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if isRunning {
+                    HStack(spacing: 5) {
+                        Circle().fill(.green).frame(width: 7, height: 7)
+                        Text("运行中").font(.caption).foregroundStyle(.green)
                     }
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
             }
-            .padding(.vertical, 4)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
+        .padding(.vertical, 4)
+    }
+}
+
+/// 列表 · 2 列的卡片（参考 LC 两列卡片）：图标+版本、名称、运行状态、打开胶囊。
+struct AppCardView: View {
+    let app: MimicApp
+    var isRunning: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(spacing: 4) {
+                    AppIconView(app: app, size: 52, cornerRadius: 12)
+                    Text(app.version)
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(app.name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    Text(app.bundleIdentifier)
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if isRunning {
+                        HStack(spacing: 4) {
+                            Circle().fill(.green).frame(width: 6, height: 6)
+                            Text("运行中").font(.caption2).foregroundStyle(.green)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            HStack {
+                Spacer()
+                Text("打开")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+                    .background(Color.accentColor, in: Capsule())
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+        .background(Color.secondary.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
     }
 }
 
@@ -780,5 +785,74 @@ struct HomeIconGuideView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } } }
         }
+    }
+}
+
+// MARK: - 显示模式（应用页 / 源页共用）
+
+/// 五档：列表 · 1 列 / 列表 · 2 列 / 网格 · 3 列 / 网格 · 4 列 / 网格 · 5 列。
+enum MimicDisplayMode {
+    static func title(_ mode: Int) -> String {
+        switch mode {
+        case 1: return "列表 · 1 列"
+        case 2: return "列表 · 2 列"
+        case 3: return "网格 · 3 列"
+        case 4: return "网格 · 4 列"
+        default: return "网格 · 5 列"
+        }
+    }
+
+    static func icon(_ mode: Int) -> String {
+        mode <= 2 ? "list.bullet" : "square.grid.2x2"
+    }
+}
+
+/// 显示模式按钮：点按在列表/网格间切换，长按出五档菜单。点按区 54×44。
+struct DisplayModeButton: View {
+    @Binding var mode: Int
+    @Binding var lastListMode: Int
+    @Binding var lastGridMode: Int
+
+    @State private var showMenu = false
+
+    private var isGridMode: Bool { mode >= 3 }
+
+    var body: some View {
+        Image(systemName: isGridMode ? "square.grid.3x3" : "list.bullet")
+            .font(.system(size: 19, weight: .semibold))
+            .frame(width: 54, height: 44)
+            .contentShape(Rectangle())
+            .gesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .exclusively(before: TapGesture())
+                    .onEnded { value in
+                        switch value {
+                        case .first:
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            showMenu = true
+                        case .second:
+                            mode = isGridMode ? lastListMode : lastGridMode
+                        }
+                    }
+            )
+            .accessibilityLabel("显示方式")
+            .accessibilityHint("点按在列表和网格间切换，长按选择档位")
+            .accessibilityAction(named: "选择显示档位") { showMenu = true }
+            .confirmationDialog("显示方式", isPresented: $showMenu, titleVisibility: .visible) {
+                ForEach(1...5, id: \.self) { option in
+                    Button {
+                        setMode(option)
+                    } label: {
+                        Label(MimicDisplayMode.title(option),
+                              systemImage: option == mode ? "checkmark" : MimicDisplayMode.icon(option))
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            }
+    }
+
+    private func setMode(_ newMode: Int) {
+        mode = newMode
+        if newMode <= 2 { lastListMode = newMode } else { lastGridMode = newMode }
     }
 }

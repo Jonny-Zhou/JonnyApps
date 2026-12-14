@@ -57,7 +57,7 @@ enum LiveGuestEngineError: Error, LocalizedError {
 /// 容器内只提供界面预览：客体启动、签名、测试签名等独立安装能力一律软失败，
 /// 绝不让启动路径崩溃（0.2.0 容器内闪退的教训）。
 enum HostEnvironment {
-    static let guestHostedNotice = "当前在容器内运行，客体启动与签名需独立安装 MimicStore 后使用；应用列表、源管理与设置可正常预览。"
+    static let guestHostedNotice = "当前在容器内运行，客体启动与签名需独立安装 MimicStore 后使用；应用列表、源与设置可正常预览。"
 
     static let isGuestHosted: Bool = {
         let bundlePath = Bundle.main.bundlePath

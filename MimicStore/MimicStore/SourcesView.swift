@@ -17,140 +17,854 @@
 //
 
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
-// MARK: - 源管理
+// MARK: - 源
+
+/// 目录中的一个条目：某个源里的一个应用（同一应用可出现在多个源）。
+struct SourceCatalogEntry: Identifiable {
+    let source: SubscribedSource
+    let sourceName: String
+    let app: AltSourceApp
+
+    var id: String { "\(source.id.uuidString)|\(app.bundleIdentifier)" }
+    var latest: AltSourceVersion? { app.latestVersion }
+}
+
+private enum SourceSegment: Int, CaseIterable {
+    case software, updates, downloads
+
+    var title: String {
+        switch self {
+        case .software: return "软件"
+        case .updates: return "更新"
+        case .downloads: return "下载"
+        }
+    }
+}
 
 struct SourcesView: View {
     @EnvironmentObject var store: MimicStoreStore
-    @State private var newSourceURL = ""
+
+    @AppStorage("mimicSourceDisplayMode") private var displayMode: Int = 2
+    @AppStorage("mimicSourceLastListMode") private var lastListMode: Int = 2
+    @AppStorage("mimicSourceLastGridMode") private var lastGridMode: Int = 3
+
+    @State private var segment: SourceSegment = .software
+    @State private var fetched: [UUID: AltSource] = [:]
+    @State private var loadErrors: [UUID: String] = [:]
+    @State private var isLoading = false
+    @State private var selectedSourceID: UUID?
+    @State private var searchText = ""
+
     @State private var showAdd = false
-    @State private var selectedSource: SubscribedSource?
+    @State private var newSourceURL = ""
+    @State private var pendingDeleteSource: SubscribedSource?
+    @State private var detailEntry: SourceCatalogEntry?
+    @State private var errorText: String?
+
+    // MARK: 派生数据
+
+    private var allEntries: [SourceCatalogEntry] {
+        var entries: [SourceCatalogEntry] = []
+        for source in store.sources {
+            guard let catalog = fetched[source.id] else { continue }
+            let name = catalog.name.isEmpty ? source.name : catalog.name
+            for app in catalog.apps {
+                entries.append(SourceCatalogEntry(source: source, sourceName: name, app: app))
+            }
+        }
+        return entries.sorted { lhs, rhs in
+            let lDate = SourceDate.parse(lhs.latest?.date) ?? .distantPast
+            let rDate = SourceDate.parse(rhs.latest?.date) ?? .distantPast
+            if lDate != rDate { return lDate > rDate }
+            return lhs.app.name.localizedStandardCompare(rhs.app.name) == .orderedAscending
+        }
+    }
+
+    private var filteredEntries: [SourceCatalogEntry] {
+        var entries = allEntries
+        if let selectedSourceID {
+            entries = entries.filter { $0.source.id == selectedSourceID }
+        }
+        if !searchText.isEmpty {
+            entries = entries.filter {
+                $0.app.name.localizedCaseInsensitiveContains(searchText)
+                    || $0.app.bundleIdentifier.localizedCaseInsensitiveContains(searchText)
+            }
+        }
+        return entries
+    }
+
+    /// 有可用更新的已装应用：每个应用取所有源里版本最高的一条。
+    private struct UpdateItem: Identifiable {
+        let installed: MimicApp
+        let entry: SourceCatalogEntry
+        var id: UUID { installed.id }
+    }
+
+    private var updateEntries: [UpdateItem] {
+        var result: [UpdateItem] = []
+        for installed in store.apps {
+            let candidates = allEntries.filter {
+                $0.app.bundleIdentifier == installed.bundleIdentifier
+                    && SourceVersion.isNewer($0.latest, than: installed)
+            }
+            if let best = candidates.max(by: {
+                SourceVersion.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedAscending
+            }) {
+                result.append(UpdateItem(installed: installed, entry: best))
+            }
+        }
+        return result.sorted {
+            $0.installed.name.localizedStandardCompare($1.installed.name) == .orderedAscending
+        }
+    }
+
+    private var activeDownloadCount: Int {
+        store.sourceDownloads.filter {
+            $0.state == .downloading || $0.state == .installing
+        }.count
+    }
+
+    private func count(for source: SubscribedSource) -> Int? {
+        fetched[source.id]?.apps.count
+    }
+
+    // MARK: 界面
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(store.sources) { source in
-                        Button { selectedSource = source } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(source.name.isEmpty ? "未命名源" : source.name).font(.headline)
-                                Text(source.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .onDelete { offsets in
-                        offsets.map { store.sources[$0] }.forEach { store.removeSource($0) }
-                    }
-                } header: {
-                    Text("已订阅 \(store.sources.count) 个源")
-                } footer: {
-                    Text("支持 AltStore 格式软件源。从源安装的应用会进入「应用」列表。")
+            VStack(spacing: 0) {
+                segmentBar
+                if segment != .downloads {
+                    sourceChips
                 }
+                Divider()
+                content
             }
-            .navigationTitle("源管理")
+            .navigationTitle("源")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAdd = true } label: { Image(systemName: "plus") }
+                    HStack(spacing: 0) {
+                        Button {
+                            Task { await loadAll() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 19, weight: .semibold))
+                                .frame(width: 54, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("刷新源")
+                        DisplayModeButton(mode: $displayMode,
+                                          lastListMode: $lastListMode,
+                                          lastGridMode: $lastGridMode)
+                        Button { showAdd = true } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 19, weight: .semibold))
+                                .frame(width: 54, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("添加源")
+                    }
                 }
             }
+            .searchable(text: $searchText, prompt: "搜索应用")
             .alert("添加源", isPresented: $showAdd) {
                 TextField("源地址（apps.json 的 URL）", text: $newSourceURL)
                     .keyboardType(.URL).autocorrectionDisabled()
                 Button("添加") {
-                    store.addSource(urlString: newSourceURL)
+                    let url = newSourceURL
                     newSourceURL = ""
+                    store.addSource(urlString: url)
+                    Task { await loadAll() }
                 }
                 Button("取消", role: .cancel) { newSourceURL = "" }
             }
-            .sheet(item: $selectedSource) { source in
-                SourceAppsView(source: source)
+            .confirmationDialog("删除源「\(pendingDeleteSource?.name ?? "")」？",
+                                isPresented: Binding(get: { pendingDeleteSource != nil },
+                                                     set: { if !$0 { pendingDeleteSource = nil } }),
+                                titleVisibility: .visible) {
+                Button("删除源", role: .destructive) {
+                    if let source = pendingDeleteSource {
+                        if selectedSourceID == source.id { selectedSourceID = nil }
+                        fetched[source.id] = nil
+                        loadErrors[source.id] = nil
+                        store.removeSource(source)
+                    }
+                    pendingDeleteSource = nil
+                }
+                Button("取消", role: .cancel) { pendingDeleteSource = nil }
+            }
+            .sheet(item: $detailEntry) { entry in
+                SourceAppDetailView(entry: entry)
+            }
+            .alert("出错了", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+                Button("好", role: .cancel) {}
+            } message: { Text(errorText ?? "") }
+            .task { await loadAll() }
+        }
+    }
+
+    // MARK: 分段
+
+    private var segmentBar: some View {
+        HStack(spacing: 4) {
+            ForEach(SourceSegment.allCases, id: \.self) { item in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { segment = item }
+                } label: {
+                    Text(segmentLabel(item))
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .foregroundStyle(segment == item ? Color.white : Color.primary)
+                        .background(segment == item ? Color.accentColor : Color.clear,
+                                    in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Color.secondary.opacity(0.12), in: Capsule())
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+    }
+
+    private func segmentLabel(_ item: SourceSegment) -> String {
+        switch item {
+        case .software: return "软件"
+        case .updates: return "更新 (\(updateEntries.count))"
+        case .downloads: return "下载 (\(activeDownloadCount))"
+        }
+    }
+
+    // MARK: 源筛选 chips
+
+    private var sourceChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(title: "全部源", count: allEntries.count, iconURL: nil,
+                     selected: selectedSourceID == nil) {
+                    selectedSourceID = nil
+                }
+                ForEach(store.sources) { source in
+                    chip(title: displayName(for: source),
+                         count: count(for: source),
+                         iconURL: fetched[source.id]?.iconURL,
+                         selected: selectedSourceID == source.id) {
+                        selectedSourceID = source.id
+                    }
+                    .contextMenu {
+                        Button {
+                            Task { await load(source) }
+                        } label: { Label("刷新此源", systemImage: "arrow.clockwise") }
+                        Button {
+                            UIPasteboard.general.string = source.urlString
+                        } label: { Label("复制源地址", systemImage: "doc.on.doc") }
+                        Divider()
+                        Button(role: .destructive) {
+                            pendingDeleteSource = source
+                        } label: { Label("删除源", systemImage: "trash") }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func displayName(for source: SubscribedSource) -> String {
+        if let name = fetched[source.id]?.name, !name.isEmpty { return name }
+        return source.name.isEmpty ? "未命名源" : source.name
+    }
+
+    private func chip(title: String, count: Int?, iconURL: String?, selected: Bool,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let iconURL, let url = URL(string: iconURL) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.secondary.opacity(0.2)
+                    }
+                    .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                Text(count.map { "\(title) (\($0))" } ?? title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .background(selected ? Color.accentColor : Color.secondary.opacity(0.12),
+                        in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 内容
+
+    @ViewBuilder
+    private var content: some View {
+        switch segment {
+        case .software: softwareContent
+        case .updates: updatesContent
+        case .downloads: downloadsContent
+        }
+    }
+
+    @ViewBuilder
+    private var softwareContent: some View {
+        if store.sources.isEmpty {
+            ContentUnavailableView {
+                Label("还没有订阅源", systemImage: "books.vertical")
+            } description: {
+                Text("添加 AltStore 格式的软件源后，应用会出现在这里。")
+            } actions: {
+                Button("添加源") { showAdd = true }
+            }
+        } else if isLoading && fetched.isEmpty {
+            ProgressView("正在加载源…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if filteredEntries.isEmpty {
+            ContentUnavailableView("没有应用", systemImage: "magnifyingglass",
+                                   description: Text(loadErrorSummary ?? "换个源或搜索词试试。"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let loadErrorSummary {
+                        Label(loadErrorSummary, systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                    catalogGrid(entries: filteredEntries)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+            .animation(.easeInOut(duration: 0.25), value: displayMode)
+        }
+    }
+
+    private var loadErrorSummary: String? {
+        let failed = loadErrors.filter { fetched[$0.key] == nil }
+        guard !failed.isEmpty else { return nil }
+        let names = store.sources.filter { failed[$0.id] != nil }.map { displayName(for: $0) }
+        return "源加载失败：\(names.joined(separator: "、"))，点右上角刷新重试。"
+    }
+
+    @ViewBuilder
+    private func catalogGrid(entries: [SourceCatalogEntry]) -> some View {
+        switch displayMode {
+        case 1:
+            LazyVStack(spacing: 12) {
+                ForEach(entries) { entry in
+                    SourceAppCard(entry: entry, style: .row, errorText: $errorText)
+                        .onTapGesture { detailEntry = entry }
+                }
+            }
+        case 2:
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(entries) { entry in
+                    SourceAppCard(entry: entry, style: .card, errorText: $errorText)
+                        .onTapGesture { detailEntry = entry }
+                }
+            }
+        default:
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14),
+                                     count: min(max(displayMode, 3), 5)), spacing: 18) {
+                ForEach(entries) { entry in
+                    SourceAppCard(entry: entry, style: .grid, errorText: $errorText)
+                        .onTapGesture { detailEntry = entry }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var updatesContent: some View {
+        if updateEntries.isEmpty {
+            ContentUnavailableView("没有可用更新", systemImage: "checkmark.circle",
+                                   description: Text("已安装应用都是源里的最新版。"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(updateEntries) { item in
+                        SourceAppCard(entry: item.entry, style: .row, errorText: $errorText,
+                                      updateFrom: item.installed.version)
+                            .onTapGesture { detailEntry = item.entry }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var downloadsContent: some View {
+        if store.sourceDownloads.isEmpty {
+            ContentUnavailableView("还没有下载", systemImage: "arrow.down.circle",
+                                   description: Text("在「软件」里点获取，下载进度会出现在这里。"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List {
+                ForEach(store.sourceDownloads) { record in
+                    downloadRow(record)
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+
+    private func downloadRow(_ record: SourceDownload) -> some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: record.iconURL.flatMap { URL(string: $0) }) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Image(systemName: "app.fill").foregroundStyle(.secondary)
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(record.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(downloadStateText(record))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer()
+            switch record.state {
+            case .downloading, .installing:
+                ProgressView()
+            case .done:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            case .failed:
+                Button("重试") { retry(record) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func downloadStateText(_ record: SourceDownload) -> String {
+        let time = record.updatedAt.formatted(date: .omitted, time: .shortened)
+        switch record.state {
+        case .downloading: return "正在下载 · \(record.sourceName) · \(time)"
+        case .installing: return "正在安装 · \(record.sourceName) · \(time)"
+        case .done: return "已安装 \(record.version) · \(record.sourceName) · \(time)"
+        case .failed(let detail): return "失败：\(detail)"
+        }
+    }
+
+    private func retry(_ record: SourceDownload) {
+        let app = AltSourceApp(name: record.name, bundleIdentifier: record.bundleIdentifier,
+                               developerName: nil, subtitle: nil, localizedDescription: nil,
+                               description: nil, iconURL: record.iconURL,
+                               versions: [AltSourceVersion(version: record.version, buildVersion: nil,
+                                                            date: nil, downloadURL: record.downloadURL,
+                                                            size: nil, minOSVersion: nil)],
+                               version: nil, downloadURL: nil, size: nil)
+        Task {
+            do {
+                _ = try await store.downloadAndInstall(sourceApp: app, sourceName: record.sourceName)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: 加载
+
+    private func loadAll() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        for source in store.sources {
+            await load(source)
+        }
+    }
+
+    private func load(_ source: SubscribedSource) async {
+        do {
+            fetched[source.id] = try await store.fetchSource(source)
+            loadErrors[source.id] = nil
+        } catch {
+            loadErrors[source.id] = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - 源应用卡片
+
+enum SourceCardStyle {
+    case row, card, grid
+}
+
+struct SourceAppCard: View {
+    @EnvironmentObject var store: MimicStoreStore
+    let entry: SourceCatalogEntry
+    let style: SourceCardStyle
+    @Binding var errorText: String?
+    var updateFrom: String? = nil
+
+    private var installed: MimicApp? {
+        store.apps.first { $0.bundleIdentifier == entry.app.bundleIdentifier }
+    }
+
+    var body: some View {
+        switch style {
+        case .row: rowBody
+        case .card: cardBody
+        case .grid: gridBody
+        }
+    }
+
+    private var rowBody: some View {
+        HStack(alignment: .top, spacing: 12) {
+            iconWithVersion(size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.app.name)
+                    .font(.headline).lineLimit(1)
+                Text(metaText)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                sourceBadge
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 6) {
+                Spacer()
+                SourceActionButton(entry: entry, errorText: $errorText)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var cardBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                iconWithVersion(size: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.app.name)
+                        .font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(metaText)
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            sourceBadge
+            HStack {
+                if let updateFrom {
+                    Text("\(updateFrom) → \(entry.latest?.version ?? "")")
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                SourceActionButton(entry: entry, errorText: $errorText)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 128, alignment: .topLeading)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var gridBody: some View {
+        VStack(spacing: 6) {
+            GeometryReader { geo in
+                iconImage(size: geo.size.width * 0.72)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .aspectRatio(1, contentMode: .fit)
+            Text(entry.app.name)
+                .font(.caption).lineLimit(2)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 30, alignment: .top)
+            Text(entry.latest?.version ?? "")
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            SourceActionButton(entry: entry, errorText: $errorText, compact: true)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var cardBackground: Color {
+        SourceBadgeColor.color(for: entry.sourceName).opacity(0.10)
+    }
+
+    private var metaText: String {
+        var parts: [String] = []
+        if let date = SourceDate.shortText(entry.latest?.date) { parts.append(date) }
+        if let size = entry.latest?.size {
+            parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+        }
+        if parts.isEmpty, let subtitle = entry.app.subtitle { return subtitle }
+        return parts.joined(separator: " · ")
+    }
+
+    private var sourceBadge: some View {
+        Text(entry.sourceName)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(SourceBadgeColor.color(for: entry.sourceName), in: Capsule())
+    }
+
+    private func iconWithVersion(size: CGFloat) -> some View {
+        VStack(spacing: 4) {
+            iconImage(size: size)
+            Text(entry.latest?.version ?? "")
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    private func iconImage(size: CGFloat) -> some View {
+        AsyncImage(url: entry.app.iconURL.flatMap { URL(string: $0) }) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            ZStack {
+                Color.secondary.opacity(0.12)
+                Image(systemName: "app.fill")
+                    .font(.system(size: size * 0.45))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+    }
+}
+
+/// 获取 / 更新 / 打开 胶囊按钮（含下载中状态）。
+struct SourceActionButton: View {
+    @EnvironmentObject var store: MimicStoreStore
+    let entry: SourceCatalogEntry
+    @Binding var errorText: String?
+    var compact: Bool = false
+
+    private var installed: MimicApp? {
+        store.apps.first { $0.bundleIdentifier == entry.app.bundleIdentifier }
+    }
+
+    private var activeDownload: SourceDownload? {
+        store.sourceDownloads.first {
+            $0.bundleIdentifier == entry.app.bundleIdentifier
+                && $0.sourceName == entry.sourceName
+                && ($0.state == .downloading || $0.state == .installing)
+        }
+    }
+
+    var body: some View {
+        if let activeDownload {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                if !compact {
+                    Text(activeDownload.state == .downloading ? "下载中" : "安装中")
+                        .font(.caption.weight(.semibold))
+                }
+            }
+            .padding(.horizontal, compact ? 10 : 14).padding(.vertical, compact ? 5 : 7)
+            .background(Color.secondary.opacity(0.15), in: Capsule())
+        } else if let installed {
+            if SourceVersion.isNewer(entry.latest, than: installed) {
+                capsuleButton("更新", filled: true) { install() }
+            } else {
+                capsuleButton("打开", filled: false) { open(installed) }
+            }
+        } else {
+            capsuleButton("获取", filled: true) { install() }
+        }
+    }
+
+    private func capsuleButton(_ title: String, filled: Bool,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+                .foregroundStyle(filled ? Color.white : Color.primary)
+                .padding(.horizontal, compact ? 12 : 18)
+                .padding(.vertical, compact ? 5 : 7)
+                .background(filled ? Color.accentColor : Color.secondary.opacity(0.15),
+                            in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func install() {
+        Task {
+            do {
+                _ = try await store.downloadAndInstall(sourceApp: entry.app,
+                                                       sourceName: entry.sourceName)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    private func open(_ app: MimicApp) {
+        if store.runningIDs.contains(app.id) {
+            store.showGuest(app)
+        } else {
+            Task {
+                do {
+                    try await store.launchApp(app)
+                } catch {
+                    errorText = error.localizedDescription
+                }
             }
         }
     }
 }
 
-struct SourceAppsView: View {
+// MARK: - 源应用详情
+
+struct SourceAppDetailView: View {
     @EnvironmentObject var store: MimicStoreStore
     @Environment(\.dismiss) var dismiss
-    let source: SubscribedSource
+    let entry: SourceCatalogEntry
 
-    @State private var fetched: AltSource?
     @State private var errorText: String?
-    @State private var installingID: String?
-    @State private var searchText = ""
-
-    var filteredApps: [AltSourceApp] {
-        guard let apps = fetched?.apps else { return [] }
-        if searchText.isEmpty { return apps }
-        return apps.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-    }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let errorText {
-                    ContentUnavailableView("源加载失败", systemImage: "exclamationmark.triangle",
-                                           description: Text(errorText))
-                } else if fetched == nil {
-                    ProgressView("正在加载源…")
-                } else if filteredApps.isEmpty {
-                    ContentUnavailableView("没有应用", systemImage: "magnifyingglass")
-                } else {
-                    List(filteredApps) { app in
-                        HStack(spacing: 12) {
-                            AsyncImage(url: app.iconURL.flatMap { URL(string: $0) }) { image in
-                                image.resizable().scaledToFit()
-                            } placeholder: {
-                                Image(systemName: "app.fill").foregroundStyle(.secondary)
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        AsyncImage(url: entry.app.iconURL.flatMap { URL(string: $0) }) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "app.fill").foregroundStyle(.secondary)
+                        }
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.app.name).font(.title3.bold())
+                            if let developer = entry.app.developerName, !developer.isEmpty {
+                                Text(developer).font(.subheadline).foregroundStyle(.secondary)
                             }
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 11))
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(app.name).font(.headline)
-                                Text(app.subtitle ?? app.latestVersion?.version ?? "")
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            if installingID == app.id {
-                                ProgressView()
-                            } else if store.apps.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
-                                Text("已安装").font(.caption).foregroundStyle(.secondary)
-                            } else {
-                                Button("获取") { Task { await install(app) } }
-                                    .buttonStyle(.borderedProminent)
-                                    .controlSize(.small)
-                            }
+                            Text(entry.app.bundleIdentifier).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    .searchable(text: $searchText, prompt: "搜索应用")
+                    SourceActionButton(entry: entry, errorText: $errorText)
+                }
+
+                if let description = entry.app.localizedDescription ?? entry.app.description,
+                   !description.isEmpty {
+                    Section("介绍") {
+                        Text(description).font(.subheadline)
+                    }
+                } else if let subtitle = entry.app.subtitle, !subtitle.isEmpty {
+                    Section("介绍") {
+                        Text(subtitle).font(.subheadline)
+                    }
+                }
+
+                Section("信息") {
+                    LabeledContent("版本", value: entry.latest?.version ?? "—")
+                    if let date = SourceDate.fullText(entry.latest?.date) {
+                        LabeledContent("发布日期", value: date)
+                    }
+                    if let size = entry.latest?.size {
+                        LabeledContent("大小",
+                                       value: ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+                    }
+                    if let minOS = entry.latest?.minOSVersion, !minOS.isEmpty {
+                        LabeledContent("最低系统", value: "iOS \(minOS)")
+                    }
+                    LabeledContent("来源", value: entry.sourceName)
+                    if let installed = store.apps.first(where: { $0.bundleIdentifier == entry.app.bundleIdentifier }) {
+                        LabeledContent("已安装版本", value: installed.version)
+                    }
                 }
             }
-            .navigationTitle(fetched?.name ?? source.name)
+            .navigationTitle(entry.app.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } } }
-            .task { await load() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } }
+            }
+            .alert("出错了", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+                Button("好", role: .cancel) {}
+            } message: { Text(errorText ?? "") }
         }
     }
+}
 
-    private func load() async {
-        do {
-            fetched = try await store.fetchSource(source)
-        } catch {
-            errorText = error.localizedDescription
-        }
+// MARK: - 工具
+
+enum SourceDate {
+    static func parse(_ text: String?) -> Date? {
+        guard let text, !text.isEmpty else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: text) { return date }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let date = plain.date(from: text) { return date }
+        let dayOnly = DateFormatter()
+        dayOnly.dateFormat = "yyyy-MM-dd"
+        dayOnly.locale = Locale(identifier: "en_US_POSIX")
+        return dayOnly.date(from: text)
     }
 
-    private func install(_ app: AltSourceApp) async {
-        installingID = app.id
-        defer { installingID = nil }
-        do {
-            _ = try await store.downloadAndInstall(sourceApp: app, sourceName: fetched?.name ?? source.name)
-        } catch {
-            errorText = error.localizedDescription
+    static func shortText(_ text: String?) -> String? {
+        guard let date = parse(text) else { return nil }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd"
+        return formatter.string(from: date)
+    }
+
+    static func fullText(_ text: String?) -> String? {
+        guard let date = parse(text) else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+}
+
+enum SourceVersion {
+    /// 按点分数字段比较版本号（"2.0.1" > "2.0"），非数字段退回字符串比较。
+    static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        let lParts = lhs.split(separator: ".").map(String.init)
+        let rParts = rhs.split(separator: ".").map(String.init)
+        for index in 0..<max(lParts.count, rParts.count) {
+            let l = index < lParts.count ? lParts[index] : "0"
+            let r = index < rParts.count ? rParts[index] : "0"
+            if let ln = Int(l), let rn = Int(r) {
+                if ln != rn { return ln < rn ? .orderedAscending : .orderedDescending }
+            } else if l != r {
+                return l < r ? .orderedAscending : .orderedDescending
+            }
         }
+        return .orderedSame
+    }
+
+    static func isNewer(_ latest: AltSourceVersion?, than installed: MimicApp) -> Bool {
+        guard let latest else { return false }
+        let result = compare(latest.version, installed.version)
+        if result != .orderedSame { return result == .orderedDescending }
+        if let build = latest.buildVersion, !build.isEmpty, !installed.buildVersion.isEmpty {
+            return compare(build, installed.buildVersion) == .orderedDescending
+        }
+        return false
+    }
+}
+
+enum SourceBadgeColor {
+    private static let palette: [Color] = [
+        .blue, .purple, .pink, .orange, .green, .teal, .indigo, .brown
+    ]
+
+    static func color(for name: String) -> Color {
+        let sum = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[sum % palette.count]
     }
 }
 
@@ -192,7 +906,7 @@ struct SettingsView: View {
     }
 
     private var versionText: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.3"
     }
 
     var body: some View {

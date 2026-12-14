@@ -30,6 +30,8 @@ final class MimicStoreStore: ObservableObject {
 
     @Published var apps: [MimicApp] = []
     @Published var sources: [SubscribedSource] = []
+    /// 源下载记录（「源」页下载分段），最新在前，最多保留 30 条。
+    @Published var sourceDownloads: [SourceDownload] = []
     @Published var busyMessage: String?
 
     /// 引擎运行状态的镜像（Combine 同步），界面直接读这里。
@@ -344,7 +346,7 @@ final class MimicStoreStore: ObservableObject {
         persist()
     }
 
-    // MARK: - 源管理
+    // MARK: - 源
 
     private var sourcesFileURL: URL { documentsURL.appendingPathComponent("mimicstore-sources.json") }
 
@@ -389,19 +391,43 @@ final class MimicStoreStore: ObservableObject {
         return decoded
     }
 
-    /// 从源下载并安装一个应用。
+    /// 从源下载并安装一个应用，进度登记到 sourceDownloads 供下载分段显示。
     func downloadAndInstall(sourceApp: AltSourceApp, sourceName: String) async throws -> MimicApp {
         guard let latest = sourceApp.latestVersion, let url = URL(string: latest.downloadURL) else {
             throw InstallError.badSourceURL
         }
-        busyMessage = "正在下载 \(sourceApp.name)…"
-        defer { busyMessage = nil }
-        let (tempURL, _) = try await URLSession.shared.download(from: url)
-        let ipaURL = fm.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
-        try? fm.removeItem(at: ipaURL)
-        try fm.moveItem(at: tempURL, to: ipaURL)
-        defer { try? fm.removeItem(at: ipaURL) }
-        return try await installIPA(at: ipaURL, sourceName: sourceName)
+        let recordID = UUID()
+        sourceDownloads.insert(SourceDownload(
+            id: recordID, name: sourceApp.name, bundleIdentifier: sourceApp.bundleIdentifier,
+            sourceName: sourceName, version: latest.version, downloadURL: latest.downloadURL,
+            iconURL: sourceApp.iconURL, state: .downloading, updatedAt: Date()), at: 0)
+        if sourceDownloads.count > 30 { sourceDownloads.removeLast(sourceDownloads.count - 30) }
+        do {
+            busyMessage = "正在下载 \(sourceApp.name)…"
+            let (tempURL, response) = try await URLSession.shared.download(from: url)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw InstallError.downloadFailed("服务器返回 \(http.statusCode)")
+            }
+            let ipaURL = fm.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+            try? fm.removeItem(at: ipaURL)
+            try fm.moveItem(at: tempURL, to: ipaURL)
+            defer { try? fm.removeItem(at: ipaURL) }
+            updateDownload(recordID, state: .installing)
+            let installed = try await installIPA(at: ipaURL, sourceName: sourceName)
+            updateDownload(recordID, state: .done)
+            busyMessage = nil
+            return installed
+        } catch {
+            updateDownload(recordID, state: .failed(error.localizedDescription))
+            busyMessage = nil
+            throw error
+        }
+    }
+
+    private func updateDownload(_ id: UUID, state: SourceDownload.State) {
+        guard let idx = sourceDownloads.firstIndex(where: { $0.id == id }) else { return }
+        sourceDownloads[idx].state = state
+        sourceDownloads[idx].updatedAt = Date()
     }
 }
 
@@ -419,4 +445,22 @@ enum InstallError: Error, LocalizedError {
         case .downloadFailed(let detail): return "下载失败：\(detail)"
         }
     }
+}
+
+
+/// 一次源下载的记录（「源」页下载分段）。
+struct SourceDownload: Identifiable, Equatable {
+    enum State: Equatable {
+        case downloading, installing, done, failed(String)
+    }
+
+    let id: UUID
+    var name: String
+    var bundleIdentifier: String
+    var sourceName: String
+    var version: String
+    var downloadURL: String
+    var iconURL: String?
+    var state: State
+    var updatedAt: Date
 }

@@ -1,4 +1,11 @@
 # JonnyApps
 
-- App ID 管家
-- MimicStore
+LiveContainer
+
+LiveContainer+SideStore
+
+zContainer
+
+App ID管家
+
+MinicStore

@@ -256,6 +256,14 @@
       "size": 11417669,
       "versions": [
         {
+          "version": "2.0.0.36",
+          "date": "2026-12-14T16:10:58Z",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "size": 11437543,
+          "localizedDescription": "修复文件夹改大小时的图标残影；新增快捷指令动作「启动应用」和「查看应用」，可在快捷指令里选择应用直接打开。",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.0.0.35",
           "date": "2026-12-14T15:09:55Z",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
@@ -269,14 +277,6 @@
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
           "size": 11536111,
           "localizedDescription": "修复 SideStore 里图标空白（图标包改用苹果新版编码）；4×4 文件夹图标铺满不再留白边，装不下的图标缩略图放大；重置桌面不再自动加地图和日历小组件；长按菜单去掉 JIT 两项，新增打开数据文件夹、单任务启动、小窗口启动、添加到文件夹、修改名称、更换图标。",
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "2.0.0.33",
-          "date": "2026-12-14T12:49:26Z",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 11377252,
-          "localizedDescription": "修复多任务下打开应用闪退：应用的数据容器对不上时自动修复到可用容器，多任务启动增加空值防护，不再因容器信息缺失崩溃。",
           "minOSVersion": "17.0"
         }
       ]

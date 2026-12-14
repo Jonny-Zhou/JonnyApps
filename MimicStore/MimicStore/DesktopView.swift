@@ -296,8 +296,16 @@ struct DockGlass: ViewModifier {
 
 struct DefaultWallpaperView: View {
     var body: some View {
-        Image("DefaultWallpaper")
-            .resizable()
-            .scaledToFill()
+        // 优先读包内散装 jpg（本地构建不依赖 Assets.car 解码），没有再走资产目录。
+        if let path = Bundle.main.path(forResource: "DefaultWallpaper", ofType: "jpg"),
+           let image = UIImage(contentsOfFile: path) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            Image("DefaultWallpaper")
+                .resizable()
+                .scaledToFill()
+        }
     }
 }

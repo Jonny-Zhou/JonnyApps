@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.48",
+      "name": "zContainer 2.0.0.48",
+      "stage": "发布",
+      "percent": 85,
+      "detail": "构建完成 7.3MB，推送发布等确认",
+      "startedAt": "2026-12-15T07:48:53Z",
+      "updatedAt": "2026-12-15T08:00:45Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.28",
       "name": "MimicStore 0.3.28",
       "stage": "完成",
@@ -10,16 +20,6 @@
       "startedAt": "2026-12-15T07:51:52Z",
       "updatedAt": "2026-12-15T07:58:41Z",
       "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.48",
-      "name": "zContainer 2.0.0.48",
-      "stage": "编译",
-      "percent": 35,
-      "detail": "黑闪修复+体积优化，首次构建",
-      "startedAt": "2026-12-15T07:48:53Z",
-      "updatedAt": "2026-12-15T07:48:53Z",
-      "state": "running"
     },
     {
       "id": "mimicstore-0.3.27",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:58:41Z"
+  "updatedAt": "2026-12-15T08:00:45Z"
 }

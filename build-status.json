@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.46",
+      "name": "zContainer 2.0.0.46",
+      "stage": "移除坐标层",
+      "percent": 10,
+      "detail": "恢复上游顺序模型与布局迁移",
+      "startedAt": "2026-12-15T06:47:41Z",
+      "updatedAt": "2026-12-15T06:47:41Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.22",
       "name": "MimicStore 0.3.22",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T03:57:25Z",
       "updatedAt": "2026-12-15T04:04:30Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.4.7",
-      "name": "LCHome 3.4.7",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布，远端逐字节一致",
-      "startedAt": "2026-12-15T04:01:05Z",
-      "updatedAt": "2026-12-15T04:03:02Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:40:41Z"
+  "updatedAt": "2026-12-15T06:47:41Z"
 }

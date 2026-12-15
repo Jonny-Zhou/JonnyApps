@@ -574,9 +574,10 @@ final class DesktopStore: ObservableObject {
     /// 合并预览：把拖动中的应用条目并入目标条目（目标为应用则新建
     /// 文件夹，为文件夹则追加成员）。目标槽位不变，拖动条目从原位
     /// 摘下。拖动条目含文件夹时拒绝（文件夹不能并入文件夹，iOS 同款）。
-    /// 返回合并后预览与结果文件夹条目（供自动打开）。
+    /// 返回合并后预览、结果文件夹条目与是否新建（新建才自动打开
+    /// 供命名；并入已有文件夹静默合并，iOS 机制）。
     static func merging(dragged: [DesktopItem], onto targetID: String,
-                        in preview: LayoutPreview) -> (preview: LayoutPreview, folder: DesktopItem)? {
+                        in preview: LayoutPreview) -> (preview: LayoutPreview, folder: DesktopItem, created: Bool)? {
         guard !dragged.isEmpty, dragged.allSatisfy({ !$0.isFolder }) else { return nil }
         var result = removing(dragged, from: preview)
         // 在摘下后的布局里定位目标（目标不可能是被拖条目自身）。
@@ -597,6 +598,7 @@ final class DesktopStore: ObservableObject {
             members.append(item.appID)
         }
         let folder: DesktopItem
+        let created = !located.item.isFolder
         if located.item.isFolder {
             folder = DesktopItem(id: located.item.id, appID: "",
                                  folderName: located.item.folderName ?? "文件夹", folderApps: members)
@@ -607,7 +609,42 @@ final class DesktopStore: ObservableObject {
         case .dock(let i): result.dock[i] = folder
         case .page(let p, let s): result.pages[p][s] = folder
         }
-        return (result, folder)
+        return (result, folder, created)
+    }
+
+    /// Spring-loading 落点：把拖动中的应用条目按指定序号插入已有
+    /// 文件夹（序号为插入前成员坐标，0...成员数），拖动条目从
+    /// 原位摘下、文件夹槽位不变。拖动条目含文件夹时拒绝。
+    static func insertingIntoFolder(dragged: [DesktopItem], folderID: String, at index: Int,
+                                    in preview: LayoutPreview) -> LayoutPreview? {
+        guard !dragged.isEmpty, dragged.allSatisfy({ !$0.isFolder }) else { return nil }
+        var result = removing(dragged, from: preview)
+        func locate(_ id: String) -> (target: DropTarget, item: DesktopItem)? {
+            for i in result.dock.indices where result.dock[i]?.id == id {
+                return (.dock(i), result.dock[i]!)
+            }
+            for p in result.pages.indices {
+                for s in result.pages[p].indices where result.pages[p][s]?.id == id {
+                    return (.page(p, s), result.pages[p][s]!)
+                }
+            }
+            return nil
+        }
+        guard let located = locate(folderID), located.item.isFolder else { return nil }
+        var members = located.item.memberAppIDs
+        let insertAt = min(max(index, 0), members.count)
+        var offset = 0
+        for item in dragged where !members.contains(item.appID) {
+            members.insert(item.appID, at: insertAt + offset)
+            offset += 1
+        }
+        let folder = DesktopItem(id: located.item.id, appID: "",
+                                 folderName: located.item.folderName ?? "文件夹", folderApps: members)
+        switch located.target {
+        case .dock(let i): result.dock[i] = folder
+        case .page(let p, let s): result.pages[p][s] = folder
+        }
+        return result
     }
 
     /// 文件夹改名（空名回退「文件夹」）。

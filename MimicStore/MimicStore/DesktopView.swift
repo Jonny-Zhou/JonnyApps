@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 // 桌面（0.3.25）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
 // 0.3.25：长按菜单行参数对齐编辑模式左上「编辑」系统菜单
@@ -363,6 +364,11 @@ enum EditDesign {
     static let folderDotsHeight = 20.0
     /// 文件夹内拖出判定：手指越出面板外扩此距离即交接桌面拖拽。
     static let folderDragOutMargin = 8.0
+    /// Spring-loading（iOS 机制）：拖动中在已有文件夹上武装后
+    /// 再停留此时长，文件夹自动打开供选位放下；手指拖出面板
+    /// 外扩 springLoadCloseMargin 即收回桌面拖拽。
+    static let springLoadDelay: TimeInterval = 0.6
+    static let springLoadCloseMargin = 24.0
     /// 文件夹内拖动边缘翻页停留时长。
     static let folderPageTurnDelay: TimeInterval = 0.55
     /// 减号徽章（iOS 系统同款，Jonny 真机参考图实测：68pt 图标上
@@ -726,8 +732,20 @@ struct DesktopView: View {
     private var mergeFrozen: Bool {
         mergeCandidateID != nil && (mergeArmed || mergeInArmZone || mergeSpeed < EditDesign.mergeFreezeSpeed)
     }
-    /// 合并落点提交后要自动打开的文件夹 id（iOS 同款：成夹即打开）。
+    /// 合并落点提交后要自动打开的文件夹 id（iOS 机制：仅新建
+    /// 文件夹时自动打开供命名；并入已有文件夹静默合并，
+    /// 只给贴片一个脉冲确认，不打开）。
     @State private var pendingMergeFolderID: String?
+    /// 静默合并后的贴片脉冲确认：落点时记 pending，提交后
+    /// 转为 mergePulseFolderID 触发贴片缩放脉冲，收尾工作项清除。
+    @State private var pendingMergePulseID: String?
+    @State private var mergePulseFolderID: String?
+    @State private var mergePulseWork: DispatchWorkItem?
+    /// Spring-loading 状态：武装停留计时、已打开的文件夹 id、
+    /// 当前插入序号（文件夹成员坐标，0...成员数）。
+    @State private var springLoadWork: DispatchWorkItem?
+    @State private var springLoadedFolderID: String?
+    @State private var springLoadIndex = 0
     /// 长按菜单上下文：桌面条目 / 文件夹贴片 / 文件夹内应用。
     @State private var menuContext: MenuContext = .desktop
     /// 打开中的文件夹（id）与展开进度（0 收起 → 1 展开）。
@@ -1123,14 +1141,15 @@ struct DesktopView: View {
     @ViewBuilder
     private func cellIcon(_ item: DesktopItem, layout: HomeLayout) -> some View {
         if mergeArmed, item.id == mergeCandidateID, let drag {
-            FolderTileView(appIDs: Array((item.memberAppIDs + drag.items.flatMap(\.memberAppIDs)).prefix(4)),
+            FolderTileView(appIDs: Array((item.memberAppIDs + drag.items.flatMap(\.memberAppIDs)).prefix(9)),
                            size: layout.iconSize)
                 .scaleEffect(1.1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.8), value: mergeArmed)
         } else if item.isFolder {
-            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(4)), size: layout.iconSize)
-                .scaleEffect(item.id == mergeCandidateID ? 1.06 : 1)
+            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(9)), size: layout.iconSize)
+                .scaleEffect(item.id == mergePulseFolderID ? 1.14 : (item.id == mergeCandidateID ? 1.06 : 1))
                 .animation(.spring(response: 0.25, dampingFraction: 0.8), value: mergeCandidateID)
+                .animation(.spring(response: 0.22, dampingFraction: 0.6), value: mergePulseFolderID)
         } else {
             itemIcon(item, layout: layout)
                 .scaleEffect(item.id == mergeCandidateID ? 1.06 : 1)
@@ -1141,7 +1160,7 @@ struct DesktopView: View {
     @ViewBuilder
     private func itemIcon(_ item: DesktopItem, layout: HomeLayout) -> some View {
         if item.isFolder {
-            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(4)), size: layout.iconSize)
+            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(9)), size: layout.iconSize)
         } else if let app = item.app {
             TestAppIcon(app: app, size: layout.iconSize, live: openedApp == nil)
         }
@@ -1158,8 +1177,10 @@ struct DesktopView: View {
     // MARK: 拾起的图标（跟随手指，含多选堆叠计数）
 
     private func liftedIcon(_ drag: DragState, _ layout: HomeLayout) -> some View {
-        // 合并武装时拾起图标缩小并靠向目标中心（iOS 成夹 morph）。
-        let armedCenter = mergeArmed ? mergeCandidateCenter(layout: layout) : nil
+        // 合并武装时拾起图标缩小并靠向目标中心（iOS 成夹 morph）；
+        // Spring-loading 打开后恢复跟手原尺寸（文件夹内选位）。
+        let armedMorph = mergeArmed && springLoadedFolderID == nil
+        let armedCenter = armedMorph ? mergeCandidateCenter(layout: layout) : nil
         let displayCenter = armedCenter.map {
             CGPoint(x: Self.lerp(drag.center.x, $0.x, 0.65), y: Self.lerp(drag.center.y, $0.y, 0.65))
         } ?? drag.center
@@ -1189,9 +1210,10 @@ struct DesktopView: View {
             }
         }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
-        .scaleEffect(mergeArmed ? 0.55 : 1)
-        .opacity(mergeArmed ? 0.9 : 1)
+        .scaleEffect(armedMorph ? 0.55 : 1)
+        .opacity(armedMorph ? 0.9 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: mergeArmed)
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: springLoadedFolderID)
         .position(displayCenter)
         .allowsHitTesting(false)
     }
@@ -1199,7 +1221,7 @@ struct DesktopView: View {
     @ViewBuilder
     private func liftedTile(_ item: DesktopItem, layout: HomeLayout) -> some View {
         if item.isFolder {
-            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(4)), size: layout.iconSize)
+            FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(9)), size: layout.iconSize)
         } else if let app = item.app {
             TestAppIcon(app: app, size: layout.iconSize, live: openedApp == nil)
         }
@@ -1322,7 +1344,7 @@ struct DesktopView: View {
                 // 名称保留，与系统预览一致）；文件夹预览贴片。
                 Group {
                     if item.isFolder {
-                        FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(4)), size: layout.iconSize)
+                        FolderTileView(appIDs: Array((item.folderApps ?? []).prefix(9)), size: layout.iconSize)
                     } else if let app = item.app {
                         TestAppIcon(app: app, size: layout.iconSize, live: true)
                     }
@@ -1694,7 +1716,14 @@ struct DesktopView: View {
         mergeLastCenter = current.center
         mergeLastTime = now
         drag = current
-        followOnDesktop(finger: finger, layout: layout)
+        // Spring-loading 中：拖动改走文件夹内选位路径，桌面
+        // 让位/合并判定暂停；拖出面板后在 springLoadDragChanged
+        // 内收回文件夹并恢复桌面路径。
+        if springLoadedFolderID != nil {
+            springLoadDragChanged(finger: finger, layout: layout)
+        } else {
+            followOnDesktop(finger: finger, layout: layout)
+        }
     }
 
     private func iconCenter(of target: DropTarget, item: DesktopItem, layout: HomeLayout) -> CGPoint {
@@ -1752,6 +1781,7 @@ struct DesktopView: View {
                 MimicDragLog.write("merge candidate exit target=\(old)")
             }
             mergeWork?.cancel(); mergeWork = nil
+            springLoadWork?.cancel(); springLoadWork = nil
             mergeArmed = false
             mergeInArmZone = false
             mergeCandidateID = candidateID
@@ -1765,30 +1795,133 @@ struct DesktopView: View {
             mergeInArmZone = evaluation.inArmZone
             MimicDragLog.write("merge armzone=\(mergeInArmZone) target=\(evaluation.item.id)")
             if mergeInArmZone {
-                startMergeArmTimer(targetID: evaluation.item.id)
+                startMergeArmTimer(targetID: evaluation.item.id, layout: layout)
             } else {
                 mergeWork?.cancel(); mergeWork = nil
             }
         } else if mergeInArmZone, !mergeArmed, mergeWork == nil {
-            startMergeArmTimer(targetID: evaluation.item.id)
+            startMergeArmTimer(targetID: evaluation.item.id, layout: layout)
         }
         // 武装保持迟滞：中心离开保持区才解除武装。
         if mergeArmed, !evaluation.inHoldZone {
             mergeArmed = false
+            springLoadWork?.cancel(); springLoadWork = nil
             MimicDragLog.write("merge disarmed target=\(evaluation.item.id) center=\(Self.pointText(current.center))")
         }
     }
 
-    private func startMergeArmTimer(targetID: String) {
+    private func startMergeArmTimer(targetID: String, layout: HomeLayout) {
         mergeWork?.cancel()
         let work = DispatchWorkItem {
             guard drag != nil, mergeCandidateID == targetID, mergeInArmZone else { return }
             mergeArmed = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             MimicDragLog.write("merge armed target=\(targetID)")
+            // Spring-loading：候选为已有文件夹时，武装后再停留
+            // springLoadDelay 打开文件夹供选位（iOS 机制）。
+            if mergeCandidateItem()?.isFolder == true {
+                scheduleSpringLoad(targetID: targetID, layout: layout)
+            }
         }
         mergeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.mergeHoverDelay, execute: work)
+    }
+
+    /// 合并候选条目（拖动预览布局中定位）。
+    private func mergeCandidateItem() -> DesktopItem? {
+        guard let current = drag, let id = mergeCandidateID else { return nil }
+        let items = current.preview.dock.compactMap { $0 }
+            + current.preview.pages.flatMap { $0.compactMap { $0 } }
+        return items.first { $0.id == id }
+    }
+
+    // MARK: Spring-loading（拖动中悬停文件夹打开选位，iOS 机制）
+
+    private func scheduleSpringLoad(targetID: String, layout: HomeLayout) {
+        springLoadWork?.cancel()
+        let work = DispatchWorkItem {
+            guard drag != nil, mergeCandidateID == targetID, mergeArmed,
+                  springLoadedFolderID == nil else { return }
+            springLoadOpen(folderID: targetID, layout: layout)
+        }
+        springLoadWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.springLoadDelay, execute: work)
+    }
+
+    /// 悬停打开文件夹：桌面拖拽不中断，改走文件夹内选位；
+    /// 文件夹自贴片展开（与点按打开同一动画），插入预览
+    /// 立即按当前手指位置给出。
+    private func springLoadOpen(folderID: String, layout: HomeLayout) {
+        guard let current = drag, let folder = mergeCandidateItem(), folder.isFolder else { return }
+        springLoadedFolderID = folderID
+        openFolder(folder)
+        springLoadIndex = springLoadInsertionIndex(center: current.center, layout: layout)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        MimicDragLog.write("springload open folder=\(folderID) index=\(springLoadIndex)")
+    }
+
+    /// 插入序号：拖动中心在当前页网格中的插入边界（列 0...3、
+    /// 行 0...3），钳制到 0...成员数。
+    private func springLoadInsertionIndex(center: CGPoint, layout: HomeLayout) -> Int {
+        let panel = folderPanelFrame(layout)
+        let page = folderPage ?? 0
+        let cellW = (panel.width - 40) / Double(EditDesign.folderGridColumns)
+        let cellH = folderCellHeight(panelWidth: panel.width)
+        let gridLeft = panel.minX + 20
+        let gridTop = panel.minY + EditDesign.folderPanelTopPad + EditDesign.folderNameHeight
+        let column = min(max(Int(((center.x - gridLeft) / cellW).rounded()), 0), EditDesign.folderGridColumns)
+        let row = min(max(Int(((center.y - gridTop) / cellH).rounded()), 0), EditDesign.folderGridRows)
+        let local = row * EditDesign.folderGridColumns + column
+        return min(max(page * EditDesign.folderAppsPerPage + local, 0), folderDisplayApps.count)
+    }
+
+    /// Spring-loading 中的拖动：面板内更新插入序号（网格实时
+    /// 让位预览），拖出面板保持区则收回文件夹、恢复桌面拖拽。
+    private func springLoadDragChanged(finger: CGPoint, layout: HomeLayout) {
+        guard let current = drag else { return }
+        let panel = folderPanelFrame(layout)
+        if !panel.insetBy(dx: -EditDesign.springLoadCloseMargin,
+                          dy: -EditDesign.springLoadCloseMargin).contains(finger) {
+            springLoadClose(layout: layout)
+            followOnDesktop(finger: finger, layout: layout)
+            return
+        }
+        let index = springLoadInsertionIndex(center: current.center, layout: layout)
+        if index != springLoadIndex {
+            withAnimation(EditDesign.reflow) { springLoadIndex = index }
+            MimicDragLog.write("springload index=\(index)")
+        }
+        updateFolderPageTurn(finger: finger, panel: panel)
+    }
+
+    /// 拖出面板：文件夹收回，桌面拖拽继续；武装解除，须再次
+    /// 停留才会重新打开（iOS 同款）。
+    private func springLoadClose(layout: HomeLayout) {
+        guard springLoadedFolderID != nil else { return }
+        springLoadedFolderID = nil
+        springLoadWork?.cancel(); springLoadWork = nil
+        folderPageTurnWork?.cancel(); folderPageTurnWork = nil
+        folderPageTurnDirection = 0
+        mergeArmed = false
+        closeFolder()
+        MimicDragLog.write("springload close (drag out)")
+    }
+
+    /// Spring-loading 落点提交：按插入序号并入，文件夹保持
+    /// 打开（iOS 同款：放下后仍在文件夹编辑态）。
+    private func springLoadCommit(folderID: String, current: DragState) {
+        springLoadedFolderID = nil
+        springLoadWork?.cancel(); springLoadWork = nil
+        if let preview = DesktopStore.insertingIntoFolder(
+            dragged: current.items, folderID: folderID, at: springLoadIndex, in: current.preview) {
+            store.commit(preview)
+        } else {
+            store.commit(current.preview)
+        }
+        folderDisplayApps = store.item(id: folderID)?.folderApps ?? folderDisplayApps
+        dragEndedAt = Date()
+        finishDrag()
+        MimicDragLog.write("springload commit folder=\(folderID) index=\(springLoadIndex) apps=\(folderDisplayApps.count)")
     }
 
     private func clearMergeCandidate() {
@@ -1796,6 +1929,7 @@ struct DesktopView: View {
             MimicDragLog.write("merge candidate exit target=\(old) (clear)")
         }
         mergeWork?.cancel(); mergeWork = nil
+        springLoadWork?.cancel(); springLoadWork = nil
         mergeCandidateID = nil
         mergeArmed = false
         mergeInArmZone = false
@@ -1969,17 +2103,40 @@ struct DesktopView: View {
         cancelReflow()
         guard var current = drag, !current.isDropping else { return }
         startDropWatchdog(itemID: current.item.id, layout: layout)
-        // 合并武装：松手成夹（或并入已有文件夹），提交后自动打开。
+        // Spring-loading 落点：手指在面板保持区内松手，按插入
+        // 序号并入（图标飞向插入格）；在保持区外松手则先收回
+        // 文件夹、走普通桌面落点。
+        if let folderID = springLoadedFolderID {
+            let panel = folderPanelFrame(layout)
+            if panel.insetBy(dx: -EditDesign.springLoadCloseMargin,
+                             dy: -EditDesign.springLoadCloseMargin).contains(current.center) {
+                let destination = folderCellRootCenter(index: springLoadIndex, panel: panel)
+                current.isDropping = true
+                drag = current
+                withAnimation(EditDesign.drop) { drag?.center = destination }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { commitDrop() }
+                MimicDragLog.write("springload drop folder=\(folderID) index=\(springLoadIndex)")
+                return
+            }
+            springLoadClose(layout: layout)
+        }
+        // 合并武装：松手成夹（或并入已有文件夹）。iOS 机制：
+        // 仅新建文件夹时提交后自动打开供命名；并入已有文件夹
+        // 静默合并，提交后贴片脉冲确认、停留在桌面。
         if mergeArmed, let candidateID = mergeCandidateID,
            let merged = DesktopStore.merging(dragged: current.items, onto: candidateID, in: store.currentPreview) {
             let destination = mergeCandidateCenter(layout: layout) ?? current.center
             current.preview = merged.preview
             current.isDropping = true
-            pendingMergeFolderID = merged.folder.id
+            if merged.created {
+                pendingMergeFolderID = merged.folder.id
+            } else {
+                pendingMergePulseID = merged.folder.id
+            }
             drag = current
             withAnimation(EditDesign.drop) { drag?.center = destination }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { commitDrop() }
-            MimicDragLog.write("merge drop folder=\(merged.folder.id) name=\(merged.folder.displayName) apps=\(merged.folder.memberAppIDs.count)")
+            MimicDragLog.write("merge drop folder=\(merged.folder.id) name=\(merged.folder.displayName) apps=\(merged.folder.memberAppIDs.count) created=\(merged.created)")
             return
         }
         if let candidateID = mergeCandidateID {
@@ -2016,15 +2173,41 @@ struct DesktopView: View {
     private func commitDrop() {
         dropWatchdog?.cancel(); dropWatchdog = nil
         guard let current = drag else { return }
+        // Spring-loading 落点：按插入序号并入并保持文件夹打开。
+        if let folderID = springLoadedFolderID {
+            springLoadCommit(folderID: folderID, current: current)
+            return
+        }
         store.commit(current.preview)
         finishDrag()
-        // 合并落点：提交后自动打开新文件夹（iOS 同款）。
+        // 合并落点：仅新建文件夹自动打开并聚焦改名（iOS 机制）；
+        // 并入已有文件夹只给贴片脉冲确认，不打开。
         if let folderID = pendingMergeFolderID {
             pendingMergeFolderID = nil
             if let folder = store.item(id: folderID) {
-                openFolder(folder)
+                openFolder(folder, rename: true)
+            }
+        } else if let pulseID = pendingMergePulseID {
+            pendingMergePulseID = nil
+            triggerMergePulse(folderID: pulseID)
+        }
+    }
+
+    /// 静默合并确认：贴片轻微放大再回落（iOS 并入文件夹的落点反馈）。
+    private func triggerMergePulse(folderID: String) {
+        mergePulseWork?.cancel()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.6)) {
+            mergePulseFolderID = folderID
+        }
+        let work = DispatchWorkItem {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                mergePulseFolderID = nil
             }
         }
+        mergePulseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+        MimicDragLog.write("merge pulse folder=\(folderID)")
     }
 
     private func finishDrag() {
@@ -2048,6 +2231,15 @@ struct DesktopView: View {
         drag = nil
         clearMergeCandidate()
         pendingMergeFolderID = nil
+        pendingMergePulseID = nil
+        // Spring-loading 中取消：文件夹收回（未提交任何变更）。
+        if springLoadedFolderID != nil {
+            springLoadedFolderID = nil
+            folderPageTurnWork?.cancel(); folderPageTurnWork = nil
+            folderPageTurnDirection = 0
+            closeFolder()
+            MimicDragLog.write("springload cancel")
+        }
         // 拖出交接被取消：应用放回文件夹，覆盖层恢复可见。
         if folderHandoff, let record = folderHandoffRecord {
             store.restoreFolderApp(appID: record.appID, folderBefore: record.folderBefore, at: record.folderTarget)
@@ -2472,7 +2664,16 @@ struct DesktopView: View {
     }
 
     /// 文件夹内当前显示顺序（拖动中为插入预览顺序）。
+    /// Spring-loading 中：被拖应用按插入序号占位（格子隐藏、
+    /// 其余实时让位，与文件夹内拖拽同一预览语言）。
     private var folderWorkingApps: [String] {
+        if springLoadedFolderID != nil, let current = drag {
+            var apps = folderDisplayApps
+            let draggedIDs = current.items.map(\.appID).filter { !apps.contains($0) }
+            let at = min(max(springLoadIndex, 0), apps.count)
+            apps.insert(contentsOf: draggedIDs, at: at)
+            return apps
+        }
         guard let fd = folderDrag else { return folderDisplayApps }
         var apps = folderDisplayApps
         guard let from = apps.firstIndex(of: fd.appID) else { return apps }
@@ -2501,7 +2702,7 @@ struct DesktopView: View {
                 .allowsHitTesting(false)
             Color.black.opacity(0.18 * Double(p))
                 .contentShape(Rectangle())
-                .onTapGesture { if !folderHandoff { closeFolder() } }
+                .onTapGesture { if !folderHandoff, springLoadedFolderID == nil { closeFolder() } }
             // 面板：自贴片帧展开到面板帧（与应用缩放同一动画语言）。
             folderPanelContent(layout: layout, panel: panel)
                 .frame(width: panel.width, height: panel.height)
@@ -2509,9 +2710,10 @@ struct DesktopView: View {
                 .frame(width: frame.width, height: frame.height)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .background {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(.clear)
-                        .modifier(FolderPanelGlass(cornerRadius: radius))
+                    // 与贴片同一玻璃材质（FolderGlassBackground），
+                    // 面板自贴片展开时材质连续、只变几何。
+                    FolderGlassBackground(cornerRadius: radius)
+                        .shadow(color: .black.opacity(0.30), radius: 28, y: 12)
                 }
                 .position(x: frame.midX, y: frame.midY)
             if let fd = folderDrag, let app = TestAppCatalog.app(fd.appID) {
@@ -2608,6 +2810,7 @@ struct DesktopView: View {
     private func folderCell(appID: String, iconSize: Double, layout: HomeLayout) -> some View {
         let app = TestAppCatalog.app(appID)
         let isDragged = folderDrag?.appID == appID
+            || (springLoadedFolderID != nil && drag?.items.contains { $0.appID == appID } == true)
         return VStack(spacing: 5) {
             Group {
                 if let app {
@@ -2981,29 +3184,74 @@ struct JiggleMotion: Equatable {
     }
 }
 
-// MARK: - 文件夹贴片（1×1 毛玻璃圆角贴片 + 2×2 迷你图标网格）
+// MARK: - 文件夹贴片（iOS 27 同款：液态玻璃贴片 + 3×3 迷你图标）
 
+/// 文件夹玻璃（ZC HomeFolderGlass 同款实现）：iOS 26+ 用 UIKit
+/// UIGlassEffect clear——编辑抖动时玻璃随贴片整块倾斜（SwiftUI
+/// glassEffect 按倾斜后的外接矩形绘制，会随倾斜胀缩）；低版本
+/// ultraThinMaterial + 浅色描边。贴片与打开面板共用同一材质。
+struct FolderGlassBackground: View {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            FolderGlassView(cornerRadius: cornerRadius, isDark: colorScheme == .dark)
+        } else {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.75)
+                }
+        }
+    }
+}
+
+/// UIKit 清透液态玻璃，圆角可动画（面板自贴片展开时圆角插值）。
+@available(iOS 26.0, *)
+private struct FolderGlassView: UIViewRepresentable, Animatable {
+    var cornerRadius: CGFloat
+    let isDark: Bool
+
+    var animatableData: CGFloat {
+        get { cornerRadius }
+        set { cornerRadius = newValue }
+    }
+
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {
+        view.cornerConfiguration = .corners(radius: .fixed(cornerRadius))
+        view.overrideUserInterfaceStyle = isDark ? .dark : .light
+    }
+}
+
+/// 文件夹贴片：与应用图标同尺寸同圆角的玻璃方块，内嵌前 9 个
+/// 成员的 3×3 迷你图标网格（iOS 27 同款；迷你尺寸与间距取 ZC
+/// HomeDesign.folderMini 的 iOS 实测值：68pt 图标上 13pt+3pt，
+/// 更大图标等比放大）。网格居中，空位留空、布局恒定不跳。
 struct FolderTileView: View {
-    /// 前 4 个成员应用 id（不足补空位，布局恒定不跳）。
+    /// 前 9 个成员应用 id（不足补空位）。
     let appIDs: [String]
     let size: Double
 
     var body: some View {
         let radius = size * AppZoomAnimation.iconCornerRatio
-        let mini = size * 0.365
-        let gap = size * 0.045
+        let scale = max(size / 68, 1)
+        let mini = 13 * scale
+        let gap = 3 * scale
         return ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-                }
+            FolderGlassBackground(cornerRadius: radius)
             VStack(spacing: gap) {
-                ForEach(0..<2, id: \.self) { row in
+                ForEach(0..<3, id: \.self) { row in
                     HStack(spacing: gap) {
-                        ForEach(0..<2, id: \.self) { column in
-                            miniIcon(index: row * 2 + column, size: mini)
+                        ForEach(0..<3, id: \.self) { column in
+                            miniIcon(index: row * 3 + column, size: mini)
                         }
                     }
                 }
@@ -3023,42 +3271,8 @@ struct FolderTileView: View {
     }
 }
 
-/// 文件夹面板玻璃：Liquid Glass（iOS 26+ glassEffect regular，
-/// 低版本 regularMaterial 回退）+ 顶部镜面高光 + 柔和投影，
-/// 与长按菜单同一材质语言、圆角随展开动画插值。
-struct FolderPanelGlass: ViewModifier {
-    let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return content
-            .modifier(FolderPanelGlassBase(shape: shape))
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(colorScheme == .dark ? 0.38 : 0.65),
-                                 Color.white.opacity(0.10),
-                                 Color.white.opacity(0.02)],
-                        startPoint: .top, endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
-            }
-            .shadow(color: .black.opacity(0.30), radius: 28, y: 12)
-    }
-}
-
-private struct FolderPanelGlassBase: ViewModifier {
-    let shape: RoundedRectangle
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.regularMaterial, in: shape)
-        }
-    }
-}
+/// 文件夹面板玻璃已与贴片统一为 FolderGlassBackground（0.3.28）：
+/// 同一清透液态玻璃，面板自贴片展开时材质连续、只变几何。
 
 // MARK: - 减号徽章（iOS 系统同款：近白色圆 + 深色减号 + 柔和阴影，
 // 圆心压在图标左上角点上；直径按图标边长比例，68pt 图标约 28pt）

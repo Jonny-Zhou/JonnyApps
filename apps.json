@@ -89,10 +89,10 @@
       "versions": [
         {
           "version": "0.3.15",
-          "date": "2026-12-15T03:58:15Z",
+          "date": "2026-12-15T04:00:59Z",
           "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3991384,
+          "size": 3991824,
           "minOSVersion": "17.0"
         },
         {
@@ -163,10 +163,10 @@
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
       "version": "0.3.15",
-      "versionDate": "2026-12-15T03:58:15Z",
+      "versionDate": "2026-12-15T04:00:59Z",
       "versionDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 3991384,
+      "size": 3991824,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

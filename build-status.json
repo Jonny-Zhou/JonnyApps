@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.24",
       "name": "MimicStore 0.3.24",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "菜单去模糊 + HEIC 图标本地构建",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "本地构建完成 2.8MB，推送发布中",
       "startedAt": "2026-12-15T06:58:27Z",
-      "updatedAt": "2026-12-15T06:59:19Z",
+      "updatedAt": "2026-12-15T07:01:55Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:59:19Z"
+  "updatedAt": "2026-12-15T07:01:55Z"
 }

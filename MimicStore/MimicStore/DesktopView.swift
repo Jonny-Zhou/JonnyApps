@@ -1,10 +1,16 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.23）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.24）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 0.3.24：长按菜单背景按真 iOS 主屏幕菜单改：桌面保持清晰
+// （去掉整屏模糊，只留极淡变暗 ≤0.15），菜单卡紧贴图标下方
+// （下排在上方）、图标浮起、符号改行首（与系统菜单一致）；
+// 图标资产瘦身：种子图标转 HEIC（系统图标 200px、第三方
+// 180px），删除未用的时钟/日历位图（两者代码实时绘制），
+// App 图标量化压缩、默认壁纸重压缩，包体大幅减小。
 // 0.3.23：长按菜单外观改回 iOS 27 系统 contextMenu 样式
-// （Liquid Glass 卡片 250pt/圆角 24、图标预览浮起放大、背景
-// 模糊变暗、菜单自图标锚点弹簧展开；长按状态机与 0.3.22
+// （Liquid Glass 卡片 250pt/圆角 24、图标预览浮起放大、菜单
+// 自图标锚点弹簧展开；长按状态机与 0.3.22
 // 完全一致）；系统应用图标换 iOS 27 官方 artwork（Apple
 // iOS 27 UI Kit 提取的 Default/Dark 位图，浅/深外观自动
 // 切换）；时钟图标实时走针（时/分/秒针按真实时间，桌面
@@ -1130,10 +1136,13 @@ struct DesktopView: View {
     // 松手后菜单保留，点菜单项执行、点空白收起。菜单内保留
     // 「编辑屏幕」入口。长按空白进编辑不变。
 
-    /// 长按菜单覆盖层（iOS 27 系统 contextMenu 样式克隆）：
-    /// 背景模糊变暗（点按收起）+ 图标预览浮起放大 + Liquid
-    /// Glass 菜单卡（250pt、连续圆角 24、顶部镜面高光），
-    /// 菜单自图标锚点弹簧展开/收起。状态机见下文，未改动。
+    /// 长按菜单覆盖层（真 iOS 主屏幕菜单样式，0.3.24 按
+    /// Jonny 的真机参考图修正）：桌面保持清晰——不加整屏
+    /// 模糊，只压极淡变暗（浅色 0.10 / 深色 0.15，点按
+    /// 收起）；图标预览原位浮起放大；Liquid Glass 菜单卡
+    /// （250pt、连续圆角 24、顶部镜面高光）紧贴图标下方
+    /// 8pt（下排翻到上方）、按列对齐，符号在行首；菜单自
+    /// 图标锚点弹簧展开/收起。状态机见下文，未改动。
     private func longPressMenuOverlay(_ layout: HomeLayout) -> some View {
         let item = longPressMenuItem
         let frame = longPressMenuFrame
@@ -1150,25 +1159,23 @@ struct DesktopView: View {
             cardMinX = min(layout.size.width - 12 - cardWidth, frame.maxX + 6 - cardWidth)
         }
         let cardX = cardMinX + cardWidth / 2
-        let belowY = frame.maxY + 12 + cardHeight / 2
-        let aboveY = frame.minY - 12 - cardHeight / 2
-        let fitsBelow = frame.maxY + 12 + cardHeight <= layout.size.height - 40
+        let belowY = frame.maxY + 8 + cardHeight / 2
+        let aboveY = frame.minY - 8 - cardHeight / 2
+        let fitsBelow = frame.maxY + 8 + cardHeight <= layout.size.height - 40
         let cardY = fitsBelow ? belowY : aboveY
         let anchor = UnitPoint(
             x: min(max((frame.midX - cardMinX) / cardWidth, 0), 1),
             y: fitsBelow ? 0 : 1
         )
         return ZStack {
-            // 系统同款背景：桌面模糊 + 变暗，点按收起。
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Color.black.opacity(colorScheme == .dark ? 0.32 : 0.22)
-            }
-            .opacity(menuVisible ? 1 : 0)
-            .onTapGesture { dismissLongPressMenu(reason: "outside-tap") }
+            // 真 iOS 同款背景：桌面保持清晰（不模糊），只压
+            // 一层极淡变暗，点按收起（0.3.24）。
+            Color.black.opacity(colorScheme == .dark ? 0.15 : 0.10)
+                .opacity(menuVisible ? 1 : 0)
+                .onTapGesture { dismissLongPressMenu(reason: "outside-tap") }
             if let item, let app = item.app {
-                // 图标预览：原位浮起放大 1.12×（名称被背景模糊
-                // 遮住，与系统预览只显图标一致）。
+                // 图标预览：原位浮起放大 1.12×（盖住原图标，
+                // 名称保留，与系统预览一致）。
                 TestAppIcon(app: app, size: layout.iconSize, live: true)
                     .scaleEffect(menuVisible ? 1.12 : 1.0)
                     .shadow(color: .black.opacity(0.38), radius: 16, y: 7)
@@ -1199,16 +1206,20 @@ struct DesktopView: View {
                                     store.appearanceMode = mode
                                     dismissLongPressMenu(reason: "appearance")
                                 } label: {
-                                    HStack {
+                                    HStack(spacing: 12) {
+                                        // 系统单选子菜单：对勾在行首槽位。
+                                        Group {
+                                            if store.appearanceMode == mode {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 15, weight: .semibold))
+                                                    .foregroundStyle(.primary)
+                                            }
+                                        }
+                                        .frame(width: 24)
                                         Text(mode.title)
                                             .font(.system(size: 17))
                                             .foregroundStyle(.primary)
                                         Spacer()
-                                        if store.appearanceMode == mode {
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 15, weight: .semibold))
-                                                .foregroundStyle(.primary)
-                                        }
                                     }
                                     .padding(.horizontal, 16)
                                     .frame(height: rowHeight)
@@ -1251,7 +1262,12 @@ struct DesktopView: View {
 
     private func menuRow(title: String, systemImage: String, destructive: Bool = false, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
+                // 真 iOS 主屏幕菜单：符号在行首（0.3.24）。
+                Image(systemName: systemImage)
+                    .font(.system(size: 18))
+                    .foregroundStyle(destructive ? Color.red : Color.primary)
+                    .frame(width: 24)
                 Text(title)
                     .font(.system(size: 17))
                     .foregroundStyle(destructive ? Color.red : Color.primary)
@@ -1262,10 +1278,6 @@ struct DesktopView: View {
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(menuAppearanceExpanded ? 90 : 0))
                 }
-                Image(systemName: systemImage)
-                    .font(.system(size: 18))
-                    .foregroundStyle(destructive ? Color.red : Color.primary)
-                    .frame(width: 24)
             }
             .padding(.horizontal, 16)
             .frame(height: 44)
@@ -2259,10 +2271,16 @@ enum SeedIconCache {
     private static var cache: [String: UIImage] = [:]
     static func image(_ name: String) -> UIImage? {
         if let cached = cache[name] { return cached }
-        guard let path = Bundle.main.path(forResource: name, ofType: "png"),
-              let image = UIImage(contentsOfFile: path) else { return nil }
-        cache[name] = image
-        return image
+        // 0.3.24 起种子图标为 HEIC（iOS 原生解码）；png 回退
+        // 兼容旧包/漏转资产。
+        for ext in ["heic", "png"] {
+            if let path = Bundle.main.path(forResource: name, ofType: ext),
+               let image = UIImage(contentsOfFile: path) {
+                cache[name] = image
+                return image
+            }
+        }
+        return nil
     }
 }
 
@@ -2325,9 +2343,10 @@ struct TestAppIcon: View {
     }
 }
 
-/// iOS 27 系统图标（0.3.23）：十个应用用 Apple iOS 27 UI Kit
-/// 官方 artwork 位图（Default/Dark 双套，包内 stock-<id>.png /
-/// stock-<id>-dark.png，按外观自动切换）；时钟与日历按 iOS 27
+/// iOS 27 系统图标（0.3.23，0.3.24 转 HEIC 200px）：十个
+/// 应用用 Apple iOS 27 UI Kit 官方 artwork 位图（Default/Dark
+/// 双套，包内 stock-<id>.heic / stock-<id>-dark.heic，按外观
+/// 自动切换）；时钟与日历按 iOS 27
 /// 图标几何代码绘制以支持实时走针/日期（位图指针与日期是
 /// 烘焙的，无法实时）。位图缺失时回退到字形渲染，不白屏。
 struct StockIconView: View {

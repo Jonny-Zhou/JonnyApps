@@ -23,7 +23,7 @@ struct TestApp: Identifiable, Equatable {
     let bottomHex: UInt32
     var glyphHex: UInt32 = 0xFFFFFF
     var multicolor = false
-    /// 包内真实图标文件名（中国区 App Store 图标，SeedIcons/<iconFile>.png）；nil 走系统仿制/字形渲染。
+    /// 包内真实图标文件名（中国区 App Store 图标，SeedIcons/<iconFile>.heic）；nil 走系统仿制/字形渲染。
     var iconFile: String?
 }
 

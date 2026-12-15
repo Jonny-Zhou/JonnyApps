@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "推送 LCTweaks main 并建 release",
+      "stage": "验证",
+      "percent": 96,
+      "detail": "主仓+release+桥接已发布，逐通道验证镜像",
       "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T13:18:11Z",
+      "updatedAt": "2026-12-15T13:19:28Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:18:11Z"
+  "updatedAt": "2026-12-15T13:19:28Z"
 }

@@ -6,9 +6,9 @@
       "name": "原版 LC v1",
       "stage": "publish",
       "percent": 0,
-      "detail": "生成 3.8.15.1 源 JSON，准备发布",
+      "detail": "IPA+JSON就绪，发布卡在fork创建（需Jonny网页操作）",
       "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T10:07:25Z",
+      "updatedAt": "2026-12-15T10:07:49Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:07:25Z"
+  "updatedAt": "2026-12-15T10:07:49Z"
 }

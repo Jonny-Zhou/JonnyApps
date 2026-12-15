@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v1",
+      "name": "原版 LC v1",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.8.15.1 已发布：源与 IPA 验证通过",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T10:53:27Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-repo",
       "name": "LCTweaks 模块仓",
       "stage": "完成",
@@ -9,16 +19,6 @@
       "detail": "LCHome 3.4.8 已入仓并验证，桥接完成",
       "startedAt": "2026-12-15T09:47:23Z",
       "updatedAt": "2026-12-15T10:49:42Z",
-      "state": "running"
-    },
-    {
-      "id": "lc-original-v1",
-      "name": "原版 LC 3.8.15.1",
-      "stage": "发布受阻",
-      "percent": 85,
-      "detail": "主仓提交/发布分支/pages/LCTweaks/桥接全部完成；release 资产上传差令牌 Workflows 权限",
-      "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T10:49:36Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:49:42Z"
+  "updatedAt": "2026-12-15T10:53:27Z"
 }

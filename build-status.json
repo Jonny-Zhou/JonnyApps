@@ -4,12 +4,12 @@
     {
       "id": "mimicstore-0.3.26",
       "name": "MimicStore 0.3.26",
-      "stage": "发布",
-      "percent": 80,
-      "detail": "构建完成，推送源码与发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并验证：文件夹管理（1×1）",
       "startedAt": "2026-12-15T07:32:08Z",
-      "updatedAt": "2026-12-15T07:37:48Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T07:38:19Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.47",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:37:48Z"
+  "updatedAt": "2026-12-15T07:38:19Z"
 }

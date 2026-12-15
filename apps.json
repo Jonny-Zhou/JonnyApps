@@ -82,11 +82,19 @@
   {
    "bundleIdentifier": "com.jonny.mimicstore",
    "developerName": "Jonny",
-   "localizedDescription": "新增文件夹管理（iOS 27 行为，1×1）：编辑模式拖应用到另一应用上悬停成夹（按类别自动命名）、毛玻璃贴片 2×2 迷你网格、点按展开 3×3 分页面板、点名称改名、文件夹内拖拽重排/减号移出/拖出面板回桌面、空文件夹自动解散、Dock 可放文件夹（0.3.26）",
+   "localizedDescription": "修复拖拽创建文件夹不生效：合并判定改两级——拖动图标与目标重叠达标即冻结让位（目标不再被挤走），中心进入武装区停留 0.25s 武装、松手成夹；武装区放宽、解除武装带迟滞；合并全程日志可查（0.3.27）",
    "tintColor": "#5AC8FA",
    "screenshotURLs": [],
    "category": "utilities",
    "versions": [
+    {
+     "version": "0.3.27",
+     "date": "2026-12-15T07:42:41Z",
+     "localizedDescription": "修复拖拽创建文件夹不生效：合并判定改两级——拖动图标与目标重叠达标即冻结让位（目标不再被挤走），中心进入武装区停留 0.25s 武装、松手成夹；武装区放宽、解除武装带迟滞；合并全程日志可查（0.3.27）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 2967715,
+     "minOSVersion": "17.0"
+    },
     {
      "version": "0.3.26",
      "date": "2026-12-15T07:37:41Z",
@@ -250,7 +258,7 @@
    ],
    "name": "MimicStore",
    "subtitle": "拟态商店 · 桌面骨架",
-   "version": "0.3.26",
+   "version": "0.3.27",
    "versionDate": "2026-12-15T07:37:41Z",
    "versionDescription": "新增文件夹管理（iOS 27 行为，1×1）：编辑模式拖应用到另一应用上悬停成夹（按类别自动命名）、毛玻璃贴片 2×2 迷你网格、点按展开 3×3 分页面板、点名称改名、文件夹内拖拽重排/减号移出/拖出面板回桌面、空文件夹自动解散、Dock 可放文件夹（0.3.26）",
    "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",

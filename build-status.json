@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.6.3",
+      "name": "LCHome 3.6.3",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.6.3 已发布（真玻璃+双页布局）；fastly/gcore 镜像仍陈旧（多次 purge 未传播），权威通道全部新版",
+      "startedAt": "2026-12-15T13:17:13Z",
+      "updatedAt": "2026-12-15T15:18:27Z",
+      "state": "done"
+    },
+    {
       "id": "lc-original-v8",
       "name": "LC 3.8.15.8",
       "stage": "构建",
@@ -52,16 +62,6 @@
       "state": "done"
     },
     {
-      "id": "lchome-3.6.3",
-      "name": "LCHome 3.6.3",
-      "stage": "验证",
-      "percent": 96,
-      "detail": "权威通道已验新版；jsDelivr 镜像 purge 限流中，等窗口重置后清缓存复验",
-      "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T13:30:04Z",
-      "state": "running"
-    },
-    {
       "id": "lc-original-v5",
       "name": "LC 3.8.15.5 快捷栏移植",
       "stage": "开发",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T15:13:17Z"
+  "updatedAt": "2026-12-15T15:18:27Z"
 }

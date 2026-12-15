@@ -1,7 +1,16 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.22）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.23）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 0.3.23：长按菜单外观改回 iOS 27 系统 contextMenu 样式
+// （Liquid Glass 卡片 250pt/圆角 24、图标预览浮起放大、背景
+// 模糊变暗、菜单自图标锚点弹簧展开；长按状态机与 0.3.22
+// 完全一致）；系统应用图标换 iOS 27 官方 artwork（Apple
+// iOS 27 UI Kit 提取的 Default/Dark 位图，浅/深外观自动
+// 切换）；时钟图标实时走针（时/分/秒针按真实时间，桌面
+// 可见时每秒更新、被应用窗口覆盖时暂停），日历图标实时
+// 星期+日期（跨午夜自动更新），两者按 iOS 27 图标几何
+// 代码绘制（位图含烘焙指针/日期，无法实时，故不用位图）。
 // iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
 // 0.3.22：左侧条结构修复 + 长按应用新行为。左侧条层级审计
 // 结论：缩放覆盖层本就是根层 ZStack 中与 desktopGroup 并列的
@@ -615,6 +624,10 @@ struct DesktopView: View {
     @State private var longPressMenuFrame: CGRect = .zero
     /// 菜单内「外观」子项是否展开。
     @State private var menuAppearanceExpanded = false
+    /// 菜单呈现动画标志：true 时卡片/预览/背景处于展开态；
+    /// 收起先动画到 false 再卸载覆盖层（系统同款进出动画）。
+    @State private var menuVisible = false
+    @State private var menuDismissWork: DispatchWorkItem?
     /// 当前长按追踪：条目 id、手指是否仍按下、菜单是否已出、
     /// 拖动起点与最近手指位置（按住转编辑拾起时用）。
     @State private var pressItemID: String?
@@ -994,7 +1007,7 @@ struct DesktopView: View {
     @ViewBuilder
     private func itemIcon(_ item: DesktopItem, layout: HomeLayout) -> some View {
         if let app = item.app {
-            TestAppIcon(app: app, size: layout.iconSize)
+            TestAppIcon(app: app, size: layout.iconSize, live: openedApp == nil)
         }
     }
 
@@ -1042,7 +1055,7 @@ struct DesktopView: View {
     @ViewBuilder
     private func liftedTile(_ item: DesktopItem, layout: HomeLayout) -> some View {
         if let app = item.app {
-            TestAppIcon(app: app, size: layout.iconSize)
+            TestAppIcon(app: app, size: layout.iconSize, live: openedApp == nil)
         }
     }
 
@@ -1117,25 +1130,48 @@ struct DesktopView: View {
     // 松手后菜单保留，点菜单项执行、点空白收起。菜单内保留
     // 「编辑屏幕」入口。长按空白进编辑不变。
 
-    /// 长按菜单覆盖层：变暗背景（点按收起）+ 图标预览 + 菜单卡。
+    /// 长按菜单覆盖层（iOS 27 系统 contextMenu 样式克隆）：
+    /// 背景模糊变暗（点按收起）+ 图标预览浮起放大 + Liquid
+    /// Glass 菜单卡（250pt、连续圆角 24、顶部镜面高光），
+    /// 菜单自图标锚点弹簧展开/收起。状态机见下文，未改动。
     private func longPressMenuOverlay(_ layout: HomeLayout) -> some View {
         let item = longPressMenuItem
         let frame = longPressMenuFrame
-        let cardWidth: CGFloat = 252
-        let rowHeight: CGFloat = 46
+        let cardWidth: CGFloat = 250
+        let rowHeight: CGFloat = 44
         let rowCount = menuRowCount(item)
         let cardHeight = rowHeight * CGFloat(rowCount) + CGFloat(max(rowCount - 1, 0))
-        let cardX = min(max(frame.midX, cardWidth / 2 + 12), layout.size.width - cardWidth / 2 - 12)
-        let belowY = frame.maxY + 14 + cardHeight / 2
-        let aboveY = frame.minY - 14 - cardHeight / 2
-        let fitsBelow = frame.maxY + 14 + cardHeight < layout.size.height - 110
+        // 水平锚定：左半屏菜单左缘贴图标左缘，右半屏右缘贴
+        // 图标右缘（系统同款列对齐），再钳制到屏幕边距内。
+        let cardMinX: CGFloat
+        if frame.midX <= layout.size.width / 2 {
+            cardMinX = max(12, frame.minX - 6)
+        } else {
+            cardMinX = min(layout.size.width - 12 - cardWidth, frame.maxX + 6 - cardWidth)
+        }
+        let cardX = cardMinX + cardWidth / 2
+        let belowY = frame.maxY + 12 + cardHeight / 2
+        let aboveY = frame.minY - 12 - cardHeight / 2
+        let fitsBelow = frame.maxY + 12 + cardHeight <= layout.size.height - 40
         let cardY = fitsBelow ? belowY : aboveY
+        let anchor = UnitPoint(
+            x: min(max((frame.midX - cardMinX) / cardWidth, 0), 1),
+            y: fitsBelow ? 0 : 1
+        )
         return ZStack {
-            Color.black.opacity(0.18)
-                .onTapGesture { dismissLongPressMenu(reason: "outside-tap") }
+            // 系统同款背景：桌面模糊 + 变暗，点按收起。
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Color.black.opacity(colorScheme == .dark ? 0.32 : 0.22)
+            }
+            .opacity(menuVisible ? 1 : 0)
+            .onTapGesture { dismissLongPressMenu(reason: "outside-tap") }
             if let item, let app = item.app {
-                TestAppIcon(app: app, size: layout.iconSize * 1.08)
-                    .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                // 图标预览：原位浮起放大 1.12×（名称被背景模糊
+                // 遮住，与系统预览只显图标一致）。
+                TestAppIcon(app: app, size: layout.iconSize, live: true)
+                    .scaleEffect(menuVisible ? 1.12 : 1.0)
+                    .shadow(color: .black.opacity(0.38), radius: 16, y: 7)
                     .position(x: frame.midX, y: frame.midY)
                     .allowsHitTesting(false)
             }
@@ -1165,12 +1201,12 @@ struct DesktopView: View {
                                 } label: {
                                     HStack {
                                         Text(mode.title)
-                                            .font(.system(size: 16))
+                                            .font(.system(size: 17))
                                             .foregroundStyle(.primary)
                                         Spacer()
                                         if store.appearanceMode == mode {
                                             Image(systemName: "checkmark")
-                                                .font(.system(size: 14, weight: .semibold))
+                                                .font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(.primary)
                                         }
                                     }
@@ -1178,7 +1214,7 @@ struct DesktopView: View {
                                     .frame(height: rowHeight)
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(ContextMenuRowButtonStyle())
                             }
                         }
                     } else {
@@ -1190,8 +1226,9 @@ struct DesktopView: View {
                     }
                 }
                 .frame(width: cardWidth)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
+                .modifier(ContextMenuGlass())
+                .scaleEffect(menuVisible ? 1 : 0.82, anchor: anchor)
+                .opacity(menuVisible ? 1 : 0)
                 .position(x: cardX, y: cardY)
             }
         }
@@ -1207,42 +1244,49 @@ struct DesktopView: View {
     }
 
     private var menuDivider: some View {
-        Divider().padding(.leading, 16)
+        Divider()
+            .padding(.leading, 16)
+            .opacity(0.7)
     }
 
     private func menuRow(title: String, systemImage: String, destructive: Bool = false, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 16))
+                    .font(.system(size: 17))
                     .foregroundStyle(destructive ? Color.red : Color.primary)
                 Spacer()
                 if chevron {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(menuAppearanceExpanded ? 180 : 0))
+                        .rotationEffect(.degrees(menuAppearanceExpanded ? 90 : 0))
                 }
                 Image(systemName: systemImage)
-                    .font(.system(size: 17))
+                    .font(.system(size: 18))
                     .foregroundStyle(destructive ? Color.red : Color.primary)
-                    .frame(width: 26)
+                    .frame(width: 24)
             }
             .padding(.horizontal, 16)
-            .frame(height: 46)
+            .frame(height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ContextMenuRowButtonStyle())
     }
 
     private func dismissLongPressMenu(reason: String) {
         guard longPressMenuItem != nil else { return }
         MimicDragLog.write("longpress menu dismissed reason=\(reason) item=\(longPressMenuItem?.id ?? "nil")")
-        longPressMenuItem = nil
         pressMenuShown = false
         menuAppearanceExpanded = false
         pressMenuWork?.cancel(); pressMenuWork = nil
         pressHoldWork?.cancel(); pressHoldWork = nil
+        // 先播收起动画（卡片缩回图标锚点、背景淡出），再卸载。
+        withAnimation(.easeOut(duration: 0.18)) { menuVisible = false }
+        menuDismissWork?.cancel()
+        let work = DispatchWorkItem { longPressMenuItem = nil }
+        menuDismissWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
     }
 
     // MARK: 长按状态机（菜单 → 按住/拖动转编辑拾起）
@@ -1266,12 +1310,14 @@ struct DesktopView: View {
     private func showLongPressMenu(itemID: String, layout: HomeLayout) {
         guard pressActive, pressItemID == itemID, !editing, openedApp == nil else { return }
         guard let resolved = resolveDragItem(itemID) else { return }
+        menuDismissWork?.cancel(); menuDismissWork = nil
         longPressMenuItem = resolved.item
         longPressMenuFrame = iconFrames[itemID] ?? CGRect(
             x: layout.size.width / 2 - layout.iconSize / 2,
             y: layout.size.height / 2 - layout.iconSize / 2,
             width: layout.iconSize, height: layout.iconSize
         )
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { menuVisible = true }
         pressMenuShown = true
         menuAppearanceExpanded = false
         MimicDragLog.write("longpress menu shown item=\(itemID)")
@@ -1891,7 +1937,7 @@ struct DesktopView: View {
                 .background { ZoomCardProbe(store: zoomCardProbeStore).allowsHitTesting(false) }
                 .position(x: paintFrame.midX, y: paintFrame.midY)
                 if zoom {
-                    TestAppIcon(app: app, size: iconSize)
+                    TestAppIcon(app: app, size: iconSize, live: false)
                         .opacity(iconOpacity)
                         .position(x: iconCenter.x, y: iconCenter.y)
                         .allowsHitTesting(false)
@@ -2077,6 +2123,57 @@ struct EditCapsule: View {
     }
 }
 
+// MARK: - 长按菜单玻璃（iOS 27 系统 contextMenu 材质克隆）
+
+/// 菜单卡材质：Liquid Glass（iOS 26+ 用 glassEffect regular，
+/// 系统菜单同款磨砂+镜面），连续圆角 24，顶部镜面高光描边，
+/// 柔和投影。浅/深外观由材质自动适配。
+struct ContextMenuGlass: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return content
+            .modifier(ContextMenuGlassBase(shape: shape))
+            .overlay {
+                // 顶部镜面高光：上亮下透的描边渐变（玻璃边缘光）。
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(colorScheme == .dark ? 0.38 : 0.65),
+                                 Color.white.opacity(0.10),
+                                 Color.white.opacity(0.02)],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+            }
+            .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+    }
+}
+
+private struct ContextMenuGlassBase: ViewModifier {
+    let shape: RoundedRectangle
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape)
+        }
+    }
+}
+
+/// 菜单行按压态：系统同款整行高亮（浅色压黑 6%、深色压白 10%）。
+struct ContextMenuRowButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                (colorScheme == .dark ? Color.white : Color.black)
+                    .opacity(configuration.isPressed ? (colorScheme == .dark ? 0.10 : 0.06) : 0)
+            )
+    }
+}
+
 struct EditCapsuleGlass: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -2173,6 +2270,9 @@ struct TestAppIcon: View {
     let app: TestApp
     let size: Double
     var shadow = true
+    /// 时钟/日历实时更新开关：桌面可见时为 true；被应用窗口
+    /// 覆盖时为 false，暂停每秒重绘省电（0.3.23）。
+    var live = true
 
     var body: some View {
         let radius = size * 0.2237
@@ -2188,7 +2288,7 @@ struct TestAppIcon: View {
                             .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
                     }
             } else if StockIconView.stockIDs.contains(app.id) {
-                StockIconView(app: app, size: size)
+                StockIconView(app: app, size: size, live: live)
                     .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -2225,10 +2325,16 @@ struct TestAppIcon: View {
     }
 }
 
-/// iOS 系统图标仿制：SF Symbols 字形 + 官方渐变/配色，按 iOS 图标构图绘制。
+/// iOS 27 系统图标（0.3.23）：十个应用用 Apple iOS 27 UI Kit
+/// 官方 artwork 位图（Default/Dark 双套，包内 stock-<id>.png /
+/// stock-<id>-dark.png，按外观自动切换）；时钟与日历按 iOS 27
+/// 图标几何代码绘制以支持实时走针/日期（位图指针与日期是
+/// 烘焙的，无法实时）。位图缺失时回退到字形渲染，不白屏。
 struct StockIconView: View {
     let app: TestApp
     let size: Double
+    var live = true
+    @Environment(\.colorScheme) private var colorScheme
 
     static let stockIDs: Set<String> = [
         "settings", "photos", "camera", "clock", "weather", "maps",
@@ -2236,211 +2342,141 @@ struct StockIconView: View {
     ]
 
     var body: some View {
-        ZStack {
-            background
-            artwork
+        Group {
+            switch app.id {
+            case "clock":
+                LiveClockIcon(size: size, live: live, dark: colorScheme == .dark)
+            case "calendar":
+                LiveCalendarIcon(size: size, live: live, dark: colorScheme == .dark)
+            default:
+                if let image = SeedIconCache.image("stock-\(app.id)\(colorScheme == .dark ? "-dark" : "")") {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: size, height: size)
+                } else {
+                    ZStack {
+                        Color.white
+                        Image(systemName: app.symbol)
+                            .font(.system(size: size * 0.52, weight: .medium))
+                            .foregroundStyle(Color(hex: app.glyphHex))
+                    }
+                    .frame(width: size, height: size)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+// MARK: - iOS 27 时钟图标（实时走针）
+
+/// 与 iOS 27 时钟图标同构图：全幅表盘（浅色白盘/深色黑盘）、
+/// 60 刻度（整点刻度加长）、12/3/6/9 数字、时分针与橙色
+/// 秒针。live 时 TimelineView 每秒重绘（秒针逐秒步进，时分
+/// 针按真实角度）；桌面被覆盖时 live=false 只画静态一帧。
+struct LiveClockIcon: View {
+    let size: Double
+    var live = true
+    var dark = false
+
+    var body: some View {
+        if live {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                face(date: context.date)
+            }
+        } else {
+            face(date: Date())
+        }
+    }
+
+    private func face(date: Date) -> some View {
+        let fg = dark ? Color.white : Color.black
+        let cal = Calendar.current
+        let sec = Double(cal.component(.second, from: date))
+        let minute = Double(cal.component(.minute, from: date)) + sec / 60
+        let hour = Double(cal.component(.hour, from: date) % 12) + minute / 60
+        return ZStack {
+            LinearGradient(
+                colors: dark ? [Color(hex: 0x1C1C1E), Color.black] : [Color.white, Color(hex: 0xF2F2F7)],
+                startPoint: .top, endPoint: .bottom
+            )
+            // 60 刻度：整点加长加粗，其余分钟刻度细而淡。
+            ForEach(0..<60, id: \.self) { index in
+                let isHour = index % 5 == 0
+                Capsule()
+                    .fill(fg.opacity(isHour ? 0.92 : 0.38))
+                    .frame(width: size * (isHour ? 0.020 : 0.010),
+                           height: size * (isHour ? 0.062 : 0.034))
+                    .offset(y: -size * 0.405)
+                    .rotationEffect(.degrees(Double(index) * 6))
+            }
+            // 12/3/6/9 数字（iOS 27 图标同款位置与字重）。
+            ForEach(Array(["12", "3", "6", "9"].enumerated()), id: \.offset) { index, text in
+                let angle = Double(index) * 90 * Double.pi / 180
+                Text(text)
+                    .font(.system(size: size * 0.155, weight: .semibold))
+                    .foregroundStyle(fg)
+                    .offset(x: sin(angle) * size * 0.285, y: -cos(angle) * size * 0.285)
+            }
+            hand(degrees: hour * 30, length: 0.240, width: 0.056, color: fg)
+            hand(degrees: minute * 6, length: 0.345, width: 0.043, color: fg)
+            hand(degrees: sec * 6, length: 0.380, width: 0.016, color: Color(hex: 0xFF9500), tail: 0.10)
+            Circle().fill(fg).frame(width: size * 0.056, height: size * 0.056)
+            Circle().fill(Color(hex: 0xFF9500)).frame(width: size * 0.024, height: size * 0.024)
         }
         .frame(width: size, height: size)
     }
 
-    @ViewBuilder
-    private var background: some View {
-        switch app.id {
-        case "settings":
-            LinearGradient(colors: [Color(hex: 0xF2F2F7), Color(hex: 0xC7C7CC)], startPoint: .top, endPoint: .bottom)
-        case "camera":
-            LinearGradient(colors: [Color(hex: 0xF2F2F7), Color(hex: 0xAEAEB2)], startPoint: .top, endPoint: .bottom)
-        case "clock":
-            LinearGradient(colors: [Color(hex: 0x1C1C1E), Color(hex: 0x000000)], startPoint: .top, endPoint: .bottom)
-        case "weather":
-            LinearGradient(colors: [Color(hex: 0x4A90D9), Color(hex: 0x1B4F9C)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case "appstore":
-            LinearGradient(colors: [Color(hex: 0x3EC6F3), Color(hex: 0x0A5CFF)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case "maps":
-            Color(hex: 0xF2F7ED)
-        default:
-            Color.white
+    private func hand(degrees: Double, length: Double, width: Double, color: Color, tail: Double = 0.060) -> some View {
+        Capsule()
+            .fill(color)
+            .frame(width: size * width, height: size * (length + tail))
+            .offset(y: -size * (length - tail) / 2)
+            .rotationEffect(.degrees(degrees))
+    }
+}
+
+// MARK: - iOS 27 日历图标（实时星期+日期）
+
+/// 与 iOS 27 日历图标同构图：红色星期（中文 星期X）在上、
+/// 大号日期数字在下（浅色白底黑字/深色黑底白字）。live 时
+/// 每分钟重绘，跨午夜自动换日。
+struct LiveCalendarIcon: View {
+    let size: Double
+    var live = true
+    var dark = false
+
+    var body: some View {
+        if live {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                face(date: context.date)
+            }
+        } else {
+            face(date: Date())
         }
     }
 
-    @ViewBuilder
-    private var artwork: some View {
-        switch app.id {
-        case "settings":
-            Image(systemName: "gearshape.fill")
-                .font(.system(size: size * 0.64, weight: .regular))
-                .foregroundStyle(Color(hex: 0x636366))
-        case "photos":
-            photosPinwheel
-        case "camera":
-            Image(systemName: "camera.fill")
-                .font(.system(size: size * 0.58, weight: .regular))
-                .foregroundStyle(Color(hex: 0x3A3A3C))
-        case "clock":
-            clockFace
-        case "weather":
-            ZStack {
-                Circle()
-                    .fill(Color(hex: 0xFFD60A))
-                    .frame(width: size * 0.36, height: size * 0.36)
-                    .offset(x: -size * 0.17, y: -size * 0.15)
-                Image(systemName: "cloud.fill")
-                    .font(.system(size: size * 0.60, weight: .regular))
-                    .foregroundStyle(.white)
-                    .offset(x: size * 0.05, y: size * 0.13)
-            }
-        case "maps":
-            mapsArtwork
-        case "notes":
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Color(hex: 0xFFD60A), Color(hex: 0xFFCC00)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: size * 0.34)
-                VStack(spacing: size * 0.09) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: size * 0.02)
-                            .fill(Color(hex: 0xD1D1D6))
-                            .frame(width: size * 0.60, height: size * 0.045)
-                    }
-                }
-                .padding(.top, size * 0.13)
-                Spacer()
-            }
-        case "calendar":
-            VStack(spacing: size * 0.01) {
-                Text(Self.weekdayText)
-                    .font(.system(size: size * 0.155, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xFF3B30))
-                Text(Self.dayText)
-                    .font(.system(size: size * 0.50, weight: .light))
-                    .foregroundStyle(.black)
-            }
-        case "reminders":
-            VStack(alignment: .leading, spacing: size * 0.13) {
-                ForEach(Array([0xFF9500, 0x0A84FF, 0x34C759].enumerated()), id: \.offset) { _, hex in
-                    HStack(spacing: size * 0.09) {
-                        Circle().fill(Color(hex: UInt32(hex))).frame(width: size * 0.10, height: size * 0.10)
-                        RoundedRectangle(cornerRadius: size * 0.02)
-                            .fill(Color(hex: 0xC7C7CC))
-                            .frame(width: size * 0.48, height: size * 0.05)
-                    }
-                }
-            }
-        case "files":
-            Image(systemName: "folder.fill")
-                .font(.system(size: size * 0.60, weight: .regular))
-                .foregroundStyle(LinearGradient(colors: [Color(hex: 0x64D2FF), Color(hex: 0x0A84FF)], startPoint: .top, endPoint: .bottom))
-        case "music":
-            Image(systemName: "music.note")
-                .font(.system(size: size * 0.54, weight: .semibold))
-                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFC5C7D), Color(hex: 0xFA2D48)], startPoint: .top, endPoint: .bottom))
-        case "appstore":
-            appStoreGlyph
-        default:
-            Image(systemName: app.symbol)
-                .font(.system(size: size * 0.52, weight: .medium))
-                .foregroundStyle(Color(hex: app.glyphHex))
-        }
-    }
-
-    private var photosPinwheel: some View {
-        let colors: [UInt32] = [0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x32ADE6, 0x0A84FF, 0xBF5AF2, 0xFF6482]
+    private func face(date: Date) -> some View {
+        let weekday = DateFormatter()
+        weekday.locale = Locale(identifier: "zh_CN")
+        weekday.dateFormat = "EEEE"
         return ZStack {
-            ForEach(0..<8, id: \.self) { index in
-                Ellipse()
-                    .fill(Color(hex: colors[index]).opacity(0.82))
-                    .frame(width: size * 0.17, height: size * 0.36)
-                    .offset(y: -size * 0.17)
-                    .rotationEffect(.degrees(Double(index) * 45))
+            LinearGradient(
+                colors: dark ? [Color(hex: 0x1C1C1E), Color.black] : [Color.white, Color(hex: 0xF2F2F7)],
+                startPoint: .top, endPoint: .bottom
+            )
+            VStack(spacing: size * 0.005) {
+                Text(weekday.string(from: date))
+                    .font(.system(size: size * 0.155, weight: .semibold))
+                    .foregroundStyle(dark ? Color(hex: 0xFF453A) : Color(hex: 0xFF3B30))
+                Text(String(Calendar.current.component(.day, from: date)))
+                    .font(.system(size: size * 0.52, weight: .light))
+                    .foregroundStyle(dark ? Color.white : Color.black)
             }
+            .offset(y: size * 0.02)
         }
-    }
-
-    private var clockFace: some View {
-        ZStack {
-            Circle().fill(.white).frame(width: size * 0.80, height: size * 0.80)
-            ForEach(0..<12, id: \.self) { index in
-                Capsule()
-                    .fill(Color.black.opacity(index % 3 == 0 ? 0.85 : 0.35))
-                    .frame(width: size * 0.022, height: size * (index % 3 == 0 ? 0.075 : 0.05))
-                    .offset(y: -size * 0.335)
-                    .rotationEffect(.degrees(Double(index) * 30))
-            }
-            Capsule().fill(.black)
-                .frame(width: size * 0.055, height: size * 0.23)
-                .offset(y: -size * 0.085)
-                .rotationEffect(.degrees(-55))
-            Capsule().fill(.black)
-                .frame(width: size * 0.042, height: size * 0.31)
-                .offset(y: -size * 0.125)
-                .rotationEffect(.degrees(60))
-            Capsule().fill(Color(hex: 0xFF9500))
-                .frame(width: size * 0.018, height: size * 0.38)
-                .offset(y: -size * 0.11)
-                .rotationEffect(.degrees(205))
-            Circle().fill(.black).frame(width: size * 0.055, height: size * 0.055)
-            Circle().fill(Color(hex: 0xFF9500)).frame(width: size * 0.022, height: size * 0.022)
-        }
-    }
-
-    private var mapsArtwork: some View {
-        ZStack {
-            Ellipse().fill(Color(hex: 0xA8E063).opacity(0.75))
-                .frame(width: size * 0.85, height: size * 0.55)
-                .offset(x: -size * 0.28, y: -size * 0.30)
-            Path { path in
-                path.move(to: CGPoint(x: -size * 0.1, y: size * 0.62))
-                path.addQuadCurve(to: CGPoint(x: size * 0.62, y: size * 0.30), control: CGPoint(x: size * 0.25, y: size * 0.75))
-            }
-            .stroke(Color(hex: 0x64D2FF), style: StrokeStyle(lineWidth: size * 0.16, lineCap: .round))
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: size * 0.30))
-                path.addLine(to: CGPoint(x: size, y: size * 0.52))
-            }
-            .stroke(.white, style: StrokeStyle(lineWidth: size * 0.11))
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.62, y: 0))
-                path.addLine(to: CGPoint(x: size * 0.40, y: size))
-            }
-            .stroke(.white, style: StrokeStyle(lineWidth: size * 0.09))
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.18, y: size * 0.86))
-                path.addLine(to: CGPoint(x: size * 0.44, y: size * 0.56))
-                path.addLine(to: CGPoint(x: size * 0.66, y: size * 0.40))
-            }
-            .stroke(Color(hex: 0x0A84FF), style: StrokeStyle(lineWidth: size * 0.05, lineCap: .round, lineJoin: .round))
-            ZStack {
-                Circle().fill(Color(hex: 0xFF3B30)).frame(width: size * 0.17, height: size * 0.17)
-                Circle().fill(.white).frame(width: size * 0.07, height: size * 0.07)
-            }
-            .offset(x: size * 0.16, y: -size * 0.10)
-        }
-    }
-
-    private var appStoreGlyph: some View {
-        ZStack {
-            Capsule().fill(.white)
-                .frame(width: size * 0.095, height: size * 0.54)
-                .rotationEffect(.degrees(24))
-                .offset(x: -size * 0.135)
-            Capsule().fill(.white)
-                .frame(width: size * 0.095, height: size * 0.54)
-                .rotationEffect(.degrees(-24))
-                .offset(x: size * 0.135)
-            Capsule().fill(.white)
-                .frame(width: size * 0.36, height: size * 0.095)
-                .offset(y: size * 0.10)
-        }
-    }
-
-    private static var weekdayText: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "EEEE"
-        return formatter.string(from: Date())
-    }
-
-    private static var dayText: String {
-        String(Calendar.current.component(.day, from: Date()))
+        .frame(width: size, height: size)
     }
 }
 

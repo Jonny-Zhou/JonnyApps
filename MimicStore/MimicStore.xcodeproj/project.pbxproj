@@ -35,6 +35,30 @@
 		000000000000000000000221 /* weibo.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000121 /* weibo.png */; };
 		000000000000000000000222 /* xianyu.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000122 /* xianyu.png */; };
 		000000000000000000000223 /* xiaohongshu.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000123 /* xiaohongshu.png */; };
+		000000000000000000000224 /* stock-settings.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000124 /* stock-settings.png */; };
+		000000000000000000000225 /* stock-settings-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000125 /* stock-settings-dark.png */; };
+		000000000000000000000226 /* stock-photos.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000126 /* stock-photos.png */; };
+		000000000000000000000227 /* stock-photos-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000127 /* stock-photos-dark.png */; };
+		000000000000000000000228 /* stock-camera.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000128 /* stock-camera.png */; };
+		000000000000000000000229 /* stock-camera-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000129 /* stock-camera-dark.png */; };
+		000000000000000000000230 /* stock-clock.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000130 /* stock-clock.png */; };
+		000000000000000000000231 /* stock-clock-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000131 /* stock-clock-dark.png */; };
+		000000000000000000000232 /* stock-weather.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000132 /* stock-weather.png */; };
+		000000000000000000000233 /* stock-weather-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000133 /* stock-weather-dark.png */; };
+		000000000000000000000234 /* stock-maps.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000134 /* stock-maps.png */; };
+		000000000000000000000235 /* stock-maps-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000135 /* stock-maps-dark.png */; };
+		000000000000000000000236 /* stock-notes.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000136 /* stock-notes.png */; };
+		000000000000000000000237 /* stock-notes-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000137 /* stock-notes-dark.png */; };
+		000000000000000000000238 /* stock-calendar.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000138 /* stock-calendar.png */; };
+		000000000000000000000239 /* stock-calendar-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000139 /* stock-calendar-dark.png */; };
+		000000000000000000000240 /* stock-reminders.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000140 /* stock-reminders.png */; };
+		000000000000000000000241 /* stock-reminders-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000141 /* stock-reminders-dark.png */; };
+		000000000000000000000242 /* stock-files.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000142 /* stock-files.png */; };
+		000000000000000000000243 /* stock-files-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000143 /* stock-files-dark.png */; };
+		000000000000000000000244 /* stock-music.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000144 /* stock-music.png */; };
+		000000000000000000000245 /* stock-music-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000145 /* stock-music-dark.png */; };
+		000000000000000000000246 /* stock-appstore.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000146 /* stock-appstore.png */; };
+		000000000000000000000247 /* stock-appstore-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000147 /* stock-appstore-dark.png */; };
 		000000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -69,6 +93,30 @@
 		000000000000000000000121 /* weibo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/weibo.png; sourceTree = "<group>"; };
 		000000000000000000000122 /* xianyu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/xianyu.png; sourceTree = "<group>"; };
 		000000000000000000000123 /* xiaohongshu.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/xiaohongshu.png; sourceTree = "<group>"; };
+		000000000000000000000124 /* stock-settings.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-settings.png; sourceTree = "<group>"; };
+		000000000000000000000125 /* stock-settings-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-settings-dark.png; sourceTree = "<group>"; };
+		000000000000000000000126 /* stock-photos.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-photos.png; sourceTree = "<group>"; };
+		000000000000000000000127 /* stock-photos-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-photos-dark.png; sourceTree = "<group>"; };
+		000000000000000000000128 /* stock-camera.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-camera.png; sourceTree = "<group>"; };
+		000000000000000000000129 /* stock-camera-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-camera-dark.png; sourceTree = "<group>"; };
+		000000000000000000000130 /* stock-clock.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-clock.png; sourceTree = "<group>"; };
+		000000000000000000000131 /* stock-clock-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-clock-dark.png; sourceTree = "<group>"; };
+		000000000000000000000132 /* stock-weather.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-weather.png; sourceTree = "<group>"; };
+		000000000000000000000133 /* stock-weather-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-weather-dark.png; sourceTree = "<group>"; };
+		000000000000000000000134 /* stock-maps.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-maps.png; sourceTree = "<group>"; };
+		000000000000000000000135 /* stock-maps-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-maps-dark.png; sourceTree = "<group>"; };
+		000000000000000000000136 /* stock-notes.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-notes.png; sourceTree = "<group>"; };
+		000000000000000000000137 /* stock-notes-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-notes-dark.png; sourceTree = "<group>"; };
+		000000000000000000000138 /* stock-calendar.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-calendar.png; sourceTree = "<group>"; };
+		000000000000000000000139 /* stock-calendar-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-calendar-dark.png; sourceTree = "<group>"; };
+		000000000000000000000140 /* stock-reminders.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-reminders.png; sourceTree = "<group>"; };
+		000000000000000000000141 /* stock-reminders-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-reminders-dark.png; sourceTree = "<group>"; };
+		000000000000000000000142 /* stock-files.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-files.png; sourceTree = "<group>"; };
+		000000000000000000000143 /* stock-files-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-files-dark.png; sourceTree = "<group>"; };
+		000000000000000000000144 /* stock-music.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-music.png; sourceTree = "<group>"; };
+		000000000000000000000145 /* stock-music-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-music-dark.png; sourceTree = "<group>"; };
+		000000000000000000000146 /* stock-appstore.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-appstore.png; sourceTree = "<group>"; };
+		000000000000000000000147 /* stock-appstore-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = SeedIcons/stock-appstore-dark.png; sourceTree = "<group>"; };
 		000000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		000000000000000000000007 /* MimicStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MimicStore.entitlements; sourceTree = "<group>"; };
@@ -125,6 +173,30 @@
 				000000000000000000000121 /* weibo.png */,
 				000000000000000000000122 /* xianyu.png */,
 				000000000000000000000123 /* xiaohongshu.png */,
+				000000000000000000000124 /* stock-settings.png */,
+				000000000000000000000125 /* stock-settings-dark.png */,
+				000000000000000000000126 /* stock-photos.png */,
+				000000000000000000000127 /* stock-photos-dark.png */,
+				000000000000000000000128 /* stock-camera.png */,
+				000000000000000000000129 /* stock-camera-dark.png */,
+				000000000000000000000130 /* stock-clock.png */,
+				000000000000000000000131 /* stock-clock-dark.png */,
+				000000000000000000000132 /* stock-weather.png */,
+				000000000000000000000133 /* stock-weather-dark.png */,
+				000000000000000000000134 /* stock-maps.png */,
+				000000000000000000000135 /* stock-maps-dark.png */,
+				000000000000000000000136 /* stock-notes.png */,
+				000000000000000000000137 /* stock-notes-dark.png */,
+				000000000000000000000138 /* stock-calendar.png */,
+				000000000000000000000139 /* stock-calendar-dark.png */,
+				000000000000000000000140 /* stock-reminders.png */,
+				000000000000000000000141 /* stock-reminders-dark.png */,
+				000000000000000000000142 /* stock-files.png */,
+				000000000000000000000143 /* stock-files-dark.png */,
+				000000000000000000000144 /* stock-music.png */,
+				000000000000000000000145 /* stock-music-dark.png */,
+				000000000000000000000146 /* stock-appstore.png */,
+				000000000000000000000147 /* stock-appstore-dark.png */,
 				000000000000000000000005 /* Assets.xcassets */,
 				000000000000000000000006 /* Info.plist */,
 				000000000000000000000007 /* MimicStore.entitlements */,
@@ -223,6 +295,30 @@
 				000000000000000000000221 /* weibo.png in Resources */,
 				000000000000000000000222 /* xianyu.png in Resources */,
 				000000000000000000000223 /* xiaohongshu.png in Resources */,
+				000000000000000000000224 /* stock-settings.png in Resources */,
+				000000000000000000000225 /* stock-settings-dark.png in Resources */,
+				000000000000000000000226 /* stock-photos.png in Resources */,
+				000000000000000000000227 /* stock-photos-dark.png in Resources */,
+				000000000000000000000228 /* stock-camera.png in Resources */,
+				000000000000000000000229 /* stock-camera-dark.png in Resources */,
+				000000000000000000000230 /* stock-clock.png in Resources */,
+				000000000000000000000231 /* stock-clock-dark.png in Resources */,
+				000000000000000000000232 /* stock-weather.png in Resources */,
+				000000000000000000000233 /* stock-weather-dark.png in Resources */,
+				000000000000000000000234 /* stock-maps.png in Resources */,
+				000000000000000000000235 /* stock-maps-dark.png in Resources */,
+				000000000000000000000236 /* stock-notes.png in Resources */,
+				000000000000000000000237 /* stock-notes-dark.png in Resources */,
+				000000000000000000000238 /* stock-calendar.png in Resources */,
+				000000000000000000000239 /* stock-calendar-dark.png in Resources */,
+				000000000000000000000240 /* stock-reminders.png in Resources */,
+				000000000000000000000241 /* stock-reminders-dark.png in Resources */,
+				000000000000000000000242 /* stock-files.png in Resources */,
+				000000000000000000000243 /* stock-files-dark.png in Resources */,
+				000000000000000000000244 /* stock-music.png in Resources */,
+				000000000000000000000245 /* stock-music-dark.png in Resources */,
+				000000000000000000000246 /* stock-appstore.png in Resources */,
+				000000000000000000000247 /* stock-appstore-dark.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -294,7 +390,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.22;
+				CURRENT_PROJECT_VERSION = 0.3.23;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -303,7 +399,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.22;
+				MARKETING_VERSION = 0.3.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -319,7 +415,7 @@
 				CODE_SIGN_ENTITLEMENTS = MimicStore/MimicStore.entitlements;
 				CODE_SIGN_STYLE = Manual;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 0.3.22;
+				CURRENT_PROJECT_VERSION = 0.3.23;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -328,7 +424,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.22;
+				MARKETING_VERSION = 0.3.23;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jonny.mimicstore;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

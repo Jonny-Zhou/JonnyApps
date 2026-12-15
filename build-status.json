@@ -2,6 +2,26 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v1",
+      "name": "原版 LC v1",
+      "stage": "fork",
+      "percent": 0,
+      "detail": "Fork kdt333/LiveContainer",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T09:42:43Z",
+      "state": "running"
+    },
+    {
+      "id": "lc-archive",
+      "name": "LC vaeann 仓封存",
+      "stage": "停用上游同步",
+      "percent": 0,
+      "detail": "正在停用 lc-upstream-watch 防止清理中途合并",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T09:42:43Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.50",
       "name": "zContainer 2.0.0.50",
       "stage": "完成",
@@ -60,27 +80,7 @@
       "startedAt": "2026-12-15T07:42:09Z",
       "updatedAt": "2026-12-15T07:43:43Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.26",
-      "name": "MimicStore 0.3.26",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证：文件夹管理（1×1）",
-      "startedAt": "2026-12-15T07:32:08Z",
-      "updatedAt": "2026-12-15T07:38:19Z",
-      "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.47",
-      "name": "zContainer 2.0.0.47",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证，待真机测试",
-      "startedAt": "2026-12-15T07:14:59Z",
-      "updatedAt": "2026-12-15T07:30:06Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:36:57Z"
+  "updatedAt": "2026-12-15T09:42:43Z"
 }

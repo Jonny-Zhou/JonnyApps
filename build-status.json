@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.16",
       "name": "MimicStore 0.3.16",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "目标帧锚定物理屏幕，本地编译中",
+      "stage": "打包",
+      "percent": 75,
+      "detail": "IPA 已打包，准备发布",
       "startedAt": "2026-12-15T04:09:34Z",
-      "updatedAt": "2026-12-15T04:10:11Z",
+      "updatedAt": "2026-12-15T04:10:56Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:10:11Z"
+  "updatedAt": "2026-12-15T04:10:56Z"
 }

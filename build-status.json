@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.50",
+      "name": "zContainer 2.0.0.50",
+      "stage": "准备中",
+      "percent": 10,
+      "detail": "回滚：备份 .49，对比 .48/.49 源码树",
+      "startedAt": "2026-12-15T09:28:57Z",
+      "updatedAt": "2026-12-15T09:28:57Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.49",
       "name": "ZC 2.0.0.49 快照遮罩+顶栏",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T07:14:59Z",
       "updatedAt": "2026-12-15T07:30:06Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.25",
-      "name": "MimicStore 0.3.25",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证",
-      "startedAt": "2026-12-15T07:11:26Z",
-      "updatedAt": "2026-12-15T07:13:03Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:23:34Z"
+  "updatedAt": "2026-12-15T09:28:57Z"
 }

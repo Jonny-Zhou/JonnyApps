@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.117",
+      "name": "LC 3.8.15.117",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "本地构建验证中",
+      "startedAt": "2026-12-15T04:32:18Z",
+      "updatedAt": "2026-12-15T04:32:18Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.18",
       "name": "MimicStore 0.3.18",
       "stage": "准备",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-14T20:45:31Z",
       "updatedAt": "2026-12-14T23:27:21Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.13",
-      "name": "MimicStore 0.3.13",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "本地构建已发布并验证",
-      "startedAt": "2026-12-14T21:04:18Z",
-      "updatedAt": "2026-12-14T21:13:28Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:31:58Z"
+  "updatedAt": "2026-12-15T04:32:18Z"
 }

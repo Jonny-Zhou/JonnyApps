@@ -4,12 +4,12 @@
     {
       "id": "mimicstore-0.3.27",
       "name": "MimicStore 0.3.27",
-      "stage": "发布中",
-      "percent": 80,
-      "detail": "构建完成，推送源码与发布包",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并验证：文件夹拖拽创建修复",
       "startedAt": "2026-12-15T07:42:09Z",
-      "updatedAt": "2026-12-15T07:43:11Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T07:43:43Z",
+      "state": "done"
     },
     {
       "id": "mimicstore-0.3.26",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:43:11Z"
+  "updatedAt": "2026-12-15T07:43:43Z"
 }

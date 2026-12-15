@@ -1,8 +1,27 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.21）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.22）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
 // iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
+// 0.3.22：左侧条结构修复 + 长按应用新行为。左侧条层级审计
+// 结论：缩放覆盖层本就是根层 ZStack 中与 desktopGroup 并列的
+// 兄弟节点（scaleEffect 只作用于 desktopGroup），不存在缩放
+// 祖先；条的来源经排除法定位为桌面变暗层（黑 0.28）压在窗口
+// 白底上的浅灰——卡片帧未到达的区域透出它（真机日志落定帧
+// edgeDeltas 全 0，条只可能出现在帧外）。修法按构造消除：
+// 根层底色改不透明黑（桌面缩小露出的区域不再是白底），覆盖
+// 层在卡片下加全幅应用底色背板随内容淡入（内容可见后任何
+// 像素都不再透出变暗层），关闭/拖动关闭时背板不参与（桌面
+// 正常露出，与 iOS 一致）；落定日志新增 desktopScale/backdrop。
+// 长按应用改为自研状态机（系统 contextMenu 无法感知「菜单已
+// 出仍按住」与拖动接管，故替换）：长按 0.45s 出设置菜单；
+// 菜单已出时继续按住不动 0.6s 或开始拖动（>12pt），菜单收起、
+// 进入编辑模式并拾起该应用拖动（iOS 同款）；松手后菜单保留，
+// 点菜单项执行、点空白收起；菜单内保留「编辑屏幕」入口；
+// 长按空白进编辑不变。手势为单一常驻 sequenced 手势（编辑
+// 与非编辑共用同一身份），编辑模式翻转不重置手势，拖动接管
+// 不断触。壁纸选择器移到根层（旧菜单在非编辑时点「编辑壁纸」
+// 因选择器挂在编辑顶栏内实际调不出来，一并修好）。
 // 0.3.21：修复 0.3.20 交互回归（点按无反应、长按不进编辑、
 // 状态栏进应用即隐藏）。0.3.20 对交互层的新增只有两处：body
 // 渲染路径里逐次读 key window 安全区、挂在手势根层上的
@@ -292,6 +311,13 @@ enum EditDesign {
     static let modeChange = Animation.spring(duration: 0.3)
     /// 长按菜单关闭后进编辑模式的等待（避免菜单预览下图标先抖起来）。
     static let menuCloseDelay: TimeInterval = 0.4
+    /// 长按出菜单的时长（自触摸落下起算；长按手势在 pickUpDelay
+    /// 成功后，再等 menuShowDelay 出菜单，合计约 0.45s，与 iOS 一致）。
+    static let menuShowDelay: TimeInterval = 0.30
+    /// 菜单已出后继续按住不动多久转为编辑模式拾起（Jonny 规格）。
+    static let menuHoldToEditDelay: TimeInterval = 0.6
+    /// 长按后手指移动超过此距离即转为编辑模式拖动（菜单收起）。
+    static let dragTransitionDistance = 12.0
     /// 减号徽章（iOS 系统同款，Jonny 真机参考图实测：68pt 图标上
     /// 直径约 27pt、圆心正压图标左上角点、近白色圆 + 深色减号 +
     /// 柔和阴影）。直径按图标边长比例缩放。
@@ -578,6 +604,26 @@ struct DesktopView: View {
     @State private var zoomSettleBackstopWork: DispatchWorkItem?
     /// 卡片 UIKit 探针（落定日志的渲染帧实测来源）。
     @State private var zoomCardProbeStore = ZoomCardProbeStore()
+    /// 关闭进行中（点按关闭或上滑拖动关闭）：全幅背板不参与，
+    /// 卡片缩小时桌面正常露出（iOS 同款）。打开时复位。
+    @State private var zoomClosing = false
+    /// 长按菜单当前条目（nil = 菜单未呈现）。自研菜单替代系统
+    /// contextMenu：系统菜单无法感知「菜单已出仍按住」与拖动
+    /// 接管，Jonny 的长按规格需要自研状态机。
+    @State private var longPressMenuItem: DesktopItem?
+    /// 长按菜单锚点帧（图标在 rootSpace 中的帧，菜单与预览定位用）。
+    @State private var longPressMenuFrame: CGRect = .zero
+    /// 菜单内「外观」子项是否展开。
+    @State private var menuAppearanceExpanded = false
+    /// 当前长按追踪：条目 id、手指是否仍按下、菜单是否已出、
+    /// 拖动起点与最近手指位置（按住转编辑拾起时用）。
+    @State private var pressItemID: String?
+    @State private var pressActive = false
+    @State private var pressMenuShown = false
+    @State private var pressStartLocation: CGPoint?
+    @State private var pressLastFinger: CGPoint?
+    @State private var pressMenuWork: DispatchWorkItem?
+    @State private var pressHoldWork: DispatchWorkItem?
     @State private var reflowWork: DispatchWorkItem?
     @State private var pageTurnWork: DispatchWorkItem?
     @State private var pageTurnDirection = 0
@@ -617,13 +663,21 @@ struct DesktopView: View {
             // 正常为零）；图标帧与缩放起终帧统一在 rootSpace 换算。
             let layoutOrigin = geo.frame(in: .named(Self.rootSpace)).origin
             ZStack {
-                Color.clear
+                // 根层底色不透明黑：缩放时桌面缩小（0.95）露出的
+                // 区域垫黑底，变暗层压黑底只会更暗，不再与窗口
+                // 白底叠成浅灰条（0.3.22 左侧条结构修复之一；
+                // 壁纸正常铺满全屏，此底色仅缩放期间可见）。
+                Color.black
                 desktopGroup(layout, layoutOrigin: layoutOrigin)
                 Color.black.opacity(desktopDimOpacity)
                     .allowsHitTesting(false)
                 if let app = openedApp {
                     appZoomOverlay(app, layout)
                         .zIndex(10)
+                }
+                if longPressMenuItem != nil {
+                    longPressMenuOverlay(layout)
+                        .zIndex(25)
                 }
                 if editing {
                     editControls(layout)
@@ -635,6 +689,10 @@ struct DesktopView: View {
                         .zIndex(30)
                 }
             }
+            // 壁纸选择器挂根层：长按菜单（非编辑）与编辑顶栏
+            // 都能调出。0.3.21 前它挂在编辑顶栏内，非编辑时
+            // 点菜单「编辑壁纸」实际调不出来。
+            .photosPicker(isPresented: $showWallpaperPicker, selection: $wallpaperPickerItem, matching: .images)
             .coordinateSpace(.named(Self.rootSpace))
             .onPreferenceChange(IconFramePreferenceKey.self) { iconFrames = $0 }
             .onChange(of: shownPageCount) { _, count in
@@ -898,9 +956,7 @@ struct DesktopView: View {
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
         .contentShape(Rectangle())
         .onTapGesture { tapItem(item) }
-        .gesture(editing ? editDragGesture(itemID: item.id, layout: layout) : nil)
-        .contextMenu { if !editing { iconMenu(item) } }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: layout.iconSize * 0.2237, style: .continuous))
+        .gesture(iconPressGesture(itemID: item.id, layout: layout))
         .animation(EditDesign.reflow, value: shown)
     }
 
@@ -919,9 +975,7 @@ struct DesktopView: View {
             .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
             .contentShape(Rectangle())
             .onTapGesture { tapItem(item) }
-            .gesture(editing ? editDragGesture(itemID: item.id, layout: layout) : nil)
-            .contextMenu { if !editing { iconMenu(item) } }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: layout.iconSize * 0.2237, style: .continuous))
+            .gesture(iconPressGesture(itemID: item.id, layout: layout))
             .animation(EditDesign.reflow, value: shown)
     }
 
@@ -1052,44 +1106,235 @@ struct DesktopView: View {
         .padding(.horizontal, layout.editControlsInset)
         .frame(width: layout.size.width)
         .position(x: layout.size.width / 2, y: layout.editControlsCenterY)
-        .photosPicker(isPresented: $showWallpaperPicker, selection: $wallpaperPickerItem, matching: .images)
     }
 
-    // MARK: 长按菜单（iOS 式，单色符号；编辑模式下为空，改为拾起拖拽）
+    // MARK: 长按菜单（自研，iOS 式；Jonny 2026-12-15 规格）
+    //
+    // 系统 contextMenu 无法感知「菜单已出仍按住」与拖动接管，
+    // 也不能编程收起，故 0.3.22 改为自研菜单 + 长按状态机：
+    // 长按约 0.45s 出菜单；菜单已出时继续按住不动 0.6s 或开始
+    // 拖动（>12pt），菜单收起、进入编辑模式并拾起该应用拖动；
+    // 松手后菜单保留，点菜单项执行、点空白收起。菜单内保留
+    // 「编辑屏幕」入口。长按空白进编辑不变。
 
-    @ViewBuilder
-    private func iconMenu(_ item: DesktopItem) -> some View {
-        Group {
-            if item.appID == "settings" {
-                Button("编辑屏幕", systemImage: "apps.iphone") { enterEditModeAfterMenu() }
-                Button("编辑壁纸", systemImage: "camera.macro") {
-                    wallpaperPickerItem = nil
-                    showWallpaperPicker = true
-                }
-                Menu {
-                    Picker("外观", selection: $store.appearanceMode) {
-                        ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
+    /// 长按菜单覆盖层：变暗背景（点按收起）+ 图标预览 + 菜单卡。
+    private func longPressMenuOverlay(_ layout: HomeLayout) -> some View {
+        let item = longPressMenuItem
+        let frame = longPressMenuFrame
+        let cardWidth: CGFloat = 252
+        let rowHeight: CGFloat = 46
+        let rowCount = menuRowCount(item)
+        let cardHeight = rowHeight * CGFloat(rowCount) + CGFloat(max(rowCount - 1, 0))
+        let cardX = min(max(frame.midX, cardWidth / 2 + 12), layout.size.width - cardWidth / 2 - 12)
+        let belowY = frame.maxY + 14 + cardHeight / 2
+        let aboveY = frame.minY - 14 - cardHeight / 2
+        let fitsBelow = frame.maxY + 14 + cardHeight < layout.size.height - 110
+        let cardY = fitsBelow ? belowY : aboveY
+        return ZStack {
+            Color.black.opacity(0.18)
+                .onTapGesture { dismissLongPressMenu(reason: "outside-tap") }
+            if let item, let app = item.app {
+                TestAppIcon(app: app, size: layout.iconSize * 1.08)
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                    .position(x: frame.midX, y: frame.midY)
+                    .allowsHitTesting(false)
+            }
+            if let item {
+                VStack(spacing: 0) {
+                    menuRow(title: "编辑屏幕", systemImage: "apps.iphone") {
+                        dismissLongPressMenu(reason: "edit-screen")
+                        enterEditModeAfterMenu()
+                    }
+                    if item.appID == "settings" {
+                        menuDivider
+                        menuRow(title: "编辑壁纸", systemImage: "camera.macro") {
+                            dismissLongPressMenu(reason: "wallpaper")
+                            wallpaperPickerItem = nil
+                            showWallpaperPicker = true
+                        }
+                        menuDivider
+                        menuRow(title: "外观", systemImage: "paintbrush", chevron: true) {
+                            withAnimation(.easeInOut(duration: 0.2)) { menuAppearanceExpanded.toggle() }
+                        }
+                        if menuAppearanceExpanded {
+                            ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                                menuDivider
+                                Button {
+                                    store.appearanceMode = mode
+                                    dismissLongPressMenu(reason: "appearance")
+                                } label: {
+                                    HStack {
+                                        Text(mode.title)
+                                            .font(.system(size: 16))
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if store.appearanceMode == mode {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                        }
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .frame(height: rowHeight)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } else {
+                        menuDivider
+                        menuRow(title: "从主屏幕移除", systemImage: "minus.circle", destructive: true) {
+                            dismissLongPressMenu(reason: "remove")
+                            pendingRemoval = item
                         }
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("外观", systemImage: "paintbrush")
                 }
-            } else {
-                Button("编辑屏幕", systemImage: "apps.iphone") { enterEditModeAfterMenu() }
-                Button("从主屏幕移除", systemImage: "minus.circle", role: .destructive) {
-                    pendingRemoval = item
-                }
+                .frame(width: cardWidth)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
+                .position(x: cardX, y: cardY)
             }
         }
-        .tint(.primary)
+        .frame(width: layout.size.width, height: layout.size.height)
+    }
+
+    private func menuRowCount(_ item: DesktopItem?) -> Int {
+        guard let item else { return 0 }
+        if item.appID == "settings" {
+            return menuAppearanceExpanded ? 6 : 3
+        }
+        return 2
+    }
+
+    private var menuDivider: some View {
+        Divider().padding(.leading, 16)
+    }
+
+    private func menuRow(title: String, systemImage: String, destructive: Bool = false, chevron: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 16))
+                    .foregroundStyle(destructive ? Color.red : Color.primary)
+                Spacer()
+                if chevron {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(menuAppearanceExpanded ? 180 : 0))
+                }
+                Image(systemName: systemImage)
+                    .font(.system(size: 17))
+                    .foregroundStyle(destructive ? Color.red : Color.primary)
+                    .frame(width: 26)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func dismissLongPressMenu(reason: String) {
+        guard longPressMenuItem != nil else { return }
+        MimicDragLog.write("longpress menu dismissed reason=\(reason) item=\(longPressMenuItem?.id ?? "nil")")
+        longPressMenuItem = nil
+        pressMenuShown = false
+        menuAppearanceExpanded = false
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        pressHoldWork?.cancel(); pressHoldWork = nil
+    }
+
+    // MARK: 长按状态机（菜单 → 按住/拖动转编辑拾起）
+
+    /// 长按手势成功（0.15s）：非编辑模式下排队出菜单（合计约
+    /// 0.45s，与 iOS 一致）；编辑模式下什么都不做，拾起由首个
+    /// 拖动更新触发（与 0.3.21 行为一致）。
+    private func pressBegan(itemID: String, layout: HomeLayout) {
+        guard !editing, openedApp == nil else { return }
+        pressItemID = itemID
+        pressActive = true
+        pressMenuShown = false
+        pressStartLocation = nil
+        pressLastFinger = nil
+        pressMenuWork?.cancel()
+        let work = DispatchWorkItem { showLongPressMenu(itemID: itemID, layout: layout) }
+        pressMenuWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.menuShowDelay, execute: work)
+    }
+
+    private func showLongPressMenu(itemID: String, layout: HomeLayout) {
+        guard pressActive, pressItemID == itemID, !editing, openedApp == nil else { return }
+        guard let resolved = resolveDragItem(itemID) else { return }
+        longPressMenuItem = resolved.item
+        longPressMenuFrame = iconFrames[itemID] ?? CGRect(
+            x: layout.size.width / 2 - layout.iconSize / 2,
+            y: layout.size.height / 2 - layout.iconSize / 2,
+            width: layout.iconSize, height: layout.iconSize
+        )
+        pressMenuShown = true
+        menuAppearanceExpanded = false
+        MimicDragLog.write("longpress menu shown item=\(itemID)")
+        // 菜单已出仍按住不动 0.6s → 转编辑拾起（Jonny 规格）。
+        pressHoldWork?.cancel()
+        let hold = DispatchWorkItem {
+            guard pressActive, pressMenuShown, pressItemID == itemID else { return }
+            let finger = pressLastFinger ?? longPressMenuFrame.center
+            let start = pressStartLocation ?? finger
+            transitionToEditDrag(itemID: itemID, finger: finger, start: start, layout: layout, reason: "hold")
+        }
+        pressHoldWork = hold
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.menuHoldToEditDelay, execute: hold)
+    }
+
+    /// 菜单收起、进入编辑模式并拾起该应用，同一触摸继续拖动。
+    private func transitionToEditDrag(itemID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout, reason: String) {
+        MimicDragLog.write("longpress->edit item=\(itemID) reason=\(reason)")
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        pressHoldWork?.cancel(); pressHoldWork = nil
+        dismissLongPressMenu(reason: "to-edit-\(reason)")
+        enterEditMode()
+        dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
+    }
+
+    /// 拖动更新：编辑模式走原拖拽路径；非编辑模式下移动超过
+    /// 阈值即转编辑拖动（菜单已出与否同理，iOS 同款）。
+    private func pressDragged(itemID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout) {
+        if pressStartLocation == nil { pressStartLocation = start }
+        pressLastFinger = finger
+        if editing {
+            dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
+            return
+        }
+        guard pressActive, pressItemID == itemID, openedApp == nil else { return }
+        if hypot(finger.x - start.x, finger.y - start.y) > EditDesign.dragTransitionDistance {
+            transitionToEditDrag(itemID: itemID, finger: finger, start: start, layout: layout, reason: "drag")
+        }
+    }
+
+    /// 手指抬起：编辑模式落点；非编辑模式取消计时，菜单若已
+    /// 出则保留呈现（iOS 同款：松手菜单不消失，点项执行）。
+    private func pressEnded(itemID: String, layout: HomeLayout) {
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        pressHoldWork?.cancel(); pressHoldWork = nil
+        pressActive = false
+        if editing, drag?.item.id == itemID {
+            // 仅本次按压真正拾起过才落点；快速点按（长按失败）
+            // 不得刷新 dragEndedAt，否则第二指点按加入堆叠被挡。
+            iconReleased(itemID: itemID, layout: layout)
+        } else if !editing, pressMenuShown {
+            MimicDragLog.write("longpress menu presented item=\(itemID)")
+        }
+        pressItemID = nil
+        pressStartLocation = nil
+        pressLastFinger = nil
     }
 
     // MARK: 编辑模式进出
 
     private func enterEditMode() {
         guard !editing else { return }
+        dismissLongPressMenu(reason: "enter-edit")
         MimicDragLog.write("enter edit mode")
         withAnimation(EditDesign.modeChange) { editing = true }
     }
@@ -1108,6 +1353,9 @@ struct DesktopView: View {
 
     private func tapItem(_ item: DesktopItem) {
         MimicDragLog.write("tap item=\(item.id) editing=\(editing) openedApp=\(openedApp?.id ?? "nil")")
+        // 长按菜单呈现中（含手指在菜单下抬起的瞬间）不触发点按
+        // 打开，与 iOS 一致；菜单由点空白或点菜单项收起。
+        guard longPressMenuItem == nil else { return }
         guard Date().timeIntervalSince(dragEndedAt) > 0.3 else { return }
         if editing {
             // 拖拽中点按另一图标：加入堆叠一起移动（iOS 多选拖拽）。
@@ -1123,17 +1371,27 @@ struct DesktopView: View {
 
     // MARK: 编辑模式拖拽（按住拾起 → 跟随 → 让位/合成/翻页 → 落点飞行）
 
-    /// 手势只捕获 itemID：预览变化时手势值不变，拖动不会被取消；来源在拾起时按当前布局解析。
-    private func editDragGesture(itemID: String, layout: HomeLayout) -> some Gesture {
+    /// 图标常驻按压手势（编辑/非编辑共用同一身份与参数）：
+    /// 编辑模式翻转不重置手势，长按转编辑拖动时同一触摸不断
+    /// 续（0.3.13 的教训：手势按模式切换会让进行中的触摸丢
+    /// 拖动）。手势只捕获 itemID：预览变化时手势值不变，拖动
+    /// 不会被取消；来源在拾起时按当前布局解析。分支逻辑见
+    /// pressBegan / pressDragged / pressEnded。
+    private func iconPressGesture(itemID: String, layout: HomeLayout) -> some Gesture {
         LongPressGesture(minimumDuration: EditDesign.pickUpDelay, maximumDistance: 10)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rootSpace)))
             .onChanged { value in
-                guard case .second(true, let dragValue?) = value else { return }
-                dragChanged(itemID: itemID, finger: dragValue.location, start: dragValue.startLocation, layout: layout)
+                switch value {
+                case .first(true):
+                    pressBegan(itemID: itemID, layout: layout)
+                case .second(true, let dragValue?):
+                    pressDragged(itemID: itemID, finger: dragValue.location, start: dragValue.startLocation, layout: layout)
+                default:
+                    break
+                }
             }
-            .onEnded { value in
-                guard case .second(_, _) = value else { return }
-                iconReleased(itemID: itemID, layout: layout)
+            .onEnded { _ in
+                pressEnded(itemID: itemID, layout: layout)
             }
     }
 
@@ -1402,6 +1660,7 @@ struct DesktopView: View {
             + "corner=\(String(format: "%.1f", AppZoomAnimation.screenCornerRadius))"
         )
         zoomSettled = false
+        zoomClosing = false
         zoomProgress = 0
         openedApp = app
         DispatchQueue.main.async {
@@ -1515,6 +1774,9 @@ struct DesktopView: View {
             + "containerRootOrigin=\(Self.pointText(zoomContainerRootOrigin)) "
             + "radius=\(String(format: "%.1f", AppZoomAnimation.screenCornerRadius)) "
             + "paintExpansion=\(zoomSettled ? String(format: "%.0f", AppZoomAnimation.settlePaintExpansion) : "0") "
+            + "desktopScale=\(String(format: "%.3f", desktopScaleFactor)) "
+            + "backdrop=\(String(format: "%.2f", zoomClosing ? 0 : (store.zoomAnimationEnabled ? Self.fade(min(max(zoomProgress, 0), 1), from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd) : Double(min(max(zoomProgress, 0), 1))))) "
+            + "closing=\(zoomClosing) "
             + "edgeDeltas=\(deltas) \(uikitText)"
         )
     }
@@ -1534,6 +1796,7 @@ struct DesktopView: View {
         zoomSettleSnapWork?.cancel(); zoomSettleSnapWork = nil
         zoomSettleBackstopWork?.cancel(); zoomSettleBackstopWork = nil
         zoomSettled = false
+        zoomClosing = true
         withAnimation(store.zoomAnimationEnabled ? AppZoomAnimation.closeSpring : .easeInOut(duration: 0.18)) {
             zoomProgress = 0
         }
@@ -1589,6 +1852,17 @@ struct DesktopView: View {
                 ? frame.insetBy(dx: -AppZoomAnimation.settlePaintExpansion, dy: -AppZoomAnimation.settlePaintExpansion)
                 : frame
             ZStack {
+                // 全幅应用底色背板（0.3.22 左侧条结构修复）：随
+                // 内容淡入铺满目标帧。内容可见后，卡片帧未到达
+                // 的任何像素都由背板盖住，不再透出桌面变暗层
+                // （浅灰条的来源）。关闭/拖动关闭时背板退出，
+                // 卡片缩小时桌面正常露出，与 iOS 一致。
+                Rectangle()
+                    .fill(dark ? Color.black : Color.white)
+                    .frame(width: target.width, height: target.height)
+                    .position(x: target.midX, y: target.midY)
+                    .opacity(zoomClosing ? 0 : contentOpacity)
+                    .allowsHitTesting(false)
                 ZStack {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(dark ? Color.black : Color.white)
@@ -1642,7 +1916,11 @@ struct DesktopView: View {
                 guard store.zoomAnimationEnabled else { return }
                 let t = value.translation.height
                 if t < 0 {
+                    if zoomSettled {
+                        MimicDragLog.write("zoom drag unsettle t=\(String(format: "%.0f", t))")
+                    }
                     zoomSettled = false
+                    zoomClosing = true
                     zoomSettleSnapWork?.cancel(); zoomSettleSnapWork = nil
                     zoomSettleBackstopWork?.cancel(); zoomSettleBackstopWork = nil
                     zoomProgress = max(0, 1 + t / AppZoomAnimation.dragCloseDistance)
@@ -1652,6 +1930,7 @@ struct DesktopView: View {
                 if value.translation.height < -70 || value.predictedEndTranslation.height < -140 {
                     closeApp()
                 } else {
+                    zoomClosing = false
                     withAnimation(AppZoomAnimation.openSpring) { zoomProgress = 1 }
                     if let app = openedApp {
                         scheduleZoomSettleSnap(for: app)

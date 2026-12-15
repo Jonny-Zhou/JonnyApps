@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.4.7",
       "name": "LCHome 3.4.7",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "推送 lchome 分支",
+      "stage": "验证",
+      "percent": 96,
+      "detail": "远端字节核对",
       "startedAt": "2026-12-15T04:01:05Z",
-      "updatedAt": "2026-12-15T04:02:33Z",
+      "updatedAt": "2026-12-15T04:02:42Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:02:33Z"
+  "updatedAt": "2026-12-15T04:02:42Z"
 }

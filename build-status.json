@@ -4,12 +4,12 @@
     {
       "id": "lc-original-v2",
       "name": "LC 3.8.15.2",
-      "stage": "发布",
-      "percent": 85,
-      "detail": "上传资产并触发发布流水线",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.8.15.2 已发布：汉化补全＋隐藏窗口按钮",
       "startedAt": "2026-12-15T12:02:00Z",
-      "updatedAt": "2026-12-15T12:09:44Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T12:12:44Z",
+      "state": "done"
     },
     {
       "id": "lchome-3.5.1",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:09:44Z"
+  "updatedAt": "2026-12-15T12:12:44Z"
 }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-refork",
+      "name": "LC重fork",
+      "stage": "阻塞",
+      "percent": 0,
+      "detail": "LC仓已删验证404；fork两通道403(PAT范围/App未覆盖上游)；Classic页已迁LCTweaks pages 162c759；待网页fork后补lchome桥接",
+      "startedAt": "2026-12-15T18:22:27Z",
+      "updatedAt": "2026-12-15T18:22:27Z",
+      "state": "failed"
+    },
+    {
       "id": "lchome-3.9.6",
       "name": "LCHome 3.9.6",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T17:01:03Z",
       "updatedAt": "2026-12-15T17:26:24Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.7",
-      "name": "LCHome 3.6.7",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.6.7 已发布：源界面重构同步+图标遮罩审计，全通道验证通过",
-      "startedAt": "2026-12-15T16:56:32Z",
-      "updatedAt": "2026-12-15T17:13:31Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:21:38Z"
+  "updatedAt": "2026-12-15T18:22:27Z"
 }

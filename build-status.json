@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.4.6",
       "name": "LCHome 3.4.6",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "校验远端文件",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布 lchome 分支，远端校验一致",
       "startedAt": "2026-12-15T03:52:16Z",
-      "updatedAt": "2026-12-15T03:53:48Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T03:54:01Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.43",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T03:53:48Z"
+  "updatedAt": "2026-12-15T03:54:01Z"
 }

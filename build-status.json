@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.9.9",
+      "name": "LCHome-3.9.9",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "已编译，提交 LCTweaks 并建 release",
+      "startedAt": "2026-12-15T18:12:15Z",
+      "updatedAt": "2026-12-15T18:41:02Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-channel-fix",
       "name": "LCHome 更新通道修复",
       "stage": "修复",
@@ -62,16 +72,6 @@
       "state": "done"
     },
     {
-      "id": "lchome-3.9.9",
-      "name": "LCHome 3.9.9",
-      "stage": "构建",
-      "percent": 0,
-      "detail": "3.9.9 修复中：网格菜单去列表项、列表点按启动，构建后先给文件测试",
-      "startedAt": "2026-12-15T18:12:15Z",
-      "updatedAt": "2026-12-15T18:12:15Z",
-      "state": "running"
-    },
-    {
       "id": "lchome-3.6.10",
       "name": "LCHome 3.6.10",
       "stage": "完成",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:37:21Z"
+  "updatedAt": "2026-12-15T18:41:02Z"
 }

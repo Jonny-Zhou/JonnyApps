@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.6.10",
       "name": "LCHome 3.6.10",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "构建完成，发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.6.10 已发布：标签栏多路检测修复+detect日志。raw/release/桥接均验 3.6.10，jsDelivr分支缓存传播中（检查器判stale）",
       "startedAt": "2026-12-15T17:42:25Z",
-      "updatedAt": "2026-12-15T17:42:25Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T17:44:49Z",
+      "state": "done"
     },
     {
       "id": "lchome-3.6.9",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T17:42:25Z"
+  "updatedAt": "2026-12-15T17:44:49Z"
 }

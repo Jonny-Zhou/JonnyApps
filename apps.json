@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.16",
+          "date": "2026-12-15T04:11:01Z",
+          "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝、圆角与屏幕圆角重合；打开时记录目标帧日志便于排查（0.3.16）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 3997951,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.15",
           "date": "2026-12-15T04:00:59Z",
           "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
@@ -162,11 +170,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.15",
-      "versionDate": "2026-12-15T04:00:59Z",
-      "versionDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
+      "version": "0.3.16",
+      "versionDate": "2026-12-15T04:11:01Z",
+      "versionDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝、圆角与屏幕圆角重合；打开时记录目标帧日志便于排查（0.3.16）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 3991824,
+      "size": 3997951,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

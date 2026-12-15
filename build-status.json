@@ -5,11 +5,11 @@
       "id": "lchome-3.6.4",
       "name": "LCHome 3.6.4",
       "stage": "publish",
-      "percent": 0,
-      "detail": "3.6.4 构建完成，发布中",
+      "percent": 100,
+      "detail": "3.6.4 已发布：根因 LCLoadTweaksToSelf 默认关；自愈+首行日志+检测兜底。raw/release/cdn/commit固定/桥接均验 3.6.4，fastly/gcore 镜像传播中",
       "startedAt": "2026-12-15T14:18:48Z",
-      "updatedAt": "2026-12-15T14:18:48Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T14:22:57Z",
+      "state": "done"
     },
     {
       "id": "lchome-3.6.3",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:18:48Z"
+  "updatedAt": "2026-12-15T14:22:57Z"
 }

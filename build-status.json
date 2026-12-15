@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-repo",
+      "name": "LCTweaks 模块仓",
+      "stage": "failed",
+      "percent": 0,
+      "detail": "",
+      "startedAt": "2026-12-15T09:47:23Z",
+      "updatedAt": "2026-12-15T09:53:53Z",
+      "state": "running"
+    },
+    {
       "id": "lc-archive",
       "name": "LC vaeann 仓封存",
       "stage": "打封存标签与发布",
@@ -9,16 +19,6 @@
       "detail": "LCHome 源码包已入 lchome 分支，正在创建 archive-2026-12-15 标签与封存发布",
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T09:53:06Z",
-      "state": "running"
-    },
-    {
-      "id": "lchome-repo",
-      "name": "LCTweaks 模块仓",
-      "stage": "create-repo",
-      "percent": 0,
-      "detail": "",
-      "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T09:52:18Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:53:06Z"
+  "updatedAt": "2026-12-15T09:53:53Z"
 }

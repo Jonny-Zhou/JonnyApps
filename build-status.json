@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.9.9",
       "name": "LCHome-3.9.9",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "已编译，提交 LCTweaks 并建 release",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.9.9 已发布；LiveContainer lchome 分支待浏览器上传（API 403）",
       "startedAt": "2026-12-15T18:12:15Z",
-      "updatedAt": "2026-12-15T18:41:02Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T18:42:37Z",
+      "state": "done"
     },
     {
       "id": "lchome-channel-fix",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:41:02Z"
+  "updatedAt": "2026-12-15T18:42:37Z"
 }

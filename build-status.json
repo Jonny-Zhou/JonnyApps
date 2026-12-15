@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.9",
       "name": "LCHome 3.6.9",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "重新开发：编写全新模块代码",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "重新开发完成，推送并发布 3.6.9",
       "startedAt": "2026-12-15T17:31:59Z",
-      "updatedAt": "2026-12-15T17:33:25Z",
+      "updatedAt": "2026-12-15T17:36:10Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T17:33:25Z"
+  "updatedAt": "2026-12-15T17:36:10Z"
 }

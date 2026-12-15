@@ -5,11 +5,11 @@
       "id": "lc-original-v1",
       "name": "原版 LC 3.8.15.1",
       "stage": "发布受阻",
-      "percent": 0,
-      "detail": "PAT 未授权新仓（403 Resource not accessible），等 Jonny 给令牌加上新 LiveContainer 仓；产物与提交已备好",
+      "percent": 85,
+      "detail": "主仓提交/发布分支/pages/LCTweaks/桥接全部完成；release 资产上传差令牌 Workflows 权限",
       "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T10:30:05Z",
-      "state": "failed"
+      "updatedAt": "2026-12-15T10:49:36Z",
+      "state": "running"
     },
     {
       "id": "lc-archive",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:30:05Z"
+  "updatedAt": "2026-12-15T10:49:36Z"
 }

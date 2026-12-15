@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v7",
       "name": "LC 3.8.15.7",
-      "stage": "修复",
-      "percent": 20,
-      "detail": "根因定位：展开区非懒加载 VStack+onAppear 续批级联，23k 行全量建视图堵主线程；改懒加载+去动画+预计算",
+      "stage": "构建",
+      "percent": 40,
+      "detail": "修复完成（懒加载+去动画+预计算+性能日志），本地构建中",
       "startedAt": "2026-12-15T14:42:52Z",
-      "updatedAt": "2026-12-15T14:43:58Z",
+      "updatedAt": "2026-12-15T14:48:13Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:43:58Z"
+  "updatedAt": "2026-12-15T14:48:13Z"
 }

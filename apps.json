@@ -82,11 +82,19 @@
     {
       "bundleIdentifier": "com.jonny.mimicstore",
       "developerName": "Jonny",
-      "localizedDescription": "拟态商店：iOS 式桌面（编辑模式、文件夹、仿 iOS 设置），真实应用图标占位，后续接客体运行时。",
+      "localizedDescription": "拟态商店：iOS 式桌面（编辑模式、仿 iOS 设置），真实应用图标占位，后续接客体运行时。",
       "tintColor": "#5AC8FA",
       "screenshotURLs": [],
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.3.15",
+          "date": "2026-12-15T03:58:15Z",
+          "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 3991384,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "0.3.14",
           "date": "2026-12-14T21:40:04Z",
@@ -154,11 +162,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.14",
-      "versionDate": "2026-12-14T21:40:04Z",
-      "versionDescription": "桌面操作按 ZC/iOS 重做：编辑模式隐藏状态栏、左右上角液态玻璃胶囊（编辑/完成）、减号移除徽章、按住拾起拖拽让位、拖叠建文件夹、文件夹大小（1×1/2×2/4×2/4×4）、边缘翻页、长按菜单（0.3.14）",
+      "version": "0.3.15",
+      "versionDate": "2026-12-15T03:58:15Z",
+      "versionDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 4115463,
+      "size": 3991384,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

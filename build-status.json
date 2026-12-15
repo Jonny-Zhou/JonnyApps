@@ -4,11 +4,11 @@
     {
       "id": "lctweaks-flatten",
       "name": "LCTweaks 扁平化",
-      "stage": "通道同步",
-      "percent": 0,
-      "detail": "更新 _bak lchome 通道地址",
+      "stage": "验证",
+      "percent": 96,
+      "detail": "核对新路径、旧路径和通道版本",
       "startedAt": "2026-12-15T18:59:20Z",
-      "updatedAt": "2026-12-15T19:00:10Z",
+      "updatedAt": "2026-12-15T19:00:21Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T19:00:10Z"
+  "updatedAt": "2026-12-15T19:00:21Z"
 }

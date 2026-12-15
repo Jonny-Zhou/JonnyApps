@@ -4,11 +4,21 @@
     {
       "id": "lchome-3.5.3",
       "name": "LCHome 3.5.3",
-      "stage": "赋值时清除",
-      "percent": 0,
-      "detail": "设置页快速滑动：背景清除提前到赋值/cell 物化时",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布 LCTweaks（7016e04），赋值时清除，等真机验证快速滑动",
       "startedAt": "2026-12-15T12:26:54Z",
-      "updatedAt": "2026-12-15T12:26:54Z",
+      "updatedAt": "2026-12-15T12:29:14Z",
+      "state": "done"
+    },
+    {
+      "id": "lchome-3.6.0",
+      "name": "LCHome 3.6.0",
+      "stage": "软件源网格",
+      "percent": 0,
+      "detail": "模块实现软件源页列表/网格 + 大源磁盘缓存",
+      "startedAt": "2026-12-15T12:29:14Z",
+      "updatedAt": "2026-12-15T12:29:14Z",
       "state": "running"
     },
     {
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T11:29:02Z",
       "updatedAt": "2026-12-15T11:42:16Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.4.9",
-      "name": "LCHome 3.4.9",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已适配原版 LC 并发布 LCTweaks，等真机验证",
-      "startedAt": "2026-12-15T11:15:29Z",
-      "updatedAt": "2026-12-15T11:18:30Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:26:54Z"
+  "updatedAt": "2026-12-15T12:29:14Z"
 }

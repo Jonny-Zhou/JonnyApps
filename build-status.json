@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.5.2",
       "name": "LCHome 3.5.2",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送 LCTweaks 并同步桥接",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布 LCTweaks（75f0765）：快速滑动布局同步清除 + 后台快照保护，等真机验证",
       "startedAt": "2026-12-15T12:16:56Z",
-      "updatedAt": "2026-12-15T12:19:34Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T12:20:30Z",
+      "state": "done"
     },
     {
       "id": "lc-original-v2",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:19:34Z"
+  "updatedAt": "2026-12-15T12:20:30Z"
 }

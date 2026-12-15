@@ -4,12 +4,12 @@
     {
       "id": "mimicstore-0.3.24",
       "name": "MimicStore 0.3.24",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "本地构建完成 2.8MB，推送发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并验证：菜单去模糊、包体 7.9MB→2.8MB",
       "startedAt": "2026-12-15T06:58:27Z",
-      "updatedAt": "2026-12-15T07:01:55Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T07:03:08Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.46",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:01:55Z"
+  "updatedAt": "2026-12-15T07:03:08Z"
 }

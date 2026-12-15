@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.9.6",
+      "name": "LCHome 3.9.6",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.9.6 测试版已出：首用默认列表×2/网格×4/图标中/锁竖屏开，设置面板高度贴合内容，含3.9.5两修复。文件 your_files/test-117/LCHome-3.9.6.dylib，未发通道",
+      "startedAt": "2026-12-15T18:21:38Z",
+      "updatedAt": "2026-12-15T18:21:38Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-3.9.5",
       "name": "LCHome 3.9.5 测试版",
       "stage": "待测试",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T16:56:32Z",
       "updatedAt": "2026-12-15T17:13:31Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.6",
-      "name": "LCHome 3.6.6",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.6.6 已发布：列数记忆/设置精简夜间/顶底照原版/搜索下拉。raw/release/commit固定/桥接均验 3.6.6，cdn分支缓存卡3.6.4、fastly/gcore陈旧（检查器判stale）",
-      "startedAt": "2026-12-15T16:03:50Z",
-      "updatedAt": "2026-12-15T16:09:41Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:12:57Z"
+  "updatedAt": "2026-12-15T18:21:38Z"
 }

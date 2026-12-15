@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.1",
-      "versionDate": "2026-12-15T11:02:00Z",
-      "versionDescription": "原版 LiveContainer 3.8.15.1（基于上游 LiveContainer/LiveContainer 5c4900e，Jonny 原版线首版）。\n\n新安装用户将获得原版 LC；已安装 3.8.15.117 的用户不会收到更新提示（3.8.15.1 < 3.8.15.117）。",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.1/LiveContainer.ipa",
+      "version": "3.8.15.2",
+      "versionDate": "2026-12-15T12:07:33Z",
+      "versionDescription": "原版 LiveContainer 3.8.15.2。\n\n简体中文汉化补全：补齐缺失译文，开发者设置、报错提示等硬编码英文全部汉化。新增「隐藏窗口按钮」开关（设置 → 多任务 → 单窗口模式下方）：开启后多任务窗口不再显示标题与红黄绿按钮，改用四角手势操作（左上拖动移动、右上点按最大化/长按菜单、左下点按最小化/长按关闭、右下拖动缩放；最大化后双击 Dock 图标还原）。",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.2/LiveContainer.ipa",
       "localizedDescription": "LiveContainer 原版线（Jonny 构建）：无需真正安装即可运行 iOS 应用。基于上游 LiveContainer 开源代码构建，仅做体积优化，功能与原版一致。此为独立版（不含 SideStore 与小组件扩展）；需要内置 SideStore 请用二合一源。模块与优化在 LCTweaks 仓持续更新。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3042368,
+      "size": 3083527,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -363,6 +363,15 @@
       },
       "versions": [
         {
+          "version": "3.8.15.2",
+          "date": "2026-12-15T12:07:33Z",
+          "localizedDescription": "原版 LiveContainer 3.8.15.2。\n\n简体中文汉化补全：补齐缺失译文，开发者设置、报错提示等硬编码英文全部汉化。新增「隐藏窗口按钮」开关（设置 → 多任务 → 单窗口模式下方）：开启后多任务窗口不再显示标题与红黄绿按钮，改用四角手势操作（左上拖动移动、右上点按最大化/长按菜单、左下点按最小化/长按关闭、右下拖动缩放；最大化后双击 Dock 图标还原）。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.2/LiveContainer.ipa",
+          "size": 3083527,
+          "commit": "300c96e",
+          "headline": "简体中文汉化补全，新增隐藏窗口按钮"
+        },
+        {
           "version": "3.8.15.1",
           "date": "2026-12-15T11:02:00Z",
           "localizedDescription": "原版 LiveContainer 3.8.15.1（基于上游 LiveContainer/LiveContainer 5c4900e，Jonny 原版线首版）。\n\n新安装用户将获得原版 LC；已安装 3.8.15.117 的用户不会收到更新提示（3.8.15.1 < 3.8.15.117）。",
@@ -397,8 +406,8 @@
           ]
         }
       ],
-      "commit": "5c4900e",
-      "headline": "原版 LiveContainer 3.8.15.1"
+      "commit": "300c96e",
+      "headline": "简体中文汉化补全，新增隐藏窗口按钮"
     },
     {
       "bundleIdentifier": "app.reiko.zcontainer",

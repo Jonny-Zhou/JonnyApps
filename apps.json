@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.2",
-      "versionDate": "2026-12-15T12:07:33Z",
-      "versionDescription": "原版 LiveContainer 3.8.15.2。\n\n简体中文汉化补全：补齐缺失译文，开发者设置、报错提示等硬编码英文全部汉化。新增「隐藏窗口按钮」开关（设置 → 多任务 → 单窗口模式下方）：开启后多任务窗口不再显示标题与红黄绿按钮，改用四角手势操作（左上拖动移动、右上点按最大化/长按菜单、左下点按最小化/长按关闭、右下拖动缩放；最大化后双击 Dock 图标还原）。",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.2/LiveContainer.ipa",
-      "localizedDescription": "LiveContainer 原版线（Jonny 构建）：无需真正安装即可运行 iOS 应用。基于上游 LiveContainer 开源代码构建，仅做体积优化，功能与原版一致。此为独立版（不含 SideStore 与小组件扩展）；需要内置 SideStore 请用二合一源。模块与优化在 LCTweaks 仓持续更新。",
+      "version": "3.8.15.3",
+      "versionDate": "2026-12-15T12:35:58Z",
+      "versionDescription": "原版 LiveContainer 3.8.15.3。\n\n软件源兼容：91Sign 与聚合自签源可正常加载（逐应用故障隔离、无 bundleIdentifier 的应用合成稳定 ID 列出、锁定应用显示锁定徽标）；请求自动携带本机 UDID（从签名描述文件读取，管理源页可手动填写），已绑解锁码的设备可直接下载安装。源缓存优化：后台解码、哈希比对跳过重复解码、30 分钟内免重复拉取，大源打开不再卡顿。热门软件合集预置为内置源。全局改用仿液态玻璃（标签栏、导航栏、Dock、网页浮层），滚动更流畅。",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.3/LiveContainer.ipa",
+      "localizedDescription": "原版 LiveContainer 3.8.15.3。\n\n软件源兼容：91Sign 与聚合自签源可正常加载（逐应用故障隔离、无 bundleIdentifier 的应用合成稳定 ID 列出、锁定应用显示锁定徽标）；请求自动携带本机 UDID（从签名描述文件读取，管理源页可手动填写），已绑解锁码的设备可直接下载安装。源缓存优化：后台解码、哈希比对跳过重复解码、30 分钟内免重复拉取，大源打开不再卡顿。热门软件合集预置为内置源。全局改用仿液态玻璃（标签栏、导航栏、Dock、网页浮层），滚动更流畅。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3083527,
+      "size": 3132179,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -363,6 +363,15 @@
       },
       "versions": [
         {
+          "version": "3.8.15.3",
+          "date": "2026-12-15T12:35:58Z",
+          "localizedDescription": "原版 LiveContainer 3.8.15.3。\n\n软件源兼容：91Sign 与聚合自签源可正常加载（逐应用故障隔离、无 bundleIdentifier 的应用合成稳定 ID 列出、锁定应用显示锁定徽标）；请求自动携带本机 UDID（从签名描述文件读取，管理源页可手动填写），已绑解锁码的设备可直接下载安装。源缓存优化：后台解码、哈希比对跳过重复解码、30 分钟内免重复拉取，大源打开不再卡顿。热门软件合集预置为内置源。全局改用仿液态玻璃（标签栏、导航栏、Dock、网页浮层），滚动更流畅。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.3/LiveContainer.ipa",
+          "size": 3132179,
+          "commit": "e80558d",
+          "headline": "软件源兼容 91/聚合源、内置热门软件合集、仿液态玻璃"
+        },
+        {
           "version": "3.8.15.2",
           "date": "2026-12-15T12:07:33Z",
           "localizedDescription": "原版 LiveContainer 3.8.15.2。\n\n简体中文汉化补全：补齐缺失译文，开发者设置、报错提示等硬编码英文全部汉化。新增「隐藏窗口按钮」开关（设置 → 多任务 → 单窗口模式下方）：开启后多任务窗口不再显示标题与红黄绿按钮，改用四角手势操作（左上拖动移动、右上点按最大化/长按菜单、左下点按最小化/长按关闭、右下拖动缩放；最大化后双击 Dock 图标还原）。",
@@ -406,8 +415,8 @@
           ]
         }
       ],
-      "commit": "300c96e",
-      "headline": "简体中文汉化补全，新增隐藏窗口按钮"
+      "commit": "e80558d",
+      "headline": "软件源兼容 91/聚合源、内置热门软件合集、仿液态玻璃"
     },
     {
       "bundleIdentifier": "app.reiko.zcontainer",

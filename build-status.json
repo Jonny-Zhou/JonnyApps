@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v2",
       "name": "LC 3.8.15.2",
-      "stage": "打包",
-      "percent": 70,
-      "detail": "构建完成，生成源并发布",
+      "stage": "发布",
+      "percent": 85,
+      "detail": "上传资产并触发发布流水线",
       "startedAt": "2026-12-15T12:02:00Z",
-      "updatedAt": "2026-12-15T12:09:33Z",
+      "updatedAt": "2026-12-15T12:09:44Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:09:33Z"
+  "updatedAt": "2026-12-15T12:09:44Z"
 }

@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.19",
+          "date": "2026-12-15T05:01:51Z",
+          "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 4018764,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.18",
           "date": "2026-12-15T04:33:39Z",
           "localizedDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
@@ -186,11 +194,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.18",
-      "versionDate": "2026-12-15T04:33:39Z",
-      "versionDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
+      "version": "0.3.19",
+      "versionDate": "2026-12-15T05:01:51Z",
+      "versionDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 4015967,
+      "size": 4018764,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

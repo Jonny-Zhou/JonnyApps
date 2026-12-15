@@ -4,12 +4,12 @@
     {
       "id": "zc-2.0.0.50",
       "name": "zContainer 2.0.0.50",
-      "stage": "发布中",
-      "percent": 70,
-      "detail": "构建完成，推送回滚源码并发布",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "回滚版已发布：恢复 2.0.0.48 行为",
       "startedAt": "2026-12-15T09:28:57Z",
-      "updatedAt": "2026-12-15T09:34:31Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T09:36:57Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.49",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:34:31Z"
+  "updatedAt": "2026-12-15T09:36:57Z"
 }

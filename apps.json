@@ -332,22 +332,24 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "localizedDescription": "设置与软件源打开关闭动画全程不透明、去掉重影与残留大图标；设置深层页面壁纸铺满、转场不再重影、软件源切页签不再叠影、App 列表搜索栏不再压行；主屏幕圆点不再变形为固定圆按钮；小组件文字截断修复、时钟周条与秒环修正、快捷开关居中、天气填空；小组件拖动与缩放不再卡顿；文件夹内图标重叠修复、2×2 文件夹图标恢复原大小；悬浮按钮关闭时设置与软件源自带悬浮按钮；悬浮按钮隐藏后点按屏幕可唤回。",
+      "localizedDescription": "打开关闭动画统一为 iOS 图标缩放：从图标长大打开、缩回图标关闭，设置、软件源和所有应用一致；文件夹瓷砖重做，取消 4×4 尺寸（旧 4×4 自动变为 4×2，应用不丢失）；小组件拖动恢复原版放置与让位逻辑，不再卡住重叠。",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
       "tintColor": "#CE55A2",
       "screenshotURLs": [],
       "category": "utilities",
-      "version": "2.0.0.44",
-      "versionDate": "2026-12-15T05:11:00Z",
+      "version": "2.0.0.45",
+      "versionDate": "2026-12-15T06:44:21Z",
       "versionDescription": "设置与软件源打开关闭动画全程不透明、去掉重影与残留大图标；设置深层页面壁纸铺满、转场不再重影、软件源切页签不再叠影、App 列表搜索栏不再压行；主屏幕圆点不再变形为固定圆按钮；小组件文字截断修复、时钟周条与秒环修正、快捷开关居中、天气填空；小组件拖动与缩放不再卡顿；文件夹内图标重叠修复、2×2 文件夹图标恢复原大小；悬浮按钮关闭时设置与软件源自带悬浮按钮；悬浮按钮隐藏后点按屏幕可唤回。",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 12842937,
+      "size": 12855550,
       "versions": [
         {
-          "version": "2.0.0.44",
-          "date": "2026-12-15T05:11:00Z",
+          "version": "2.0.0.45",
+          "date": "2026-12-15T06:44:21Z",
+          "localizedDescription": "打开关闭动画统一为 iOS 图标缩放：从图标长大打开、缩回图标关闭，设置、软件源和所有应用一致；文件夹瓷砖重做，取消 4×4 尺寸（旧 4×4 自动变为 4×2，应用不丢失）；小组件拖动恢复原版放置与让位逻辑，不再卡住重叠。",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 12842937
+          "size": 12855550,
+          "minOSVersion": "17.0"
         }
       ]
     }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "mimicstore-0.3.22",
+      "name": "MimicStore 0.3.22",
+      "stage": "编译",
+      "percent": 20,
+      "detail": "左侧条结构修复 + 长按转编辑拖动",
+      "startedAt": "2026-12-15T06:38:27Z",
+      "updatedAt": "2026-12-15T06:38:27Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.20",
       "name": "MimicStore 0.3.20",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T04:01:05Z",
       "updatedAt": "2026-12-15T04:03:02Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.4.6",
-      "name": "LCHome 3.4.6",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布 lchome 分支，远端校验一致",
-      "startedAt": "2026-12-15T03:52:16Z",
-      "updatedAt": "2026-12-15T03:54:01Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:16:52Z"
+  "updatedAt": "2026-12-15T06:38:27Z"
 }

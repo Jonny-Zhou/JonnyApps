@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-archive",
+      "name": "LC vaeann 仓封存",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "vaeann 线已冻结：上游同步停用、无遗留物需清理、标签 archive-2026-12-15 与快照发布完成、本地镜像与 LCHome 备份齐全、源地址不变且 .117 内容验证通过；仓库保持活跃托管源 JSON",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T09:55:53Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-repo",
       "name": "LCTweaks 模块仓",
       "stage": "failed",
@@ -9,16 +19,6 @@
       "detail": "",
       "startedAt": "2026-12-15T09:47:23Z",
       "updatedAt": "2026-12-15T09:53:53Z",
-      "state": "running"
-    },
-    {
-      "id": "lc-archive",
-      "name": "LC vaeann 仓封存",
-      "stage": "打封存标签与发布",
-      "percent": 0,
-      "detail": "LCHome 源码包已入 lchome 分支，正在创建 archive-2026-12-15 标签与封存发布",
-      "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T09:53:06Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:53:53Z"
+  "updatedAt": "2026-12-15T09:55:53Z"
 }

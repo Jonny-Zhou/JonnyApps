@@ -2,21 +2,21 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-archive",
+      "name": "LC vaeann 仓封存",
+      "stage": "扫描遗留物",
+      "percent": 0,
+      "detail": "上游同步已停用，正在扫描 main/lchome/pages/lc-release 遗留说明、临时标注、密钥与构建产物",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T09:42:48Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v1",
       "name": "原版 LC v1",
       "stage": "fork",
       "percent": 0,
       "detail": "Fork kdt333/LiveContainer",
-      "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T09:42:43Z",
-      "state": "running"
-    },
-    {
-      "id": "lc-archive",
-      "name": "LC vaeann 仓封存",
-      "stage": "停用上游同步",
-      "percent": 0,
-      "detail": "正在停用 lc-upstream-watch 防止清理中途合并",
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T09:42:43Z",
       "state": "running"
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:42:43Z"
+  "updatedAt": "2026-12-15T09:42:48Z"
 }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.9.6-publish",
+      "name": "LCHome 3.9.6 发布",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.9.6 已发布：LCTweaks main+release lchome-3.9.6+_bak 通道均 3.9.6，SHA 一致，jsDelivr 已清缓存",
+      "startedAt": "2026-12-15T18:34:27Z",
+      "updatedAt": "2026-12-15T18:34:27Z",
+      "state": "done"
+    },
+    {
       "id": "lc-refork",
       "name": "LC重fork",
       "stage": "阻塞",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T17:31:59Z",
       "updatedAt": "2026-12-15T17:37:34Z",
       "state": "done"
-    },
-    {
-      "id": "lc-original-v9",
-      "name": "LC 3.8.15.9",
-      "stage": "publish",
-      "percent": 100,
-      "detail": "3.8.15.9 published+verified; pure 3501314B 2c30afc3, ss 22323872B 8d33ba9e; merged source synced",
-      "startedAt": "2026-12-15T17:01:03Z",
-      "updatedAt": "2026-12-15T17:26:24Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:22:27Z"
+  "updatedAt": "2026-12-15T18:34:27Z"
 }

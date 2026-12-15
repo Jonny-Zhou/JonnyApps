@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "mimicstore-0.3.30",
+      "name": "MimicStore 0.3.30",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "文件夹视觉轮：贴片几何修复+清透玻璃+图标morph",
+      "startedAt": "2026-12-15T08:29:51Z",
+      "updatedAt": "2026-12-15T08:29:51Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.48",
       "name": "zContainer 2.0.0.48",
       "stage": "发布",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T06:58:27Z",
       "updatedAt": "2026-12-15T07:03:08Z",
       "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.46",
-      "name": "zContainer 2.0.0.46",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证，顺序模型恢复完成",
-      "startedAt": "2026-12-15T06:47:41Z",
-      "updatedAt": "2026-12-15T06:56:39Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T08:00:45Z"
+  "updatedAt": "2026-12-15T08:29:51Z"
 }

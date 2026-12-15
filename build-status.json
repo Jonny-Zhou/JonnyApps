@@ -4,11 +4,11 @@
     {
       "id": "lctweaks-flatten",
       "name": "LCTweaks 扁平化",
-      "stage": "开始",
+      "stage": "迁移",
       "percent": 0,
-      "detail": "modules/LCHome 移至根目录",
+      "detail": "创建根目录 LCHome 并更新引用",
       "startedAt": "2026-12-15T18:59:20Z",
-      "updatedAt": "2026-12-15T18:59:20Z",
+      "updatedAt": "2026-12-15T18:59:57Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:59:20Z"
+  "updatedAt": "2026-12-15T18:59:57Z"
 }

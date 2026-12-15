@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v3",
+      "name": "LC 3.8.15.3",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "源兼容+缓存+内置源+仿液态玻璃",
+      "startedAt": "2026-12-15T12:26:32Z",
+      "updatedAt": "2026-12-15T12:26:32Z",
+      "state": "running"
+    },
+    {
       "id": "lc-source-compat-diag",
       "name": "LC 软件源兼容诊断",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T10:53:27Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-repo",
-      "name": "LCTweaks 模块仓",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "LCHome 3.4.8 已入仓并验证，桥接完成",
-      "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T10:49:42Z",
-      "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T12:25:50Z"
+  "updatedAt": "2026-12-15T12:26:32Z"
 }

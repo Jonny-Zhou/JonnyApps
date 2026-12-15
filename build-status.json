@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.6.1",
+      "name": "LCHome 3.6.1",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "磨砂玻璃重做已构建，正在发布 LCTweaks",
+      "startedAt": "2026-12-15T12:53:17Z",
+      "updatedAt": "2026-12-15T12:53:17Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.0",
       "name": "LCHome 3.6.0",
       "stage": "publish",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:02:09Z",
       "updatedAt": "2026-12-15T12:02:09Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.5.0",
-      "name": "LCHome 3.5.0",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布 LCTweaks 3.5.0，等真机逐步测试",
-      "startedAt": "2026-12-15T11:29:02Z",
-      "updatedAt": "2026-12-15T11:42:16Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:39:14Z"
+  "updatedAt": "2026-12-15T12:53:17Z"
 }

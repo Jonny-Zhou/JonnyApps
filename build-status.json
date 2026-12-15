@@ -4,12 +4,12 @@
     {
       "id": "lctweaks-flatten",
       "name": "LCTweaks 扁平化",
-      "stage": "验证",
-      "percent": 96,
-      "detail": "核对新路径、旧路径和通道版本",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "LCTweaks 与 _bak 已更新；LiveContainer lchome 分支待浏览器同步新地址",
       "startedAt": "2026-12-15T18:59:20Z",
-      "updatedAt": "2026-12-15T19:00:21Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T19:00:47Z",
+      "state": "done"
     },
     {
       "id": "lctweaks-readme",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T19:00:21Z"
+  "updatedAt": "2026-12-15T19:00:47Z"
 }

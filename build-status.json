@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.4.6",
       "name": "LCHome 3.4.6",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "display link 快路径 + 清除逻辑放宽",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "推送 lchome 分支",
       "startedAt": "2026-12-15T03:52:16Z",
-      "updatedAt": "2026-12-15T03:53:02Z",
+      "updatedAt": "2026-12-15T03:53:28Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T03:53:02Z"
+  "updatedAt": "2026-12-15T03:53:28Z"
 }

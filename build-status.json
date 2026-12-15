@@ -4,11 +4,11 @@
     {
       "id": "zc-2.0.0.47",
       "name": "zContainer 2.0.0.47",
-      "stage": "构建",
-      "percent": 45,
-      "detail": "移除小组件与多尺寸文件夹、统一动画，本地构建中",
+      "stage": "发布",
+      "percent": 75,
+      "detail": "构建与迁移测试通过，推送源码并发布",
       "startedAt": "2026-12-15T07:14:59Z",
-      "updatedAt": "2026-12-15T07:21:20Z",
+      "updatedAt": "2026-12-15T07:27:25Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:21:20Z"
+  "updatedAt": "2026-12-15T07:27:25Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.18",
       "name": "MimicStore 0.3.18",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "UIKit 窗口覆盖层",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "发布中",
       "startedAt": "2026-12-15T04:31:58Z",
-      "updatedAt": "2026-12-15T04:33:54Z",
+      "updatedAt": "2026-12-15T04:35:05Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:33:54Z"
+  "updatedAt": "2026-12-15T04:35:05Z"
 }

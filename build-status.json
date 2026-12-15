@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.6.0",
+      "name": "LCHome 3.6.0",
+      "stage": "publish",
+      "percent": 100,
+      "detail": "软件源模块网格+横屏加列+模拟玻璃+面板收高，已发布并验证 raw/jsDelivr/桥接",
+      "startedAt": "2026-12-15T12:29:14Z",
+      "updatedAt": "2026-12-15T12:39:14Z",
+      "state": "done"
+    },
+    {
       "id": "lc-original-v3",
       "name": "LC 3.8.15.3",
       "stage": "完成",
@@ -20,16 +30,6 @@
       "startedAt": "2026-12-15T12:26:54Z",
       "updatedAt": "2026-12-15T12:29:14Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.0",
-      "name": "LCHome 3.6.0",
-      "stage": "软件源网格",
-      "percent": 0,
-      "detail": "模块实现软件源页列表/网格 + 大源磁盘缓存",
-      "startedAt": "2026-12-15T12:29:14Z",
-      "updatedAt": "2026-12-15T12:29:14Z",
-      "state": "running"
     },
     {
       "id": "lc-source-compat-diag",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:39:00Z"
+  "updatedAt": "2026-12-15T12:39:14Z"
 }

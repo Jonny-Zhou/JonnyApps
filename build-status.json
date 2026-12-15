@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.5.2",
       "name": "LCHome 3.5.2",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "布局同步清除 + 后台快照保护，改代码中",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "推送 LCTweaks 并同步桥接",
       "startedAt": "2026-12-15T12:16:56Z",
-      "updatedAt": "2026-12-15T12:16:56Z",
+      "updatedAt": "2026-12-15T12:19:34Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:16:56Z"
+  "updatedAt": "2026-12-15T12:19:34Z"
 }

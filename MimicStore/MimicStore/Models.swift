@@ -1,10 +1,11 @@
 import Foundation
 import SwiftUI
 
-// MimicStore 0.3.21：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式 + 仿 iOS 设置。
+// MimicStore 0.3.26：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式 + 仿 iOS 设置。
 // 桌面操作遵循 iOS（ZC 为实现参照）：长按菜单进编辑、编辑内拖拽重排、
-// 减号徽章移除。文件夹功能已于 0.3.15 移除（Jonny：bug 太多）；
-// 0.3.14 遗留的文件夹在首次启动时解散，内含应用回到桌面空位。
+// 减号徽章移除。文件夹（1×1，iOS 27 行为）于 0.3.26 按 Jonny 要求
+// 加回：拖拽合并创建、打开展开、改名、拖出解散；0.3.14 遗留的
+// 旧格式文件夹仍在首次启动时解散（旧条目无 id 字段，与新格式区分）。
 
 enum DesktopMetrics {
     static let columns = 4
@@ -112,13 +113,25 @@ enum TestAppCatalog {
 
 struct DesktopItem: Codable, Identifiable, Equatable {
     var id: String
+    /// 应用条目的应用 id；文件夹条目为空串（成员见 folderApps）。
     var appID: String
+    /// 文件夹名称（仅文件夹条目有值，可改名持久化）。
+    var folderName: String?
+    /// 文件夹成员应用 id（有序）；nil 表示普通应用条目。
+    var folderApps: [String]?
 
+    var isFolder: Bool { folderApps != nil }
     var app: TestApp? { TestAppCatalog.app(appID) }
-    var displayName: String { app?.name ?? "" }
+    var displayName: String { folderName ?? app?.name ?? "" }
+    /// 条目包含的全部应用 id（文件夹为成员列表，应用为自身）。
+    var memberAppIDs: [String] { folderApps ?? [appID] }
 
     static func app(_ appID: String) -> DesktopItem {
         DesktopItem(id: "app:\(appID)", appID: appID)
+    }
+
+    static func folder(name: String, apps: [String]) -> DesktopItem {
+        DesktopItem(id: "folder:\(UUID().uuidString)", appID: "", folderName: name, folderApps: apps)
     }
 }
 
@@ -236,6 +249,16 @@ final class DesktopStore: ObservableObject {
 
     private func loadLayout() {
         let defaults = UserDefaults.standard
+        // 新格式优先：条目带 id 字段（含文件夹条目）。0.3.14 及更早的
+        // 旧条目无 id，解码新格式必失败，才落到旧迁移（解散旧文件夹）。
+        // 顺序不可换：旧解码会把新文件夹当旧文件夹解散。
+        if let data = defaults.data(forKey: Self.layoutKeyV2),
+           let saved = try? JSONDecoder().decode(SavedLayoutV2.self, from: data) {
+            adoptSavedLayout(saved)
+            ensureCatalogApps()
+            save()
+            return
+        }
         if let data = defaults.data(forKey: Self.layoutKeyV2),
            let saved = try? JSONDecoder().decode(LegacyLayoutV2.self, from: data) {
             migrateLegacyLayout(saved)
@@ -310,6 +333,31 @@ final class DesktopStore: ObservableObject {
         pages = newPages
     }
 
+    /// 采用新格式布局并消毒：目录外应用丢弃、重复应用只保留先出现的
+    /// 一份（含文件夹成员间去重）、空文件夹删除。位置一律不动。
+    private func adoptSavedLayout(_ saved: SavedLayoutV2) {
+        var seen = Set<String>()
+        func sanitize(_ item: DesktopItem?) -> DesktopItem? {
+            guard var item else { return nil }
+            if item.isFolder {
+                let members = (item.folderApps ?? []).filter {
+                    TestAppCatalog.contains($0) && !seen.contains($0)
+                }
+                guard !members.isEmpty else { return nil }
+                members.forEach { seen.insert($0) }
+                item.folderApps = members
+                if item.folderName == nil { item.folderName = "文件夹" }
+                return item
+            }
+            guard TestAppCatalog.contains(item.appID), !seen.contains(item.appID) else { return nil }
+            seen.insert(item.appID)
+            return item
+        }
+        dock = Self.normalizedDock(saved.dock.map(sanitize))
+        pages = saved.pages.map { Self.normalizedPage($0.map(sanitize)) }
+        if pages.isEmpty { pages = [Self.emptyPage()] }
+    }
+
     /// 旧条目转应用条目：文件夹与目录外应用返回 nil（文件夹另行解散）。
     private static func legacyApp(_ item: LegacyDesktopItem?) -> DesktopItem? {
         guard let appID = item?.appID, TestAppCatalog.contains(appID) else { return nil }
@@ -334,7 +382,7 @@ final class DesktopStore: ObservableObject {
     private func ensureCatalogApps() {
         var present = Set<String>()
         for item in dock.compactMap({ $0 }) + pages.flatMap({ $0.compactMap { $0 } }) {
-            present.insert(item.appID)
+            present.formUnion(item.memberAppIDs)
         }
         var changed = false
         for app in TestAppCatalog.all where !present.contains(app.id) && !removedAppIDs.contains(app.id) {
@@ -513,10 +561,152 @@ final class DesktopStore: ObservableObject {
         save()
     }
 
+    // MARK: 文件夹（1×1，iOS 27 行为）
+
+    /// 按 id 查条目（已提交布局）。
+    func item(id: String) -> DesktopItem? {
+        for item in dock.compactMap({ $0 }) + pages.flatMap({ $0.compactMap { $0 } }) where item.id == id {
+            return item
+        }
+        return nil
+    }
+
+    /// 合并预览：把拖动中的应用条目并入目标条目（目标为应用则新建
+    /// 文件夹，为文件夹则追加成员）。目标槽位不变，拖动条目从原位
+    /// 摘下。拖动条目含文件夹时拒绝（文件夹不能并入文件夹，iOS 同款）。
+    /// 返回合并后预览与结果文件夹条目（供自动打开）。
+    static func merging(dragged: [DesktopItem], onto targetID: String,
+                        in preview: LayoutPreview) -> (preview: LayoutPreview, folder: DesktopItem)? {
+        guard !dragged.isEmpty, dragged.allSatisfy({ !$0.isFolder }) else { return nil }
+        var result = removing(dragged, from: preview)
+        // 在摘下后的布局里定位目标（目标不可能是被拖条目自身）。
+        func locate(_ id: String) -> (target: DropTarget, item: DesktopItem)? {
+            for i in result.dock.indices where result.dock[i]?.id == id {
+                return (.dock(i), result.dock[i]!)
+            }
+            for p in result.pages.indices {
+                for s in result.pages[p].indices where result.pages[p][s]?.id == id {
+                    return (.page(p, s), result.pages[p][s]!)
+                }
+            }
+            return nil
+        }
+        guard let located = locate(targetID) else { return nil }
+        var members = located.item.memberAppIDs
+        for item in dragged where !members.contains(item.appID) {
+            members.append(item.appID)
+        }
+        let folder: DesktopItem
+        if located.item.isFolder {
+            folder = DesktopItem(id: located.item.id, appID: "",
+                                 folderName: located.item.folderName ?? "文件夹", folderApps: members)
+        } else {
+            folder = DesktopItem.folder(name: suggestedFolderName(for: members), apps: members)
+        }
+        switch located.target {
+        case .dock(let i): result.dock[i] = folder
+        case .page(let p, let s): result.pages[p][s] = folder
+        }
+        return (result, folder)
+    }
+
+    /// 文件夹改名（空名回退「文件夹」）。
+    func renameFolder(id: String, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updateItem(id: id) { $0.folderName = trimmed.isEmpty ? "文件夹" : trimmed }
+    }
+
+    /// 设置文件夹成员顺序（文件夹内重排）；成员为空则解散文件夹。
+    func setFolderApps(id: String, apps: [String]) {
+        let members = apps.filter(TestAppCatalog.contains)
+        if members.isEmpty {
+            commit(Self.removing([DesktopItem(id: id, appID: "")], from: currentPreview))
+            return
+        }
+        updateItem(id: id) { $0.folderApps = members }
+    }
+
+    /// 把应用移出文件夹回到桌面：优先文件夹所在页空位，找不到依次
+    /// 向后找页、全满加页。文件夹变空则解散（槽位腾空）。返回是否解散。
+    @discardableResult
+    func removeAppFromFolder(appID: String, folderID: String) -> Bool {
+        guard let folder = item(id: folderID), folder.isFolder,
+              (folder.folderApps ?? []).contains(appID) else { return false }
+        let folderPage: Int
+        if case .page(let page, _) = slot(of: folder) ?? .page(0, 0) { folderPage = page } else { folderPage = 0 }
+        let members = (folder.folderApps ?? []).filter { $0 != appID }
+        if members.isEmpty {
+            commit(Self.removing([folder], from: currentPreview))
+        } else {
+            updateItem(id: folderID) { $0.folderApps = members }
+        }
+        Self.placeInFreeSlot(appID, pages: &pages, fromPage: folderPage)
+        save()
+        return members.isEmpty
+    }
+
+    /// 拖出文件夹的桌面拖拽被取消时恢复：应用从桌面摘下放回文件夹
+    /// 原位置；文件夹已解散则按快照在原槽位重建。
+    func restoreFolderApp(appID: String, folderBefore: DesktopItem, at target: DropTarget) {
+        commit(Self.removing([DesktopItem.app(appID)], from: currentPreview))
+        if item(id: folderBefore.id) != nil {
+            updateItem(id: folderBefore.id) { $0.folderApps = folderBefore.folderApps }
+            return
+        }
+        switch target {
+        case .dock(let i) where dock.indices.contains(i) && dock[i] == nil:
+            dock[i] = folderBefore
+        case .page(let p, let s) where pages.indices.contains(p) && pages[p].indices.contains(s) && pages[p][s] == nil:
+            pages[p][s] = folderBefore
+        default:
+            // 原槽位被占：退而把成员逐个放回桌面空位，不丢应用。
+            for member in folderBefore.memberAppIDs {
+                Self.placeInFreeSlot(member, pages: &pages, fromPage: 0)
+            }
+        }
+        save()
+    }
+
+    /// 就地更新已提交布局中的条目并保存。
+    private func updateItem(id: String, _ mutate: (inout DesktopItem) -> Void) {
+        for i in dock.indices where dock[i]?.id == id {
+            mutate(&dock[i]!)
+            save()
+            return
+        }
+        for p in pages.indices {
+            for s in pages[p].indices where pages[p][s]?.id == id {
+                mutate(&pages[p][s]!)
+                save()
+                return
+            }
+        }
+    }
+
+    /// iOS 同款按类别建议文件夹名：成员同类用类名，混合用「文件夹」。
+    static func suggestedFolderName(for appIDs: [String]) -> String {
+        let categories: [String: String] = [
+            "wechat": "社交", "qq": "社交", "weibo": "社交", "xiaohongshu": "社交",
+            "taobao": "购物", "pinduoduo": "购物", "jd": "购物", "xianyu": "购物", "dewu": "购物",
+            "douyin": "视频", "bilibili": "视频", "kuaishou": "视频", "iqiyi": "视频", "tencentvideo": "视频",
+            "meituan": "美食", "eleme": "美食",
+            "amap": "出行", "didi": "出行", "rail12306": "出行", "maps": "出行",
+            "netease": "音乐", "qqmusic": "音乐", "music": "音乐",
+            "alipay": "财务",
+            "settings": "工具", "files": "工具", "appstore": "工具", "notes": "工具",
+            "reminders": "工具", "calendar": "工具", "clock": "工具", "weather": "工具",
+            "photos": "工具", "camera": "工具", "doubao": "工具", "muse": "工具",
+        ]
+        let names = Set(appIDs.compactMap { categories[$0] })
+        return names.count == 1 ? names.first! : "文件夹"
+    }
+
     // MARK: 移除 / 添加
 
     /// 从主屏幕移除应用（减号徽章/菜单）：摘下并记入移除名单。
+    /// 文件夹无减号徽章（iOS 同款：空文件夹自动解散），此处拒绝。
     func removeFromDesktop(_ item: DesktopItem) {
+        guard !item.isFolder else { return }
         commit(Self.removing([item], from: currentPreview))
         removedAppIDs.insert(item.appID)
     }

@@ -366,7 +366,10 @@ enum EditDesign {
     static let folderTitleGap = 26.67
     static let folderTitleOverhang = 4.5
     static let folderShortScreenMargin = 16.0
-    static let folderDim = 0.3
+    /// 文件夹背景变暗：0.3.30 由 0.3 提到 0.42——iOS 27
+    /// 打开文件夹时桌面压得更暗、面板玻璃更清透，磨砂感
+    /// 主要来自背景层而非面板本身发白。
+    static let folderDim = 0.42
     static let folderPageDotSize = 7.0
     static let folderPageDotSpacing = 8.0
     static let folderPageDotDimming = 0.35
@@ -764,6 +767,12 @@ struct DesktopView: View {
     @State private var folderSourceFrame: CGRect?
     @State private var folderClosing = false
     @State private var folderCloseWork: DispatchWorkItem?
+    /// 文件夹是否已落定：落定前图标由 morph 层绘制（自贴片
+    /// 迷你位连续长到面板位），落定后面板图标接管（ZC
+    /// HomeFolderContent/HomeFolderZoom 同款交接，0.3.30）。
+    @State private var folderSettled = false
+    @State private var folderSettleWork: DispatchWorkItem?
+    @State private var folderSettleBackstopWork: DispatchWorkItem?
     @State private var folderPage: Int? = 0
     /// 文件夹面板渲染的成员快照（打开时取、内部操作时同步；
     /// 拖出交接期间冻结，使被拖应用的格子手势不中断）。
@@ -922,9 +931,12 @@ struct DesktopView: View {
     }
 
     private var desktopScaleFactor: CGFloat {
-        // 文件夹展开时桌面同样后退（iOS 同款），与应用缩放取较大进度。
+        // 文件夹展开时桌面同样后退（iOS 同款），与应用缩放取
+        // 较大进度；走帧领先曲线与面板帧同步（0.3.30）。
         let progress = max(zoomProgress, folderProgress)
-        return store.zoomAnimationEnabled ? 1 - (1 - AppZoomAnimation.desktopScale) * progress : 1
+        return store.zoomAnimationEnabled
+            ? 1 - (1 - AppZoomAnimation.desktopScale) * AppZoomAnimation.frameProgress(progress)
+            : 1
     }
 
     // MARK: 桌面组（壁纸 + 分页 + Dock + 胶囊）
@@ -2508,6 +2520,7 @@ struct DesktopView: View {
         // 排队工作项也不得在文件夹打开后触发（0.3.29）。
         cancelPressTracking(reason: "folder-open")
         folderCloseWork?.cancel(); folderCloseWork = nil
+        folderSettled = false
         openedFolderID = item.id
         folderDisplayApps = item.folderApps ?? []
         folderSourceFrame = iconFrames[item.id]
@@ -2523,9 +2536,11 @@ struct DesktopView: View {
                 guard openedFolderID == item.id else { return }
                 folderSourceFrame = iconFrames[item.id]
                 withAnimation(AppZoomAnimation.openSpring) { folderProgress = 1 }
+                scheduleFolderSettleSnap()
             }
         } else {
             withAnimation(AppZoomAnimation.openSpring) { folderProgress = 1 }
+            scheduleFolderSettleSnap()
         }
         MimicDragLog.write("folder open id=\(item.id) name=\(item.displayName) apps=\(folderDisplayApps.count) editing=\(editing)")
         if rename {
@@ -2537,6 +2552,11 @@ struct DesktopView: View {
         guard openedFolderID != nil, !folderClosing else { return }
         if let folderID = openedFolderID { finishFolderRename(folderID: folderID) }
         folderClosing = true
+        // 关闭即交回 morph 层：面板图标隐去，图标沿同一组
+        // 插值缩回贴片迷你位（0.3.30）。
+        folderSettled = false
+        folderSettleWork?.cancel(); folderSettleWork = nil
+        folderSettleBackstopWork?.cancel(); folderSettleBackstopWork = nil
         dismissLongPressMenu(reason: "folder-close")
         withAnimation(AppZoomAnimation.closeSpring) { folderProgress = 0 }
         folderCloseWork?.cancel()
@@ -2551,6 +2571,40 @@ struct DesktopView: View {
         folderCloseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.closeUnmountDelay, execute: work)
         MimicDragLog.write("folder close id=\(openedFolderID ?? "nil")")
+    }
+
+    /// 落定吸附（与应用缩放同一时刻表）：弹簧近到位时把
+    /// 进度钉到 1 并交棒面板图标，兜底吸附防中断 overtaken。
+    private func scheduleFolderSettleSnap() {
+        folderSettleWork?.cancel()
+        folderSettleBackstopWork?.cancel()
+        let snap = DispatchWorkItem {
+            guard openedFolderID != nil, !folderClosing else { return }
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                folderProgress = 1
+                folderSettled = true
+            }
+            MimicDragLog.write("folder settled")
+        }
+        folderSettleWork = snap
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay, execute: snap)
+        let backstop = DispatchWorkItem {
+            guard openedFolderID != nil, !folderClosing, folderProgress > 0.9 else { return }
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                folderProgress = 1
+                folderSettled = true
+            }
+            MimicDragLog.write("folder settled backstop")
+        }
+        folderSettleBackstopWork = backstop
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + AppZoomAnimation.settleDelay + AppZoomAnimation.settleBackstopDelay,
+            execute: backstop
+        )
     }
 
     /// 文件夹面板几何（ZC HomeFolderMetrics 原样移植，0.3.29）：
@@ -2658,10 +2712,16 @@ struct DesktopView: View {
         let q = AppZoomAnimation.frameProgress(p)
         let frame = Self.lerpRect(tile, panel, q)
         let radius = Self.lerp(tile.width * AppZoomAnimation.iconCornerRatio, metrics.cornerRadius, q)
-        let contentOpacity = Self.fade(p, from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd)
+        let contentFade = Self.fade(p, from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd)
+        // 名称在展开后段淡入并轻微上滑落位（iOS 同款时序）；
+        // 页点在落定附近淡入（见 folderPanelContent）。
+        let titleFade = Self.fade(p, from: 0.62, to: 0.95)
+        // 落定前图标由 morph 层绘制、面板图标隐去；落定后
+        // 面板接管（ZC HomeFolderContent 同款交接，0.3.30）。
+        let showsPanel = folderSettled && !folderClosing
         return ZStack(alignment: .topLeading) {
-            // 背景：桌面毛玻璃模糊 + 变暗 0.3（ZC HomeFolderContent
-            // 同款），点按关闭。
+            // 背景：桌面毛玻璃模糊 + 变暗（0.3.30 加深到
+            // 0.42，面板玻璃本身保持清透），点按关闭。
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay(Color.black.opacity(EditDesign.folderDim))
@@ -2670,18 +2730,35 @@ struct DesktopView: View {
                 .onTapGesture { if !folderHandoff { closeFolder() } }
             // 名称：面板上方大字（ZC HomeFolderTitle 同款位置）。
             folderTitle(metrics: metrics, layout: layout)
-                .opacity(contentOpacity)
+                .opacity(titleFade)
+                .offset(y: (1 - titleFade) * 12)
             // 面板玻璃：自贴片帧展开到面板帧（与应用缩放同一
-            // 动画语言），材质与贴片同一 FolderGlassBackground。
-            FolderGlassBackground(cornerRadius: radius)
+            // 动画语言），材质与贴片同一 FolderGlassBackground；
+            // 边缘镜面高光随展开淡入（iOS 27 清透玻璃的轮廓光）。
+            Color.clear
                 .frame(width: frame.width, height: frame.height)
+                .background { FolderGlassBackground(cornerRadius: radius) }
+                .overlay {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+                        .opacity(Double(q))
+                }
                 .position(x: frame.midX, y: frame.midY)
                 .allowsHitTesting(false)
             folderPanelContent(metrics: metrics, layout: layout)
                 .frame(width: panel.width, height: panel.height)
-                .opacity(contentOpacity)
+                .opacity(showsPanel ? 1 : 0)
+                .animation(nil, value: showsPanel)
                 .clipShape(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous))
                 .position(x: panel.midX, y: panel.midY)
+                // 落定前不接手势；文件夹内拖拽中始终保留
+                // （拖出交接的格子手势活在面板里）。
+                .allowsHitTesting(showsPanel || folderDrag != nil)
+            // morph 层：图标自贴片迷你位连续长到面板位，
+            // 关闭时原路缩回（见 folderMorphLayer）。
+            folderMorphLayer(metrics: metrics, layout: layout, tile: tile, q: q, contentFade: contentFade)
+                .opacity(showsPanel ? 0 : 1)
+                .animation(nil, value: showsPanel)
             if let fd = folderDrag, let app = TestAppCatalog.app(fd.appID) {
                 TestAppIcon(app: app, size: metrics.iconSize, shadow: false, folderStyle: true, live: false)
                     .scaleEffect(EditDesign.liftedScale)
@@ -2692,6 +2769,54 @@ struct DesktopView: View {
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .opacity(folderHandoff ? 0 : 1)
+    }
+
+    /// 文件夹图标 morph 层（ZC HomeFolderZoom 同款机制，
+    /// 0.3.30）：展开/收起期间，每个成员图标沿帧领先曲线
+    /// 自贴片上的迷你位（FolderThumbnailLayout，与贴片渲染
+    /// 同一几何源）连续移动并放大到面板格位，名称在内容
+    /// 淡入段显现；贴片上没露出的成员（序号 ≥9）自贴片
+    /// 中心淡入放大。落定后面板图标在同一位置接管。
+    private func folderMorphLayer(metrics: FolderPanelMetrics, layout: HomeLayout,
+                                  tile: CGRect, q: CGFloat, contentFade: Double) -> some View {
+        let apps = folderWorkingApps
+        let page = min(max(folderPage ?? 0, 0), max(folderPageCount - 1, 0))
+        let pageApps = Array(apps.dropFirst(page * EditDesign.folderAppsPerPage).prefix(EditDesign.folderAppsPerPage))
+        let thumb = FolderThumbnailLayout(tileSize: tile.width)
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(pageApps.enumerated()), id: \.element) { localIndex, appID in
+                let globalIndex = page * EditDesign.folderAppsPerPage + localIndex
+                let start = thumb.placement(at: globalIndex)
+                let startCenter = CGPoint(x: tile.minX + start.center.x, y: tile.minY + start.center.y)
+                let endCenter = metrics.iconCenter(at: localIndex)
+                let center = CGPoint(
+                    x: Self.lerp(startCenter.x, endCenter.x, q),
+                    y: Self.lerp(startCenter.y, endCenter.y, q)
+                )
+                let scale = Self.lerp(start.size / metrics.iconSize, 1, q)
+                let app = TestAppCatalog.app(appID)
+                VStack(spacing: EditDesign.folderLabelSpacing) {
+                    if let app {
+                        TestAppIcon(app: app, size: metrics.iconSize, shadow: false, folderStyle: true, live: false)
+                    }
+                    Text(app?.name ?? "")
+                        .font(.system(size: EditDesign.folderLabelFontSize, weight: .medium))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.45), radius: 2, y: 0.5)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(height: EditDesign.folderLabelLineHeight)
+                        .opacity(contentFade)
+                }
+                .frame(width: metrics.cellWidth, height: metrics.cellHeight, alignment: .top)
+                .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: metrics.iconSize / 2 / metrics.cellHeight))
+                .opacity(folderDrag?.appID == appID ? 0 : start.opacity + (1 - start.opacity) * contentFade)
+                .position(x: center.x, y: center.y - metrics.iconSize / 2 + metrics.cellHeight / 2)
+            }
+        }
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// 文件夹名称（ZC HomeFolderTitle 原样移植）：非编辑时
@@ -2854,6 +2979,9 @@ struct DesktopView: View {
         MimicDragLog.write("folder open app=\(appID)")
         // 文件夹即时收起，应用缩放自文件夹内图标位置接管（iOS 同款）。
         folderCloseWork?.cancel(); folderCloseWork = nil
+        folderSettleWork?.cancel(); folderSettleWork = nil
+        folderSettleBackstopWork?.cancel(); folderSettleBackstopWork = nil
+        folderSettled = false
         openedFolderID = nil
         folderProgress = 0
         folderDisplayApps = []
@@ -3195,6 +3323,10 @@ struct JiggleMotion: Equatable {
 /// UIGlassEffect clear——编辑抖动时玻璃随贴片整块倾斜（SwiftUI
 /// glassEffect 按倾斜后的外接矩形绘制，会随倾斜胀缩）；低版本
 /// ultraThinMaterial + 浅色描边。贴片与打开面板共用同一材质。
+/// 0.3.30：玻璃一律以 background 形式垫在内容之下（ZC 同款
+/// 结构），不再与迷你图标做 ZStack 同级兄弟——同级时玻璃的
+/// 背景采样把迷你图标放大成模糊色块垫在图标后面（Jonny
+/// 2026-12-15 真机截图：贴片内图标色块巨大且溢出）。
 struct FolderGlassBackground: View {
     let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
@@ -3207,7 +3339,7 @@ struct FolderGlassBackground: View {
                 .fill(.ultraThinMaterial)
                 .overlay {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.75)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
                 }
         }
     }
@@ -3227,6 +3359,7 @@ private struct FolderGlassView: UIViewRepresentable, Animatable {
     func makeUIView(context: Context) -> UIVisualEffectView {
         let view = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
         view.isUserInteractionEnabled = false
+        view.clipsToBounds = true
         return view
     }
 
@@ -3236,10 +3369,52 @@ private struct FolderGlassView: UIViewRepresentable, Animatable {
     }
 }
 
+/// 贴片迷你网格几何（贴片渲染与打开 morph 共用同一几何源，
+/// 0.3.30）：3×3、前 9 个成员，迷你边长 = 贴片边长 ×13/68、
+/// 间距 = 边长 ×3/68（ZC folderMini 的 iOS 实测比例），网格
+/// 在贴片内居中；序号 ≥9 的成员贴片上不露出，morph 时自
+/// 贴片中心淡入（opacity 0、尺寸同迷你）。
+struct FolderThumbnailLayout {
+    struct Placement {
+        let center: CGPoint
+        let size: Double
+        let opacity: Double
+    }
+
+    let miniSize: Double
+    let tileCenter: CGPoint
+    private let origin: CGPoint
+    private let step: Double
+
+    init(tileSize: Double) {
+        let side = max(tileSize, 1)
+        miniSize = side * 13 / 68
+        let gap = side * 3 / 68
+        step = miniSize + gap
+        let gridSide = miniSize * 3 + gap * 2
+        origin = CGPoint(x: (side - gridSide) / 2 + miniSize / 2,
+                         y: (side - gridSide) / 2 + miniSize / 2)
+        tileCenter = CGPoint(x: side / 2, y: side / 2)
+    }
+
+    func placement(at index: Int) -> Placement {
+        guard index < 9 else {
+            return Placement(center: tileCenter, size: miniSize, opacity: 0)
+        }
+        return Placement(
+            center: CGPoint(x: origin.x + Double(index % 3) * step,
+                            y: origin.y + Double(index / 3) * step),
+            size: miniSize,
+            opacity: 1
+        )
+    }
+}
+
 /// 文件夹贴片：与应用图标同尺寸同圆角的玻璃方块，内嵌前 9 个
-/// 成员的 3×3 迷你图标网格（iOS 27 同款；迷你尺寸与间距取 ZC
-/// HomeDesign.folderMini 的 iOS 实测值：68pt 图标上 13pt+3pt，
-/// 更大图标等比放大）。网格居中，空位留空、布局恒定不跳。
+/// 成员的 3×3 迷你图标网格（iOS 27 同款）。迷你图标按
+/// FolderThumbnailLayout 的贴片相对坐标定位，玻璃垫在内容
+/// 之下（background），整体按贴片圆角裁剪——网格/Dock/
+/// 长按预览/编辑抖动/合并武装/拾起各路径几何一致。
 struct FolderTileView: View {
     /// 前 9 个成员应用 id（不足补空位）。
     let appIDs: [String]
@@ -3247,32 +3422,20 @@ struct FolderTileView: View {
 
     var body: some View {
         let radius = size * AppZoomAnimation.iconCornerRatio
-        let scale = max(size / 68, 1)
-        let mini = 13 * scale
-        let gap = 3 * scale
-        return ZStack {
-            FolderGlassBackground(cornerRadius: radius)
-            VStack(spacing: gap) {
-                ForEach(0..<3, id: \.self) { row in
-                    HStack(spacing: gap) {
-                        ForEach(0..<3, id: \.self) { column in
-                            miniIcon(index: row * 3 + column, size: mini)
-                        }
-                    }
+        let layout = FolderThumbnailLayout(tileSize: size)
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(appIDs.prefix(9).enumerated()), id: \.offset) { index, appID in
+                if let app = TestAppCatalog.app(appID) {
+                    let placement = layout.placement(at: index)
+                    TestAppIcon(app: app, size: placement.size, shadow: false, live: false)
+                        .position(placement.center)
                 }
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: .topLeading)
+        .background { FolderGlassBackground(cornerRadius: radius) }
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
-    }
-
-    @ViewBuilder
-    private func miniIcon(index: Int, size: Double) -> some View {
-        if appIDs.indices.contains(index), let app = TestAppCatalog.app(appIDs[index]) {
-            TestAppIcon(app: app, size: size, shadow: false, live: false)
-        } else {
-            Color.clear.frame(width: size, height: size)
-        }
     }
 }
 

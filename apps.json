@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.3",
-      "versionDate": "2026-12-15T12:45:10Z",
-      "versionDescription": "原版 LiveContainer 3.8.15.3。\n\n软件源兼容：91Sign 与聚合自签源可正常加载（逐应用故障隔离、无 bundleIdentifier 的应用合成稳定 ID 列出、锁定应用显示锁定徽标）；请求自动携带本机 UDID（从签名描述文件读取，管理源页可手动填写），已绑解锁码的设备可直接下载安装。源缓存优化：后台解码、哈希比对跳过重复解码、30 分钟内免重复拉取，大源打开不再卡顿。热门软件合集预置为内置源。全局改用仿液态玻璃（标签栏、导航栏、Dock、网页浮层），滚动更流畅。",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.3/LiveContainer.ipa",
+      "version": "3.8.15.4",
+      "versionDate": "2026-12-15T13:05:02Z",
+      "versionDescription": "磨砂玻璃重做：设置页分组卡片恢复磨砂面板，文字对比度修复；仿玻璃材质升级。",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.4/LiveContainer.ipa",
       "localizedDescription": "原版 LiveContainer 3.8.15.3。\n\n软件源兼容：91Sign 与聚合自签源可正常加载（逐应用故障隔离、无 bundleIdentifier 的应用合成稳定 ID 列出、锁定应用显示锁定徽标）；请求自动携带本机 UDID（从签名描述文件读取，管理源页可手动填写），已绑解锁码的设备可直接下载安装。源缓存优化：后台解码、哈希比对跳过重复解码、30 分钟内免重复拉取，大源打开不再卡顿。热门软件合集预置为内置源。全局改用仿液态玻璃（标签栏、导航栏、Dock、网页浮层），滚动更流畅。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3132182,
+      "size": 3151535,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -362,6 +362,15 @@
         }
       },
       "versions": [
+        {
+          "version": "3.8.15.4",
+          "date": "2026-12-15T13:05:02Z",
+          "localizedDescription": "磨砂玻璃重做：设置页分组卡片恢复磨砂面板，文字对比度修复；仿玻璃材质升级。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.4/LiveContainer.ipa",
+          "size": 3151535,
+          "commit": "e80558d",
+          "headline": "软件源兼容 91/聚合源、内置热门软件合集、仿液态玻璃"
+        },
         {
           "version": "3.8.15.3",
           "date": "2026-12-15T12:45:10Z",

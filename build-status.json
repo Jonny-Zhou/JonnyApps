@@ -5,10 +5,10 @@
       "id": "lc-new-v1",
       "name": "LC 3.8.15.1",
       "stage": "准备中",
-      "percent": 5,
-      "detail": "梳理移植范围：汉化/瘦身/源兼容/缓存",
+      "percent": 20,
+      "detail": "源兼容/缓存/图标缓存已移植，汉化与发布准备并行中",
       "startedAt": "2026-12-15T19:22:31Z",
-      "updatedAt": "2026-12-15T19:22:31Z",
+      "updatedAt": "2026-12-15T19:27:35Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T19:22:31Z"
+  "updatedAt": "2026-12-15T19:27:35Z"
 }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v9",
+      "name": "LC 3.8.15.9",
+      "stage": "publish",
+      "percent": 100,
+      "detail": "3.8.15.9 published+verified; pure 3501314B 2c30afc3, ss 22323872B 8d33ba9e; merged source synced",
+      "startedAt": "2026-12-15T17:01:03Z",
+      "updatedAt": "2026-12-15T17:26:24Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-3.6.7",
       "name": "LCHome 3.6.7",
       "stage": "完成",
@@ -10,16 +20,6 @@
       "startedAt": "2026-12-15T16:56:32Z",
       "updatedAt": "2026-12-15T17:13:31Z",
       "state": "done"
-    },
-    {
-      "id": "lc-original-v9",
-      "name": "LC 3.8.15.9",
-      "stage": "构建",
-      "percent": 0,
-      "detail": "代码完成，本地构建中",
-      "startedAt": "2026-12-15T17:01:03Z",
-      "updatedAt": "2026-12-15T17:01:03Z",
-      "state": "running"
     },
     {
       "id": "lchome-3.6.6",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T17:13:31Z"
+  "updatedAt": "2026-12-15T17:26:24Z"
 }

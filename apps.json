@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.7",
+      "version": "3.8.15.8",
       "versionDate": "2026-12-15T14:53:52Z",
-      "versionDescription": "修复源详情打开卡死：展开大源改为懒加载增量渲染（此前非懒加载列表会把上万行全部建出来堵死主线程）；展开去动画、行文本解码期预计算；新增源性能日志 Documents/LCSourcePerf.log",
+      "versionDescription": "选择面板深色玻璃质感、排序跟随应用页；显示模式双页同步（列表×1/×2、网格×3/4/5），源页新增排序（默认/最近更新）；快捷栏图标双击切换小窗，小窗默认更小、客体裁剪与拖动缩放修复；卡片切换器标题全亮、快捷栏隐藏；91源显示名为「91Sign自签源」。",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.7/LiveContainer.ipa",
       "localizedDescription": "修复四页顶部遮罩（恢复原版导航栏）；多任务补齐 ZC 应用选择器、后台卡片、分屏与小窗（拖动吸附/收纳）；点状态栏时间唤醒红绿灯修复并全程记日志",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3266545,
+      "size": 3326962,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -362,6 +362,13 @@
         }
       },
       "versions": [
+        {
+          "version": "3.8.15.8",
+          "date": "2026-12-15T15:38:47Z",
+          "localizedDescription": "选择面板深色玻璃质感、排序跟随应用页；显示模式双页同步（列表×1/×2、网格×3/4/5），源页新增排序（默认/最近更新）；快捷栏图标双击切换小窗，小窗默认更小、客体裁剪与拖动缩放修复；卡片切换器标题全亮、快捷栏隐藏；91源显示名为「91Sign自签源」。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.8/LiveContainer.ipa",
+          "size": 3326962
+        },
         {
           "version": "3.8.15.7",
           "date": "2026-12-15T14:53:52Z",

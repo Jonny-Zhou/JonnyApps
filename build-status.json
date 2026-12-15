@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.49",
+      "name": "ZC 2.0.0.49 快照遮罩",
+      "stage": "编写",
+      "percent": 10,
+      "detail": "",
+      "startedAt": "2026-12-15T09:09:28Z",
+      "updatedAt": "2026-12-15T09:09:28Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.30",
       "name": "MimicStore 0.3.30",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T07:11:26Z",
       "updatedAt": "2026-12-15T07:13:03Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.24",
-      "name": "MimicStore 0.3.24",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证：菜单去模糊、包体 7.9MB→2.8MB",
-      "startedAt": "2026-12-15T06:58:27Z",
-      "updatedAt": "2026-12-15T07:03:08Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T08:32:40Z"
+  "updatedAt": "2026-12-15T09:09:28Z"
 }

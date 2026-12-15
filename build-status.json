@@ -4,12 +4,12 @@
     {
       "id": "mimicstore-0.3.30",
       "name": "MimicStore 0.3.30",
-      "stage": "发布",
-      "percent": 80,
-      "detail": "构建完成，推送发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-15T08:29:51Z",
-      "updatedAt": "2026-12-15T08:31:55Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T08:32:40Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.48",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T08:31:55Z"
+  "updatedAt": "2026-12-15T08:32:40Z"
 }

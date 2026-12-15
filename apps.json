@@ -82,11 +82,19 @@
     {
       "bundleIdentifier": "com.jonny.mimicstore",
       "developerName": "Jonny",
-      "localizedDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
+      "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
       "tintColor": "#5AC8FA",
       "screenshotURLs": [],
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.3.23",
+          "date": "2026-12-15T06:49:14Z",
+          "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 7932274,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "0.3.22",
           "date": "2026-12-15T06:39:10Z",
@@ -218,11 +226,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.22",
-      "versionDate": "2026-12-15T06:39:10Z",
+      "version": "0.3.23",
+      "versionDate": "2026-12-15T06:49:14Z",
       "versionDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 4081213,
+      "size": 7932274,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

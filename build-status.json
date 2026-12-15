@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.4.9",
       "name": "LCHome 3.4.9",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "dylib 验证通过，推送 LCTweaks",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已适配原版 LC 并发布 LCTweaks，等真机验证",
       "startedAt": "2026-12-15T11:15:29Z",
-      "updatedAt": "2026-12-15T11:17:00Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T11:18:30Z",
+      "state": "done"
     },
     {
       "id": "lc-original-v1",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T11:17:00Z"
+  "updatedAt": "2026-12-15T11:18:30Z"
 }

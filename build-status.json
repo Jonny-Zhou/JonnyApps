@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.5.3",
+      "name": "LCHome 3.5.3",
+      "stage": "赋值时清除",
+      "percent": 0,
+      "detail": "设置页快速滑动：背景清除提前到赋值/cell 物化时",
+      "startedAt": "2026-12-15T12:26:54Z",
+      "updatedAt": "2026-12-15T12:26:54Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v3",
       "name": "LC 3.8.15.3",
       "stage": "编译",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T11:15:29Z",
       "updatedAt": "2026-12-15T11:18:30Z",
       "state": "done"
-    },
-    {
-      "id": "lc-original-v1",
-      "name": "原版 LC v1",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.8.15.1 已发布：源与 IPA 验证通过",
-      "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T10:53:27Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T12:26:32Z"
+  "updatedAt": "2026-12-15T12:26:54Z"
 }

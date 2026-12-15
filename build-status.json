@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.6.9",
       "name": "LCHome 3.6.9",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "发布完成，验证各更新通道",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "重新开发版已发布：壁纸/动画/设置/锁竖屏，raw/release/桥接/固定镜像均验 3.6.9",
       "startedAt": "2026-12-15T17:31:59Z",
-      "updatedAt": "2026-12-15T17:37:04Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T17:37:34Z",
+      "state": "done"
     },
     {
       "id": "lc-original-v9",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T17:37:04Z"
+  "updatedAt": "2026-12-15T17:37:34Z"
 }

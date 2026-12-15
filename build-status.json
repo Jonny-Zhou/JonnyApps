@@ -5,11 +5,11 @@
       "id": "mimicstore-0.3.23",
       "name": "MimicStore 0.3.23",
       "stage": "准备中",
-      "percent": 70,
-      "detail": "推送源码与发布",
+      "percent": 100,
+      "detail": "已发布并验证",
       "startedAt": "2026-12-15T06:48:18Z",
-      "updatedAt": "2026-12-15T06:51:18Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T06:52:32Z",
+      "state": "done"
     },
     {
       "id": "zc-2.0.0.46",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:51:18Z"
+  "updatedAt": "2026-12-15T06:52:32Z"
 }

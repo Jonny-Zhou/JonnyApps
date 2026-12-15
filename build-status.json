@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.6.6",
       "name": "LCHome 3.6.6",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "多通道版本与 SHA 回读验证",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.6.6 已发布：列数记忆/设置精简夜间/顶底照原版/搜索下拉。raw/release/commit固定/桥接均验 3.6.6，cdn分支缓存卡3.6.4、fastly/gcore陈旧（检查器判stale）",
       "startedAt": "2026-12-15T16:03:50Z",
-      "updatedAt": "2026-12-15T16:08:10Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T16:09:41Z",
+      "state": "done"
     },
     {
       "id": "lc-original-v8",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T16:08:10Z"
+  "updatedAt": "2026-12-15T16:09:41Z"
 }

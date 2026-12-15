@@ -4,12 +4,12 @@
     {
       "id": "zc-2.0.0.47",
       "name": "zContainer 2.0.0.47",
-      "stage": "发布",
-      "percent": 75,
-      "detail": "构建与迁移测试通过，推送源码并发布",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并验证，待真机测试",
       "startedAt": "2026-12-15T07:14:59Z",
-      "updatedAt": "2026-12-15T07:27:25Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T07:30:06Z",
+      "state": "done"
     },
     {
       "id": "mimicstore-0.3.25",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:27:25Z"
+  "updatedAt": "2026-12-15T07:30:06Z"
 }

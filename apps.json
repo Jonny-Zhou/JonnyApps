@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.1",
-      "versionDate": "2026-12-15T19:31:58Z",
-      "versionDescription": "原版 LiveContainer 新线首版：简体中文补齐，91Sign 与聚合自签源兼容（UDID 解锁），源缓存与图标缓存，内置热门软件合集，SideStore 默认源指向本仓。",
+      "version": "3.8.15.2",
+      "versionDate": "2026-12-15T20:24:42Z",
+      "versionDescription": "91Sign 源显示名精简为「91Sign官方源」；聚合自签源的公告/证书/二次认证等垃圾条目不再出现在列表里。",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "原版 LiveContainer 新线首版：简体中文补齐，91Sign 与聚合自签源兼容（UDID 解锁），源缓存与图标缓存，内置热门软件合集，SideStore 默认源指向本仓。",
+      "localizedDescription": "91Sign 源显示名精简为「91Sign官方源」；聚合自签源的公告/证书/二次认证等垃圾条目不再出现在列表里。",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3167214,
+      "size": 3167368,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,10 +357,19 @@
       },
       "versions": [
         {
+          "version": "3.8.15.2",
+          "date": "2026-12-15T20:24:42Z",
+          "localizedDescription": "91Sign 源显示名精简为「91Sign官方源」；聚合自签源的公告/证书/二次认证等垃圾条目不再出现在列表里。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "size": 3167368,
+          "commit": "1fccff8",
+          "headline": "91 源显示名精简、聚合源垃圾条目过滤"
+        },
+        {
           "version": "3.8.15.1",
           "date": "2026-12-15T19:31:58Z",
           "localizedDescription": "原版 LiveContainer 新线首版：简体中文补齐，91Sign 与聚合自签源兼容（UDID 解锁），源缓存与图标缓存，内置热门软件合集，SideStore 默认源指向本仓。",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.1/LiveContainer.ipa",
           "size": 3167214,
           "commit": "6ed65c8",
           "headline": "汉化补齐、源兼容（91/聚合 UDID）、源缓存与图标缓存、内置热门源"
@@ -371,10 +380,19 @@
           "track": "nightly",
           "releases": [
             {
+              "version": "3.8.15.2",
+              "date": "2026-12-15T20:24:42Z",
+              "localizedDescription": "91Sign 源显示名精简为「91Sign官方源」；聚合自签源的公告/证书/二次认证等垃圾条目不再出现在列表里。",
+              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+              "size": 3167368,
+              "commit": "1fccff8",
+              "headline": "91 源显示名精简、聚合源垃圾条目过滤"
+            },
+            {
               "version": "3.8.15.1",
               "date": "2026-12-15T19:31:58Z",
               "localizedDescription": "原版 LiveContainer 新线首版：简体中文补齐，91Sign 与聚合自签源兼容（UDID 解锁），源缓存与图标缓存，内置热门软件合集，SideStore 默认源指向本仓。",
-              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.1/LiveContainer.ipa",
               "size": 3167214,
               "commit": "6ed65c8",
               "headline": "汉化补齐、源兼容（91/聚合 UDID）、源缓存与图标缓存、内置热门源"
@@ -382,8 +400,8 @@
           ]
         }
       ],
-      "commit": "6ed65c8",
-      "headline": "汉化补齐、源兼容（91/聚合 UDID）、源缓存与图标缓存、内置热门源"
+      "commit": "1fccff8",
+      "headline": "91 源显示名精简、聚合源垃圾条目过滤"
     },
     {
       "bundleIdentifier": "app.reiko.zcontainer",

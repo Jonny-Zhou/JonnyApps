@@ -4,12 +4,12 @@
     {
       "id": "lc-original-v8",
       "name": "LC 3.8.15.8",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "构建完成，推送源码并发布",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并远端验证，合并源已同步.8",
       "startedAt": "2026-12-15T15:10:19Z",
-      "updatedAt": "2026-12-15T15:34:14Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T15:55:29Z",
+      "state": "done"
     },
     {
       "id": "lchome-3.6.5",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T15:34:14Z"
+  "updatedAt": "2026-12-15T15:55:29Z"
 }

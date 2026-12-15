@@ -4,12 +4,12 @@
     {
       "id": "lc-3.8.15.117",
       "name": "LC 3.8.15.117",
-      "stage": "验证",
-      "percent": 96,
-      "detail": "云端构建成功，验证源中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-15T04:32:18Z",
-      "updatedAt": "2026-12-15T04:37:05Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T04:37:33Z",
+      "state": "done"
     },
     {
       "id": "mimicstore-0.3.18",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:37:05Z"
+  "updatedAt": "2026-12-15T04:37:33Z"
 }

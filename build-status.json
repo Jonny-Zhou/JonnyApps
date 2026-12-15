@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-repo",
+      "name": "LCTweaks 模块仓",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "LCHome 3.4.8 已入仓并验证，桥接完成",
+      "startedAt": "2026-12-15T09:47:23Z",
+      "updatedAt": "2026-12-15T10:49:42Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v1",
       "name": "原版 LC 3.8.15.1",
       "stage": "发布受阻",
@@ -20,16 +30,6 @@
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T09:55:53Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-repo",
-      "name": "LCTweaks 模块仓",
-      "stage": "failed",
-      "percent": 0,
-      "detail": "",
-      "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T09:53:53Z",
-      "state": "running"
     },
     {
       "id": "zc-2.0.0.50",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:49:36Z"
+  "updatedAt": "2026-12-15T10:49:42Z"
 }

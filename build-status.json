@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.16",
       "name": "MimicStore 0.3.16",
-      "stage": "验证",
-      "percent": 96,
-      "detail": "回下载校验发布包与源",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "并入重置排序与 iOS 角标，重新编译",
       "startedAt": "2026-12-15T04:09:34Z",
-      "updatedAt": "2026-12-15T04:11:24Z",
+      "updatedAt": "2026-12-15T04:12:36Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:11:24Z"
+  "updatedAt": "2026-12-15T04:12:36Z"
 }

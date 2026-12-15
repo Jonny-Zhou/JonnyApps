@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.22",
       "name": "MimicStore 0.3.22",
-      "stage": "编译",
-      "percent": 20,
-      "detail": "左侧条结构修复 + 长按转编辑拖动",
+      "stage": "发布",
+      "percent": 70,
+      "detail": "推送源码与发布包",
       "startedAt": "2026-12-15T06:38:27Z",
-      "updatedAt": "2026-12-15T06:38:27Z",
+      "updatedAt": "2026-12-15T06:40:12Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:38:27Z"
+  "updatedAt": "2026-12-15T06:40:12Z"
 }

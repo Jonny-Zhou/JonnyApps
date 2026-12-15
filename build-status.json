@@ -3,13 +3,13 @@
   "builds": [
     {
       "id": "lc-original-v1",
-      "name": "原版 LC v1",
-      "stage": "publish",
+      "name": "原版 LC 3.8.15.1",
+      "stage": "发布受阻",
       "percent": 0,
-      "detail": "IPA+JSON就绪，发布卡在fork创建（需Jonny网页操作）",
+      "detail": "PAT 未授权新仓（403 Resource not accessible），等 Jonny 给令牌加上新 LiveContainer 仓；产物与提交已备好",
       "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T10:07:49Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T10:30:05Z",
+      "state": "failed"
     },
     {
       "id": "lc-archive",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:07:49Z"
+  "updatedAt": "2026-12-15T10:30:05Z"
 }

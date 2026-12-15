@@ -2,7 +2,12 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-// 桌面（0.3.25）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.31）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 0.3.31：实时液态玻璃（UIGlassEffect/glassEffect 逐帧采样折射）
+// 全部换成模拟液态玻璃——壁纸预渲染模糊快照 + 静态色调渐变 +
+// 镜面边缘高光，玻璃面只贴静态纹理，抖动/morph/翻页时不再逐帧
+// 采样背景（Jonny 真机反馈掉帧）。文件夹打开背景与长按菜单背景
+// 改用打开瞬间捕获的桌面模糊快照。
 // 0.3.25：长按菜单行参数对齐编辑模式左上「编辑」系统菜单
 // （字号 14pt、行高 36pt、符号 15pt），两菜单同一设计语言。
 // 0.3.24：长按菜单背景按真 iOS 主屏幕菜单改：桌面保持清晰
@@ -281,9 +286,13 @@ struct WindowSafeAreaProbe: UIViewRepresentable {
     final class ProbeView: UIView {
         var onInsetsChange: ((EdgeInsets) -> Void)?
         private var lastReported: EdgeInsets?
+        /// 常驻窗口弱引用（0.3.31）：模拟玻璃捕获桌面快照用，
+        /// 不依赖应用缩放覆盖层的探针是否存在。
+        static weak var currentWindow: UIWindow?
 
         func report() {
             guard let window else { return }
+            Self.currentWindow = window
             let i = window.safeAreaInsets
             let insets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
             guard lastReported != insets else { return }
@@ -791,6 +800,14 @@ struct DesktopView: View {
     /// 窗口真实安全区（WindowSafeAreaProbe 上报）；nil 时回退 geo。
     /// 只在 insets 真实变化时更新，布局不翻转。
     @State private var windowSafeArea: EdgeInsets?
+    /// 模拟玻璃的壁纸模糊快照（0.3.31）：壁纸/外观/尺寸变化时
+    /// 预渲染一次，文件夹贴片、Dock、胶囊按自身帧裁切贴用。
+    @State private var glassBackdrop: SimulatedGlassBackdrop?
+    /// 文件夹打开背景：打开瞬间捕获的桌面模糊快照（静态纹理，
+    /// morph 期间只做缩放/淡入，不再实时模糊整屏）。
+    @State private var folderBackdrop: SimulatedGlassBackdrop?
+    /// 长按菜单卡背景：菜单出现瞬间捕获的桌面模糊快照。
+    @State private var menuBackdrop: SimulatedGlassBackdrop?
     @Environment(\.colorScheme) private var colorScheme
 
     static let rootSpace = "DesktopRoot"
@@ -854,6 +871,16 @@ struct DesktopView: View {
             // 点菜单「编辑壁纸」实际调不出来。
             .photosPicker(isPresented: $showWallpaperPicker, selection: $wallpaperPickerItem, matching: .images)
             .coordinateSpace(.named(Self.rootSpace))
+            // 模拟玻璃壁纸快照注入环境：各玻璃面按自身帧裁切。
+            .environment(\.simulatedGlassBackdrop, glassBackdrop)
+            .task(id: GlassBackdropKey(
+                wallpaperID: store.wallpaperImage.map { ObjectIdentifier($0) },
+                width: Int(geo.size.width.rounded()),
+                height: Int(geo.size.height.rounded()),
+                dark: colorScheme == .dark
+            )) {
+                await refreshGlassBackdrop(size: geo.size)
+            }
             .onPreferenceChange(IconFramePreferenceKey.self) { iconFrames = $0 }
             .onChange(of: shownPageCount) { _, count in
                 if let page = currentPage, page >= count { currentPage = count - 1 }
@@ -950,6 +977,45 @@ struct DesktopView: View {
         }
         .scaleEffect(desktopScaleFactor)
         .allowsHitTesting(openedApp == nil)
+    }
+
+    // MARK: 模拟玻璃快照（0.3.31）
+
+    /// 壁纸模糊快照的刷新键：壁纸图、外观、窗口尺寸任一变化即重渲染。
+    private struct GlassBackdropKey: Equatable {
+        let wallpaperID: ObjectIdentifier?
+        let width: Int
+        let height: Int
+        let dark: Bool
+    }
+
+    /// 预渲染壁纸模糊快照（后台渲染，只在键变化时跑一次）。
+    private func refreshGlassBackdrop(size: CGSize) async {
+        guard size.width > 0, size.height > 0 else { return }
+        let source = store.wallpaperImage ?? WallpaperImageProvider.defaultImage
+        guard let source else { return }
+        let dark = colorScheme == .dark
+        let rendered = await Task.detached(priority: .userInitiated) {
+            SimulatedGlassRenderer.blurredWallpaper(source: source, size: size, dark: dark)
+        }.value
+        guard !Task.isCancelled, let rendered else { return }
+        glassBackdrop = SimulatedGlassBackdrop(image: rendered, size: size)
+    }
+
+    /// 捕获当前窗口画面并降采样模糊（文件夹打开背景、菜单卡
+    /// 背景用）：0.5px/pt 渲染 + 高斯模糊，静态纹理后续只做
+    /// 变换，不再逐帧采样。捕获失败返回 nil，玻璃面回退纯色调。
+    private func captureBlurredDesktopBackdrop(blurRadius: CGFloat) -> SimulatedGlassBackdrop? {
+        guard let window = WindowSafeAreaProbe.ProbeView.currentWindow ?? zoomProbeStore.view?.window else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 0.5
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: window.bounds.size, format: format)
+        let snapshot = renderer.image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        guard let blurred = SimulatedGlassRenderer.blurred(snapshot, radius: blurRadius, saturation: 1.08) else { return nil }
+        return SimulatedGlassBackdrop(image: blurred, size: window.bounds.size)
     }
 
     private var wallpaper: some View {
@@ -1442,7 +1508,7 @@ struct DesktopView: View {
                 }
                 .padding(.vertical, 8)
                 .frame(width: cardWidth)
-                .modifier(ContextMenuGlass())
+                .modifier(ContextMenuGlass(backdrop: menuBackdrop ?? glassBackdrop))
                 .scaleEffect(menuVisible ? 1 : 0.82, anchor: anchor)
                 .opacity(menuVisible ? 1 : 0)
                 .position(x: cardX, y: cardY)
@@ -1565,6 +1631,8 @@ struct DesktopView: View {
         guard pressActive, pressItemID == itemID, !editing, openedApp == nil, openedFolderID == nil else { return }
         guard let resolved = resolveDragItem(itemID) else { return }
         menuDismissWork?.cancel(); menuDismissWork = nil
+        // 菜单卡模拟玻璃背景：菜单出现前捕获桌面模糊快照。
+        menuBackdrop = captureBlurredDesktopBackdrop(blurRadius: 7)
         menuContext = resolved.item.isFolder ? .folderTile : .desktop
         longPressMenuItem = resolved.item
         longPressMenuFrame = iconFrames[itemID] ?? CGRect(
@@ -2520,6 +2588,9 @@ struct DesktopView: View {
         // 排队工作项也不得在文件夹打开后触发（0.3.29）。
         cancelPressTracking(reason: "folder-open")
         folderCloseWork?.cancel(); folderCloseWork = nil
+        // 打开前捕获桌面模糊快照作背景（0.3.31 模拟玻璃）：
+        // 覆盖层出现后窗口画面已含覆盖层，必须先捕获。
+        folderBackdrop = captureBlurredDesktopBackdrop(blurRadius: 9)
         folderSettled = false
         openedFolderID = item.id
         folderDisplayApps = item.folderApps ?? []
@@ -2567,6 +2638,7 @@ struct DesktopView: View {
             folderDisplayApps = []
             folderRenaming = false
             folderNameFocused = false
+            folderBackdrop = nil
         }
         folderCloseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.closeUnmountDelay, execute: work)
@@ -2720,14 +2792,24 @@ struct DesktopView: View {
         // 面板接管（ZC HomeFolderContent 同款交接，0.3.30）。
         let showsPanel = folderSettled && !folderClosing
         return ZStack(alignment: .topLeading) {
-            // 背景：桌面毛玻璃模糊 + 变暗（0.3.30 加深到
-            // 0.42，面板玻璃本身保持清透），点按关闭。
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.black.opacity(EditDesign.folderDim))
-                .opacity(Double(p))
-                .contentShape(Rectangle())
-                .onTapGesture { if !folderHandoff { closeFolder() } }
+            // 背景：打开瞬间捕获的桌面模糊快照 + 变暗（0.3.31
+            // 模拟玻璃：静态纹理随桌面同步后退缩放，不再实时
+            // 模糊整屏；0.3.30 变暗 0.42 保留），点按关闭。
+            Group {
+                if let backdrop = folderBackdrop ?? glassBackdrop {
+                    Image(uiImage: backdrop.image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color.black
+                }
+            }
+            .frame(width: layout.size.width, height: layout.size.height)
+            .scaleEffect(desktopScaleFactor)
+            .overlay(Color.black.opacity(EditDesign.folderDim))
+            .opacity(Double(p))
+            .contentShape(Rectangle())
+            .onTapGesture { if !folderHandoff { closeFolder() } }
             // 名称：面板上方大字（ZC HomeFolderTitle 同款位置）。
             folderTitle(metrics: metrics, layout: layout)
                 .opacity(titleFade)
@@ -2737,7 +2819,7 @@ struct DesktopView: View {
             // 边缘镜面高光随展开淡入（iOS 27 清透玻璃的轮廓光）。
             Color.clear
                 .frame(width: frame.width, height: frame.height)
-                .background { FolderGlassBackground(cornerRadius: radius) }
+                .background { FolderGlassBackground(cornerRadius: radius, backdrop: folderBackdrop) }
                 .overlay {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
@@ -2839,7 +2921,7 @@ struct DesktopView: View {
                     .padding(.leading, metrics.titleLeading - metrics.panel.minX)
                     .padding(.trailing, EditDesign.folderNameFieldPadding + EditDesign.folderNameClearSize)
                     .padding(.vertical, EditDesign.folderNameFieldVerticalPadding)
-                    .background { FolderGlassBackground(cornerRadius: EditDesign.folderNameFieldCornerRadius) }
+                    .background { FolderGlassBackground(cornerRadius: EditDesign.folderNameFieldCornerRadius, backdrop: folderBackdrop) }
                     .overlay(alignment: .trailing) {
                         if !name.isEmpty {
                             Button("清除文件夹名称", systemImage: "xmark.circle.fill") {
@@ -3026,6 +3108,7 @@ struct DesktopView: View {
         guard pressActive, pressItemID == "folderapp:\(appID)", !editing, !folderClosing,
               let folderID = openedFolderID else { return }
         menuDismissWork?.cancel(); menuDismissWork = nil
+        menuBackdrop = captureBlurredDesktopBackdrop(blurRadius: 7)
         menuContext = .folderApp(folderID: folderID)
         longPressMenuItem = DesktopItem.app(appID)
         longPressMenuFrame = iconFrames["folderapp:\(appID)"] ?? CGRect(
@@ -3319,54 +3402,194 @@ struct JiggleMotion: Equatable {
 
 // MARK: - 文件夹贴片（iOS 27 同款：液态玻璃贴片 + 3×3 迷你图标）
 
-/// 文件夹玻璃（ZC HomeFolderGlass 同款实现）：iOS 26+ 用 UIKit
-/// UIGlassEffect clear——编辑抖动时玻璃随贴片整块倾斜（SwiftUI
-/// glassEffect 按倾斜后的外接矩形绘制，会随倾斜胀缩）；低版本
-/// ultraThinMaterial + 浅色描边。贴片与打开面板共用同一材质。
-/// 0.3.30：玻璃一律以 background 形式垫在内容之下（ZC 同款
-/// 结构），不再与迷你图标做 ZStack 同级兄弟——同级时玻璃的
-/// 背景采样把迷你图标放大成模糊色块垫在图标后面（Jonny
-/// 2026-12-15 真机截图：贴片内图标色块巨大且溢出）。
+/// 文件夹玻璃（0.3.31 起为模拟液态玻璃）：贴片与打开面板
+/// 共用同一模拟材质。玻璃一律以 background 形式垫在内容
+/// 之下（0.3.30 结构保留：同级 ZStack 时实时玻璃的背景
+/// 采样曾把迷你图标放大成模糊色块）。
 struct FolderGlassBackground: View {
     let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
+    /// 面板/改名框传文件夹桌面快照；贴片不传，走环境壁纸快照。
+    var backdrop: SimulatedGlassBackdrop? = nil
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            FolderGlassView(cornerRadius: cornerRadius, isDark: colorScheme == .dark)
-        } else {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
-                }
-        }
+        SimulatedGlassBackground(cornerRadius: cornerRadius, style: .clear, backdropOverride: backdrop)
     }
 }
 
-/// UIKit 清透液态玻璃，圆角可动画（面板自贴片展开时圆角插值）。
-@available(iOS 26.0, *)
-private struct FolderGlassView: UIViewRepresentable, Animatable {
+// MARK: - 模拟液态玻璃（0.3.31：静态快照纹理 + 色调渐变 + 镜面高光）
+
+/// 模拟玻璃的背景快照：预渲染模糊图 + 其对应的屏幕尺寸
+/// （pt）。玻璃面按自身在 rootSpace 中的帧裁切对应区域，
+/// 动画时只变换静态纹理，不再逐帧采样/折射背景。
+struct SimulatedGlassBackdrop {
+    let image: UIImage
+    let size: CGSize
+}
+
+private struct SimulatedGlassBackdropKey: EnvironmentKey {
+    static let defaultValue: SimulatedGlassBackdrop? = nil
+}
+
+extension EnvironmentValues {
+    var simulatedGlassBackdrop: SimulatedGlassBackdrop? {
+        get { self[SimulatedGlassBackdropKey.self] }
+        set { self[SimulatedGlassBackdropKey.self] = newValue }
+    }
+}
+
+enum SimulatedGlassStyle {
+    /// 清透玻璃：文件夹贴片/面板、编辑胶囊（原 UIGlassEffect clear）。
+    case clear
+    /// 菜单卡：原 glassEffect regular，色调更实以保证文字可读。
+    case regular
+    /// Dock 与页点/搜索胶囊（原 clear + 白 0.12 tint）。
+    case dock
+    /// 无快照的材质面（设置搜索栏）：半实色调模拟磨砂。
+    case material
+}
+
+/// 模拟液态玻璃背景：裁切预渲染模糊快照 + 顶部更亮的色调
+/// 渐变 + 左上更强的镜面边缘高光 + 底部内阴影。无快照时
+/// 回退半透明色调（首帧快照未就绪的极短窗口）。
+struct SimulatedGlassBackground: View {
     var cornerRadius: CGFloat
-    let isDark: Bool
+    var capsule = false
+    var style: SimulatedGlassStyle = .clear
+    var backdropOverride: SimulatedGlassBackdrop? = nil
 
-    var animatableData: CGFloat {
-        get { cornerRadius }
-        set { cornerRadius = newValue }
+    @Environment(\.simulatedGlassBackdrop) private var environmentBackdrop
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var dark: Bool { colorScheme == .dark }
+    private var backdrop: SimulatedGlassBackdrop? { backdropOverride ?? environmentBackdrop }
+
+    var body: some View {
+        GeometryReader { geo in
+            let radius = capsule ? min(geo.size.width, geo.size.height) / 2 : cornerRadius
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            let frame = geo.frame(in: .named(DesktopView.rootSpace))
+            ZStack(alignment: .topLeading) {
+                if style != .material, let backdrop {
+                    Image(uiImage: backdrop.image)
+                        .resizable()
+                        .frame(width: backdrop.size.width, height: backdrop.size.height)
+                        .position(
+                            x: backdrop.size.width / 2 - frame.minX,
+                            y: backdrop.size.height / 2 - frame.minY
+                        )
+                }
+                shape.fill(tintGradient)
+                // 底部内阴影：下缘轻微压暗，模拟玻璃厚度。
+                shape.fill(
+                    LinearGradient(
+                        colors: [.clear, .clear, Color.black.opacity(dark ? 0.10 : 0.06)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+                // 镜面边缘高光：左上最亮、右下转暗（液态玻璃轮廓光）。
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(dark ? 0.42 : 0.62),
+                            Color.white.opacity(0.16),
+                            Color.black.opacity(dark ? 0.18 : 0.08),
+                        ],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.75
+                )
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .clipShape(shape)
+            // 静态纹理栅格化：抖动/morph 时整块变换，不重绘内容。
+            .drawingGroup(opaque: false)
+        }
+        .allowsHitTesting(false)
     }
 
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
-        view.isUserInteractionEnabled = false
-        view.clipsToBounds = true
-        return view
+    private var tintGradient: LinearGradient {
+        let colors: [Color]
+        switch style {
+        case .clear:
+            colors = dark
+                ? [Color.white.opacity(0.12), Color.white.opacity(0.05), Color.black.opacity(0.05)]
+                : [Color.white.opacity(0.20), Color.white.opacity(0.08), Color.white.opacity(0.03)]
+        case .regular:
+            colors = dark
+                ? [Color.black.opacity(0.34), Color.black.opacity(0.42), Color.black.opacity(0.48)]
+                : [Color.white.opacity(0.50), Color.white.opacity(0.42), Color.white.opacity(0.36)]
+        case .dock:
+            colors = dark
+                ? [Color.white.opacity(0.10), Color.white.opacity(0.05), Color.black.opacity(0.04)]
+                : [Color.white.opacity(0.18), Color.white.opacity(0.10), Color.white.opacity(0.05)]
+        case .material:
+            colors = dark
+                ? [Color.black.opacity(0.58), Color.black.opacity(0.66)]
+                : [Color.white.opacity(0.82), Color.white.opacity(0.74)]
+        }
+        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// 模拟玻璃快照渲染（CoreImage，一次性预渲染）：壁纸按
+/// 屏幕尺寸 aspect-fill 裁切、提饱和、深色时压黑 0.22
+/// （与壁纸层深色遮罩一致），再高斯模糊。
+enum SimulatedGlassRenderer {
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    static func blurredWallpaper(source: UIImage, size: CGSize, dark: Bool) -> UIImage? {
+        guard let cg = source.cgImage else { return nil }
+        let scale: CGFloat = 1.5
+        let target = CGSize(width: size.width * scale, height: size.height * scale)
+        var image = CIImage(cgImage: cg)
+        // aspect-fill：等比放大到覆盖目标，再居中裁切。
+        let fillScale = max(target.width / image.extent.width, target.height / image.extent.height)
+        image = image.transformed(by: CGAffineTransform(scaleX: fillScale, y: fillScale))
+        let crop = CGRect(
+            x: (image.extent.width - target.width) / 2,
+            y: (image.extent.height - target.height) / 2,
+            width: target.width, height: target.height
+        )
+        image = image.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+        if dark {
+            let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.22)).cropped(to: image.extent)
+            image = black.composited(over: image)
+        }
+        image = image.applyingFilter("CIColorControls", parameters: [
+            kCIInputSaturationKey: 1.16,
+            kCIInputBrightnessKey: 0.01,
+            kCIInputContrastKey: 1.03,
+        ])
+        return renderBlurred(image, radius: 15, outputSize: target, scale: scale)
     }
 
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {
-        view.cornerConfiguration = .corners(radius: .fixed(cornerRadius))
-        view.overrideUserInterfaceStyle = isDark ? .dark : .light
+    static func blurred(_ source: UIImage, radius: CGFloat, saturation: CGFloat) -> UIImage? {
+        guard let cg = source.cgImage else { return nil }
+        var image = CIImage(cgImage: cg)
+        image = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: saturation])
+        return renderBlurred(image, radius: radius, outputSize: image.extent.size, scale: source.scale)
     }
+
+    private static func renderBlurred(_ image: CIImage, radius: CGFloat, outputSize: CGSize, scale: CGFloat) -> UIImage? {
+        // 先钳制边缘再模糊，避免四边透出透明衰减带。
+        let clamped = image.clampedToExtent()
+        let blurred = clamped.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
+            .cropped(to: CGRect(origin: .zero, size: outputSize))
+        guard let cg = context.createCGImage(blurred, from: blurred.extent) else { return nil }
+        return UIImage(cgImage: cg, scale: scale, orientation: .up)
+    }
+}
+
+/// 默认壁纸图（只加载一次；0.3.31 前 DefaultWallpaperView
+/// 每次 body 求值都读文件解码，顺带修掉）。
+enum WallpaperImageProvider {
+    static let defaultImage: UIImage? = {
+        if let path = Bundle.main.path(forResource: "DefaultWallpaper", ofType: "jpg"),
+           let image = UIImage(contentsOfFile: path) {
+            return image
+        }
+        return UIImage(named: "DefaultWallpaper")
+    }()
 }
 
 /// 贴片迷你网格几何（贴片渲染与打开 morph 共用同一几何源，
@@ -3513,16 +3736,17 @@ struct EditCapsule: View {
 
 // MARK: - 长按菜单玻璃（iOS 27 系统 contextMenu 材质克隆）
 
-/// 菜单卡材质：Liquid Glass（iOS 26+ 用 glassEffect regular，
-/// 系统菜单同款磨砂+镜面），连续圆角 24，顶部镜面高光描边，
-/// 柔和投影。浅/深外观由材质自动适配。
+/// 菜单卡材质：模拟液态玻璃 regular（0.3.31：菜单出现瞬间
+/// 捕获的桌面模糊快照裁切 + 色调渐变），连续圆角 24，顶部
+/// 镜面高光描边，柔和投影。浅/深外观由色调适配。
 struct ContextMenuGlass: ViewModifier {
+    var backdrop: SimulatedGlassBackdrop? = nil
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return content
-            .modifier(ContextMenuGlassBase(shape: shape))
+            .background { SimulatedGlassBackground(cornerRadius: 24, style: .regular, backdropOverride: backdrop) }
             .overlay {
                 // 顶部镜面高光：上亮下透的描边渐变（玻璃边缘光）。
                 shape.strokeBorder(
@@ -3539,17 +3763,6 @@ struct ContextMenuGlass: ViewModifier {
     }
 }
 
-private struct ContextMenuGlassBase: ViewModifier {
-    let shape: RoundedRectangle
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
-        } else {
-            content.background(.regularMaterial, in: shape)
-        }
-    }
-}
-
 /// 菜单行按压态：系统同款整行高亮（浅色压黑 6%、深色压白 10%）。
 struct ContextMenuRowButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
@@ -3563,19 +3776,11 @@ struct ContextMenuRowButtonStyle: ButtonStyle {
 }
 
 struct EditCapsuleGlass: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(
-                colorScheme == .dark ? .clear.interactive() : .clear.tint(Color.white.opacity(0.12)).interactive(),
-                in: .capsule
-            )
-        } else {
-            content.background {
-                Capsule().fill(Color(white: 0.067))
-                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color(white: 0.42), Color(white: 0.12), Color(white: 0.24)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-            }
+        // 模拟清透玻璃（壁纸快照裁切）；按压高亮由 EditCapsule
+        // 的 hoverEffect 提供，不再需要 glassEffect 的 interactive。
+        content.background {
+            SimulatedGlassBackground(cornerRadius: 0, capsule: true, style: .clear)
         }
     }
 }
@@ -3598,27 +3803,11 @@ struct StatusBarSchemeModifier: ViewModifier {
 struct DockGlass: ViewModifier {
     let cornerRadius: Double
     var capsule = false
-    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            if capsule {
-                content.glassEffect(colorScheme == .dark ? .clear : .clear.tint(Color.white.opacity(0.12)), in: .capsule)
-            } else {
-                content.glassEffect(colorScheme == .dark ? .clear : .clear.tint(Color.white.opacity(0.12)), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            }
-        } else {
-            content.background {
-                Group {
-                    if capsule {
-                        Capsule().fill(Color(white: 0.067))
-                            .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color(white: 0.42), Color(white: 0.12), Color(white: 0.24)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                    } else {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Color(white: 0.067))
-                            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(LinearGradient(colors: [Color(white: 0.42), Color(white: 0.12), Color(white: 0.24)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                    }
-                }
-            }
+        // 模拟玻璃（壁纸快照裁切）：Dock、页点胶囊、搜索胶囊共用。
+        content.background {
+            SimulatedGlassBackground(cornerRadius: cornerRadius, capsule: capsule, style: .dock)
         }
     }
 }
@@ -3627,9 +3816,9 @@ struct DockGlass: ViewModifier {
 
 struct DefaultWallpaperView: View {
     var body: some View {
-        // 优先读包内散装 jpg（本地构建不依赖 Assets.car 解码），没有再走资产目录。
-        if let path = Bundle.main.path(forResource: "DefaultWallpaper", ofType: "jpg"),
-           let image = UIImage(contentsOfFile: path) {
+        // 包内散装 jpg 优先（本地构建不依赖 Assets.car 解码），
+        // 图片只加载一次（WallpaperImageProvider）。
+        if let image = WallpaperImageProvider.defaultImage {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()

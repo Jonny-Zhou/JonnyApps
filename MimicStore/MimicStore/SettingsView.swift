@@ -144,8 +144,9 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+        // 模拟玻璃材质面（0.3.31）：半实色调 + 镜面高光，不再
+        // 实时模糊下方滚动列表。
+        .background { SimulatedGlassBackground(cornerRadius: 0, capsule: true, style: .material) }
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .padding(.horizontal, 24)
         .padding(.bottom, 10)

@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.8",
-      "versionDate": "2026-12-15T14:53:52Z",
-      "versionDescription": "选择面板深色玻璃质感、排序跟随应用页；显示模式双页同步（列表×1/×2、网格×3/4/5），源页新增排序（默认/最近更新）；快捷栏图标双击切换小窗，小窗默认更小、客体裁剪与拖动缩放修复；卡片切换器标题全亮、快捷栏隐藏；91源显示名为「91Sign自签源」。",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.7/LiveContainer.ipa",
+      "version": "3.8.15.9",
+      "versionDate": "2026-12-15T17:23:43Z",
+      "versionDescription": "源界面重构：软件/更新/下载三页签，源标签、可见排序、列表模式、跨源去重、全部更新与忽略此次更新、下载记录与全部删除，搜索移到底部；App 页双击图标进设置、网格显示版本、列表×2 去启动按钮；小窗可拖动、内容等比缩放、缩放手柄恢复弧形；选择面板恢复上一版外观；图标去边框去镀膜、源图标磁盘缓存（50MB 上限）；切换器进应用去弹跳；App 页底部留白避开标签栏。",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.9/LiveContainer.ipa",
       "localizedDescription": "修复四页顶部遮罩（恢复原版导航栏）；多任务补齐 ZC 应用选择器、后台卡片、分屏与小窗（拖动吸附/收纳）；点状态栏时间唤醒红绿灯修复并全程记日志",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3326962,
+      "size": 3501314,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -363,6 +363,13 @@
         }
       },
       "versions": [
+        {
+          "version": "3.8.15.9",
+          "date": "2026-12-15T17:23:43Z",
+          "localizedDescription": "源界面重构：软件/更新/下载三页签，源标签、可见排序、列表模式、跨源去重、全部更新与忽略此次更新、下载记录与全部删除，搜索移到底部；App 页双击图标进设置、网格显示版本、列表×2 去启动按钮；小窗可拖动、内容等比缩放、缩放手柄恢复弧形；选择面板恢复上一版外观；图标去边框去镀膜、源图标磁盘缓存（50MB 上限）；切换器进应用去弹跳；App 页底部留白避开标签栏。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.9/LiveContainer.ipa",
+          "size": 3501314
+        },
         {
           "version": "3.8.15.8",
           "date": "2026-12-15T15:38:47Z",

@@ -4,12 +4,12 @@
     {
       "id": "lcd-065",
       "name": "LCDesktop 0.6.5",
-      "stage": "publishing",
-      "percent": 0,
-      "detail": "构建完成，推送与发布中",
+      "stage": "done",
+      "percent": 100,
+      "detail": "已发布并验证全部通道，待真机测试",
       "startedAt": "2026-12-15T22:25:09Z",
-      "updatedAt": "2026-12-15T22:33:20Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T22:34:04Z",
+      "state": "done"
     },
     {
       "id": "lcdesktop-0.1.8",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T22:33:20Z"
+  "updatedAt": "2026-12-15T22:34:04Z"
 }

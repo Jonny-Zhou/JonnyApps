@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "zc-2.0.0.46",
+      "name": "zContainer 2.0.0.46",
+      "stage": "本地构建",
+      "percent": 35,
+      "detail": "顺序模型已落地，编译验证中",
+      "startedAt": "2026-12-15T06:47:41Z",
+      "updatedAt": "2026-12-15T06:48:38Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.23",
       "name": "MimicStore 0.3.23",
       "stage": "准备中",
@@ -9,16 +19,6 @@
       "detail": "菜单玻璃样式 + iOS27 系统图标 + 实时时钟",
       "startedAt": "2026-12-15T06:48:18Z",
       "updatedAt": "2026-12-15T06:48:18Z",
-      "state": "running"
-    },
-    {
-      "id": "zc-2.0.0.46",
-      "name": "zContainer 2.0.0.46",
-      "stage": "移除坐标层",
-      "percent": 10,
-      "detail": "恢复上游顺序模型与布局迁移",
-      "startedAt": "2026-12-15T06:47:41Z",
-      "updatedAt": "2026-12-15T06:47:41Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:48:18Z"
+  "updatedAt": "2026-12-15T06:48:38Z"
 }

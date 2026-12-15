@@ -4,11 +4,11 @@
     {
       "id": "zc-2.0.0.50",
       "name": "zContainer 2.0.0.50",
-      "stage": "编译中",
-      "percent": 30,
-      "detail": "回滚构建：.48 代码 + 版本号 2.0.0.50",
+      "stage": "发布中",
+      "percent": 70,
+      "detail": "构建完成，推送回滚源码并发布",
       "startedAt": "2026-12-15T09:28:57Z",
-      "updatedAt": "2026-12-15T09:30:15Z",
+      "updatedAt": "2026-12-15T09:34:31Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:30:15Z"
+  "updatedAt": "2026-12-15T09:34:31Z"
 }

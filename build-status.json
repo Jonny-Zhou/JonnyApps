@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "3.4.9 基线+检查器移植，编译中",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "推送 LCTweaks main 并建 release",
       "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T13:17:38Z",
+      "updatedAt": "2026-12-15T13:18:11Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:17:38Z"
+  "updatedAt": "2026-12-15T13:18:11Z"
 }

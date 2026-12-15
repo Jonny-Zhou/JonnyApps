@@ -4,12 +4,12 @@
     {
       "id": "lc-original-v7",
       "name": "LC 3.8.15.7",
-      "stage": "验证",
-      "percent": 85,
-      "detail": "发布流水线成功，远程回读验证中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布并验证：远程 IPA/源 JSON 一致，合并源已同步，publish 分支已删",
       "startedAt": "2026-12-15T14:42:52Z",
-      "updatedAt": "2026-12-15T14:55:08Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T14:56:04Z",
+      "state": "done"
     },
     {
       "id": "lc-original-v6",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:55:08Z"
+  "updatedAt": "2026-12-15T14:56:04Z"
 }

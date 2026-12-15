@@ -5,10 +5,10 @@
       "id": "mimicstore-0.3.20",
       "name": "MimicStore 0.3.20",
       "stage": "编译",
-      "percent": 10,
-      "detail": "Dock 圆角恢复 + 左边条闭环修正",
+      "percent": 40,
+      "detail": "本地构建中",
       "startedAt": "2026-12-15T06:11:36Z",
-      "updatedAt": "2026-12-15T06:11:36Z",
+      "updatedAt": "2026-12-15T06:12:22Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:11:36Z"
+  "updatedAt": "2026-12-15T06:12:22Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.4.9",
       "name": "LCHome 3.4.9",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "适配代码完成，编译 dylib",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "dylib 验证通过，推送 LCTweaks",
       "startedAt": "2026-12-15T11:15:29Z",
-      "updatedAt": "2026-12-15T11:16:21Z",
+      "updatedAt": "2026-12-15T11:17:00Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T11:16:21Z"
+  "updatedAt": "2026-12-15T11:17:00Z"
 }

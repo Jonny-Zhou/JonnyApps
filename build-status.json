@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.4.7",
+      "name": "LCHome 3.4.7",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "转场守卫+外观钩子修复中",
+      "startedAt": "2026-12-15T04:01:05Z",
+      "updatedAt": "2026-12-15T04:01:05Z",
+      "state": "running"
+    },
+    {
       "id": "mimicstore-0.3.15",
       "name": "MimicStore 0.3.15",
       "stage": "发布中",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-14T18:36:42Z",
       "updatedAt": "2026-12-14T19:26:21Z",
       "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.41",
-      "name": "zContainer 2.0.0.41",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-14T18:32:01Z",
-      "updatedAt": "2026-12-14T18:50:12Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T04:01:01Z"
+  "updatedAt": "2026-12-15T04:01:05Z"
 }

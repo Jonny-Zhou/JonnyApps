@@ -1,7 +1,9 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.24）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.25）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 0.3.25：长按菜单行参数对齐编辑模式左上「编辑」系统菜单
+// （字号 14pt、行高 36pt、符号 15pt），两菜单同一设计语言。
 // 0.3.24：长按菜单背景按真 iOS 主屏幕菜单改：桌面保持清晰
 // （去掉整屏模糊，只留极淡变暗 ≤0.15），菜单卡紧贴图标下方
 // （下排在上方）、图标浮起、符号改行首（与系统菜单一致）；
@@ -1143,13 +1145,17 @@ struct DesktopView: View {
     /// （250pt、连续圆角 24、顶部镜面高光）紧贴图标下方
     /// 8pt（下排翻到上方）、按列对齐，符号在行首；菜单自
     /// 图标锚点弹簧展开/收起。状态机见下文，未改动。
+    /// 0.3.25：行参数对齐编辑模式左上「编辑」系统菜单
+    /// （真机截图实测：字号 14pt、行高 36pt、符号 15pt、
+    /// 符号中心距卡边 37pt、文字起点 58pt、卡上下内距
+    /// 8pt），两菜单同一套设计语言。
     private func longPressMenuOverlay(_ layout: HomeLayout) -> some View {
         let item = longPressMenuItem
         let frame = longPressMenuFrame
         let cardWidth: CGFloat = 250
-        let rowHeight: CGFloat = 44
+        let rowHeight: CGFloat = 36
         let rowCount = menuRowCount(item)
-        let cardHeight = rowHeight * CGFloat(rowCount) + CGFloat(max(rowCount - 1, 0))
+        let cardHeight = rowHeight * CGFloat(rowCount) + CGFloat(max(rowCount - 1, 0)) + 16
         // 水平锚定：左半屏菜单左缘贴图标左缘，右半屏右缘贴
         // 图标右缘（系统同款列对齐），再钳制到屏幕边距内。
         let cardMinX: CGFloat
@@ -1206,22 +1212,23 @@ struct DesktopView: View {
                                     store.appearanceMode = mode
                                     dismissLongPressMenu(reason: "appearance")
                                 } label: {
-                                    HStack(spacing: 12) {
+                                    HStack(spacing: 10) {
                                         // 系统单选子菜单：对勾在行首槽位。
                                         Group {
                                             if store.appearanceMode == mode {
                                                 Image(systemName: "checkmark")
-                                                    .font(.system(size: 15, weight: .semibold))
+                                                    .font(.system(size: 13, weight: .semibold))
                                                     .foregroundStyle(.primary)
                                             }
                                         }
                                         .frame(width: 24)
                                         Text(mode.title)
-                                            .font(.system(size: 17))
+                                            .font(.system(size: 14))
                                             .foregroundStyle(.primary)
                                         Spacer()
                                     }
-                                    .padding(.horizontal, 16)
+                                    .padding(.leading, 24)
+                                    .padding(.trailing, 20)
                                     .frame(height: rowHeight)
                                     .contentShape(Rectangle())
                                 }
@@ -1236,6 +1243,7 @@ struct DesktopView: View {
                         }
                     }
                 }
+                .padding(.vertical, 8)
                 .frame(width: cardWidth)
                 .modifier(ContextMenuGlass())
                 .scaleEffect(menuVisible ? 1 : 0.82, anchor: anchor)
@@ -1256,31 +1264,35 @@ struct DesktopView: View {
 
     private var menuDivider: some View {
         Divider()
-            .padding(.leading, 16)
+            .padding(.leading, 32)
             .opacity(0.7)
     }
 
     private func menuRow(title: String, systemImage: String, destructive: Bool = false, chevron: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 // 真 iOS 主屏幕菜单：符号在行首（0.3.24）。
+                // 0.3.25 参数对齐编辑菜单：符号 15pt 居 24pt
+                // 槽、左内距 24（符号中心距卡边 36pt）、
+                // 文字 14pt 起点 58pt、行高 36pt。
                 Image(systemName: systemImage)
-                    .font(.system(size: 18))
+                    .font(.system(size: 15))
                     .foregroundStyle(destructive ? Color.red : Color.primary)
                     .frame(width: 24)
                 Text(title)
-                    .font(.system(size: 17))
+                    .font(.system(size: 14))
                     .foregroundStyle(destructive ? Color.red : Color.primary)
                 Spacer()
                 if chevron {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(menuAppearanceExpanded ? 90 : 0))
                 }
             }
-            .padding(.horizontal, 16)
-            .frame(height: 44)
+            .padding(.leading, 24)
+            .padding(.trailing, 20)
+            .frame(height: 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(ContextMenuRowButtonStyle())

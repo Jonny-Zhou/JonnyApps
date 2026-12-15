@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-cleanup",
+      "name": "LCHome 3.4.7回退清理",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.4.7之后全部删除：LCTweaks删18 release+18 tag+4分支，main回退3.4.7，release lchome-3.4.7重建；双桥接回退3.4.7；三通道version=3.4.7 SHA一致",
+      "startedAt": "2026-12-15T18:12:18Z",
+      "updatedAt": "2026-12-15T18:12:18Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-3.9.9",
       "name": "LCHome 3.9.9",
       "stage": "构建",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T15:10:19Z",
       "updatedAt": "2026-12-15T15:55:29Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.5",
-      "name": "LCHome 3.6.5",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.6.5 已发布：客体遮挡/源页长按消失/壁纸动画收窄/显示模式同步/图标默认中。raw/release/cdn/桥接均验 3.6.5，fastly/gcore 陈旧（检查器判 stale 继续试）",
-      "startedAt": "2026-12-15T15:13:04Z",
-      "updatedAt": "2026-12-15T15:18:56Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:12:15Z"
+  "updatedAt": "2026-12-15T18:12:18Z"
 }

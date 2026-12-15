@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
-      "stage": "验证",
-      "percent": 96,
-      "detail": "主仓+release+桥接已发布，逐通道验证镜像",
+      "stage": "准备",
+      "percent": 5,
+      "detail": "规格更新：3.4.9 基线+双页模块布局（列表1/2列、网格3/4/5列），重组源码中",
       "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T13:19:28Z",
+      "updatedAt": "2026-12-15T13:26:34Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:19:28Z"
+  "updatedAt": "2026-12-15T13:26:34Z"
 }

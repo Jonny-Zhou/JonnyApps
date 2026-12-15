@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v8",
       "name": "LC 3.8.15.8",
-      "stage": "构建",
-      "percent": 0,
-      "detail": "小窗/切换器/源别名追加项已并入，构建中",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "构建完成，推送源码并发布",
       "startedAt": "2026-12-15T15:10:19Z",
-      "updatedAt": "2026-12-15T15:33:55Z",
+      "updatedAt": "2026-12-15T15:34:14Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T15:33:55Z"
+  "updatedAt": "2026-12-15T15:34:14Z"
 }

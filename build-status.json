@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.6",
       "name": "LCHome 3.6.6",
-      "stage": "修复中",
+      "stage": "构建中",
       "percent": 0,
-      "detail": "八项修复进行中",
+      "detail": "八项代码完成，编译验证",
       "startedAt": "2026-12-15T16:03:50Z",
-      "updatedAt": "2026-12-15T16:03:50Z",
+      "updatedAt": "2026-12-15T16:05:41Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T16:03:50Z"
+  "updatedAt": "2026-12-15T16:05:41Z"
 }

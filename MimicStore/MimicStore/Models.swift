@@ -612,45 +612,24 @@ final class DesktopStore: ObservableObject {
         return (result, folder, created)
     }
 
-    /// Spring-loading 落点：把拖动中的应用条目按指定序号插入已有
-    /// 文件夹（序号为插入前成员坐标，0...成员数），拖动条目从
-    /// 原位摘下、文件夹槽位不变。拖动条目含文件夹时拒绝。
-    static func insertingIntoFolder(dragged: [DesktopItem], folderID: String, at index: Int,
-                                    in preview: LayoutPreview) -> LayoutPreview? {
-        guard !dragged.isEmpty, dragged.allSatisfy({ !$0.isFolder }) else { return nil }
-        var result = removing(dragged, from: preview)
-        func locate(_ id: String) -> (target: DropTarget, item: DesktopItem)? {
-            for i in result.dock.indices where result.dock[i]?.id == id {
-                return (.dock(i), result.dock[i]!)
-            }
-            for p in result.pages.indices {
-                for s in result.pages[p].indices where result.pages[p][s]?.id == id {
-                    return (.page(p, s), result.pages[p][s]!)
-                }
-            }
-            return nil
-        }
-        guard let located = locate(folderID), located.item.isFolder else { return nil }
-        var members = located.item.memberAppIDs
-        let insertAt = min(max(index, 0), members.count)
-        var offset = 0
-        for item in dragged where !members.contains(item.appID) {
-            members.insert(item.appID, at: insertAt + offset)
-            offset += 1
-        }
-        let folder = DesktopItem(id: located.item.id, appID: "",
-                                 folderName: located.item.folderName ?? "文件夹", folderApps: members)
-        switch located.target {
-        case .dock(let i): result.dock[i] = folder
-        case .page(let p, let s): result.pages[p][s] = folder
-        }
-        return result
+    /// 文件夹改名输入中：原始文本实时保存（ZC renameFolder
+    /// 同款，允许暂时为空）；收尾归一见 finishFolderRename。
+    func updateFolderName(id: String, name: String) {
+        guard item(id: id)?.folderName != name else { return }
+        updateItem(id: id) { $0.folderName = name }
     }
 
-    /// 文件夹改名（空名回退「文件夹」）。
-    func renameFolder(id: String, name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// 结束文件夹改名：去空白，空名回退「文件夹」（ZC
+    /// finishRenaming 同款）。
+    func finishFolderRename(id: String) {
+        let trimmed = (item(id: id)?.folderName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         updateItem(id: id) { $0.folderName = trimmed.isEmpty ? "文件夹" : trimmed }
+    }
+
+    /// 文件夹改名（一步到位：写入并收尾归一）。
+    func renameFolder(id: String, name: String) {
+        updateFolderName(id: id, name: name)
+        finishFolderRename(id: id)
     }
 
     /// 设置文件夹成员顺序（文件夹内重排）；成员为空则解散文件夹。

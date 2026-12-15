@@ -351,24 +351,39 @@ enum EditDesign {
     /// 候选冻结让位的速度上限（pt/s）：快速扫过不冻结，
     /// 慢速接近/停留才冻结，与 iOS 悬停成夹手感一致。
     static let mergeFreezeSpeed = 180.0
-    /// 文件夹面板（iOS 27 同款居中毛玻璃面板，3×3 分页网格）。
-    static let folderPanelMaxWidth = 360.0
-    static let folderPanelSideMargin = 22.0
-    static let folderPanelRadius = 32.0
+    /// 文件夹面板（0.3.29 起逐项照抄 ZC HomeFolderMetrics /
+    /// HomeDesign 的文件夹参数，不再自创数值）：3×3 分页，
+    /// 图标与桌面同尺寸同间距，面板边距等于图标间距，
+    /// 圆角为图标边长的 40/64，名称在面板上方大字左对齐
+    /// 第一列，页点区恒留 12pt。几何公式见 FolderPanelMetrics。
     static let folderGridColumns = 3
     static let folderGridRows = 3
     static var folderAppsPerPage: Int { folderGridColumns * folderGridRows }
-    static let folderPanelTopPad = 16.0
-    static let folderNameHeight = 32.0
-    static let folderPanelBottomPad = 14.0
-    static let folderDotsHeight = 20.0
+    /// ZC HomeDesign 文件夹常量（原样抄录）。
+    static let folderCornerRatio = 40.0 / 64.0
+    static let folderPageDotsRoom = 12.0
+    static let folderTitleSize = 34.0
+    static let folderTitleGap = 26.67
+    static let folderTitleOverhang = 4.5
+    static let folderShortScreenMargin = 16.0
+    static let folderDim = 0.3
+    static let folderPageDotSize = 7.0
+    static let folderPageDotSpacing = 8.0
+    static let folderPageDotDimming = 0.35
+    static let folderPageDotsInset = 10.0
+    static let folderNameFieldPadding = 16.0
+    static let folderNameFieldVerticalPadding = 4.0
+    static let folderNameClearSize = 28.0
+    static let folderNameFieldCornerRadius = 22.0
+    /// ZC 图标名称参数（文件夹内图标与桌面同一规格）。
+    static let folderLabelSpacing = 5.0
+    static let folderLabelFontSize = 12.0
+    static let folderLabelLineHeight = 14.3
+    /// ZC 文件夹内减号徽章：直径 22，圆心距图标左上角 3pt。
+    static let folderMinusBadgeSize = 22.0
+    static let folderMinusBadgeInset = 3.0
     /// 文件夹内拖出判定：手指越出面板外扩此距离即交接桌面拖拽。
     static let folderDragOutMargin = 8.0
-    /// Spring-loading（iOS 机制）：拖动中在已有文件夹上武装后
-    /// 再停留此时长，文件夹自动打开供选位放下；手指拖出面板
-    /// 外扩 springLoadCloseMargin 即收回桌面拖拽。
-    static let springLoadDelay: TimeInterval = 0.6
-    static let springLoadCloseMargin = 24.0
     /// 文件夹内拖动边缘翻页停留时长。
     static let folderPageTurnDelay: TimeInterval = 0.55
     /// 减号徽章（iOS 系统同款，Jonny 真机参考图实测：68pt 图标上
@@ -741,11 +756,6 @@ struct DesktopView: View {
     @State private var pendingMergePulseID: String?
     @State private var mergePulseFolderID: String?
     @State private var mergePulseWork: DispatchWorkItem?
-    /// Spring-loading 状态：武装停留计时、已打开的文件夹 id、
-    /// 当前插入序号（文件夹成员坐标，0...成员数）。
-    @State private var springLoadWork: DispatchWorkItem?
-    @State private var springLoadedFolderID: String?
-    @State private var springLoadIndex = 0
     /// 长按菜单上下文：桌面条目 / 文件夹贴片 / 文件夹内应用。
     @State private var menuContext: MenuContext = .desktop
     /// 打开中的文件夹（id）与展开进度（0 收起 → 1 展开）。
@@ -768,7 +778,6 @@ struct DesktopView: View {
     @State private var folderHandoffRecord: FolderHandoffRecord?
     /// 文件夹改名编辑状态。
     @State private var folderRenaming = false
-    @State private var folderNameDraft = ""
     @FocusState private var folderNameFocused: Bool
     /// 窗口真实安全区（WindowSafeAreaProbe 上报）；nil 时回退 geo。
     /// 只在 insets 真实变化时更新，布局不翻转。
@@ -1177,9 +1186,8 @@ struct DesktopView: View {
     // MARK: 拾起的图标（跟随手指，含多选堆叠计数）
 
     private func liftedIcon(_ drag: DragState, _ layout: HomeLayout) -> some View {
-        // 合并武装时拾起图标缩小并靠向目标中心（iOS 成夹 morph）；
-        // Spring-loading 打开后恢复跟手原尺寸（文件夹内选位）。
-        let armedMorph = mergeArmed && springLoadedFolderID == nil
+        // 合并武装时拾起图标缩小并靠向目标中心（iOS 成夹 morph）。
+        let armedMorph = mergeArmed
         let armedCenter = armedMorph ? mergeCandidateCenter(layout: layout) : nil
         let displayCenter = armedCenter.map {
             CGPoint(x: Self.lerp(drag.center.x, $0.x, 0.65), y: Self.lerp(drag.center.y, $0.y, 0.65))
@@ -1213,7 +1221,6 @@ struct DesktopView: View {
         .scaleEffect(armedMorph ? 0.55 : 1)
         .opacity(armedMorph ? 0.9 : 1)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: mergeArmed)
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: springLoadedFolderID)
         .position(displayCenter)
         .allowsHitTesting(false)
     }
@@ -1364,7 +1371,7 @@ struct DesktopView: View {
                         menuDivider
                         menuRow(title: "重命名", systemImage: "pencil") {
                             dismissLongPressMenu(reason: "folder-rename")
-                            openFolder(item, rename: true)
+                            renameFolderFromMenu(item)
                         }
                     } else if case .folderApp(let folderID) = menuContext {
                         menuDivider
@@ -1493,6 +1500,36 @@ struct DesktopView: View {
 
     // MARK: 长按状态机（菜单 → 按住/拖动转编辑拾起）
 
+    /// 取消长按追踪（0.3.29 点按误入编辑修复）：点按打开应用/
+    /// 文件夹时调用。根因是普通点按（>0.15s）已让长按手势
+    /// 成功并排队了出菜单/按住转编辑两个延迟工作项，点按
+    /// 打开文件夹后覆盖层出现、原格子手势的 onEnded 可能
+    /// 不再送达，工作项便在手指抬起后继续触发、把界面带进
+    /// 编辑模式。点按路径与 openFolder 都先取消追踪，
+    /// 工作项再无机会在点按之后触发。
+    private func cancelPressTracking(reason: String) {
+        let hadTracking = pressActive || pressMenuWork != nil || pressHoldWork != nil
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        pressHoldWork?.cancel(); pressHoldWork = nil
+        pressActive = false
+        pressMenuShown = false
+        pressItemID = nil
+        pressStartLocation = nil
+        pressLastFinger = nil
+        if hadTracking {
+            MimicDragLog.write("press tracking cancelled reason=\(reason)")
+        }
+    }
+
+    /// ZC renameFolderFromMenu 同款：菜单收起后进编辑模式、
+    /// 打开文件夹并聚焦名称字段（名称字段只在编辑模式出现）。
+    private func renameFolderFromMenu(_ item: DesktopItem) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.menuCloseDelay) {
+            enterEditMode()
+            openFolder(item, rename: true)
+        }
+    }
+
     /// 长按手势成功（0.15s）：非编辑模式下排队出菜单（合计约
     /// 0.45s，与 iOS 一致）；编辑模式下什么都不做，拾起由首个
     /// 拖动更新触发（与 0.3.21 行为一致）。
@@ -1511,7 +1548,9 @@ struct DesktopView: View {
     }
 
     private func showLongPressMenu(itemID: String, layout: HomeLayout) {
-        guard pressActive, pressItemID == itemID, !editing, openedApp == nil else { return }
+        // openedFolderID 守卫：点按已打开文件夹后，排队中的
+        // 出菜单工作项不得再触发（0.3.29）。
+        guard pressActive, pressItemID == itemID, !editing, openedApp == nil, openedFolderID == nil else { return }
         guard let resolved = resolveDragItem(itemID) else { return }
         menuDismissWork?.cancel(); menuDismissWork = nil
         menuContext = resolved.item.isFolder ? .folderTile : .desktop
@@ -1528,7 +1567,8 @@ struct DesktopView: View {
         // 菜单已出仍按住不动 0.6s → 转编辑拾起（Jonny 规格）。
         pressHoldWork?.cancel()
         let hold = DispatchWorkItem {
-            guard pressActive, pressMenuShown, pressItemID == itemID else { return }
+            guard pressActive, pressMenuShown, pressItemID == itemID,
+                  openedApp == nil, openedFolderID == nil else { return }
             let finger = pressLastFinger ?? longPressMenuFrame.center
             let start = pressStartLocation ?? finger
             transitionToEditDrag(itemID: itemID, finger: finger, start: start, layout: layout, reason: "hold")
@@ -1560,7 +1600,7 @@ struct DesktopView: View {
             dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
             return
         }
-        guard pressActive, pressItemID == itemID, openedApp == nil else { return }
+        guard pressActive, pressItemID == itemID, openedApp == nil, openedFolderID == nil else { return }
         if hypot(finger.x - start.x, finger.y - start.y) > EditDesign.dragTransitionDistance {
             transitionToEditDrag(itemID: itemID, finger: finger, start: start, layout: layout, reason: "drag")
         }
@@ -1604,6 +1644,8 @@ struct DesktopView: View {
 
     private func exitEditMode() {
         guard editing else { return }
+        // ZC 同款：退出编辑时结束文件夹改名（空名回退默认名）。
+        if let folderID = openedFolderID { finishFolderRename(folderID: folderID) }
         if drag != nil { commitDrop() }
         // 文件夹内拖拽进行中退出编辑：同步提交当前顺序。
         if let fd = folderDrag, let folderID = openedFolderID {
@@ -1625,10 +1667,19 @@ struct DesktopView: View {
         // 打开，与 iOS 一致；菜单由点空白或点菜单项收起。
         guard longPressMenuItem == nil else { return }
         guard Date().timeIntervalSince(dragEndedAt) > 0.3 else { return }
+        // 点按已成立：先取消长按追踪，排队中的出菜单/按住
+        // 转编辑工作项不得在点按打开之后再触发（0.3.29）。
+        cancelPressTracking(reason: "tap")
         if editing {
             // 拖拽中点按另一图标：加入堆叠一起移动（iOS 多选拖拽）。
             if let current = drag, current.item.id != item.id, !current.isDropping {
                 joinDrag(item)
+                return
+            }
+            // 编辑模式点按文件夹：打开文件夹（保持编辑模式，
+            // ZC tappedWhileEditing 同款）；点按应用不打开。
+            if drag == nil, item.isFolder {
+                openFolder(item)
             }
             return
         }
@@ -1716,14 +1767,7 @@ struct DesktopView: View {
         mergeLastCenter = current.center
         mergeLastTime = now
         drag = current
-        // Spring-loading 中：拖动改走文件夹内选位路径，桌面
-        // 让位/合并判定暂停；拖出面板后在 springLoadDragChanged
-        // 内收回文件夹并恢复桌面路径。
-        if springLoadedFolderID != nil {
-            springLoadDragChanged(finger: finger, layout: layout)
-        } else {
-            followOnDesktop(finger: finger, layout: layout)
-        }
+        followOnDesktop(finger: finger, layout: layout)
     }
 
     private func iconCenter(of target: DropTarget, item: DesktopItem, layout: HomeLayout) -> CGPoint {
@@ -1781,7 +1825,6 @@ struct DesktopView: View {
                 MimicDragLog.write("merge candidate exit target=\(old)")
             }
             mergeWork?.cancel(); mergeWork = nil
-            springLoadWork?.cancel(); springLoadWork = nil
             mergeArmed = false
             mergeInArmZone = false
             mergeCandidateID = candidateID
@@ -1805,7 +1848,6 @@ struct DesktopView: View {
         // 武装保持迟滞：中心离开保持区才解除武装。
         if mergeArmed, !evaluation.inHoldZone {
             mergeArmed = false
-            springLoadWork?.cancel(); springLoadWork = nil
             MimicDragLog.write("merge disarmed target=\(evaluation.item.id) center=\(Self.pointText(current.center))")
         }
     }
@@ -1817,11 +1859,9 @@ struct DesktopView: View {
             mergeArmed = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             MimicDragLog.write("merge armed target=\(targetID)")
-            // Spring-loading：候选为已有文件夹时，武装后再停留
-            // springLoadDelay 打开文件夹供选位（iOS 机制）。
-            if mergeCandidateItem()?.isFolder == true {
-                scheduleSpringLoad(targetID: targetID, layout: layout)
-            }
+            // 0.3.29：武装后停留多久都不打开文件夹——往已有
+            // 文件夹添加应用永不弹窗，松手静默合并（Jonny 规则，
+            // spring-loading 已整体移除）。
         }
         mergeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.mergeHoverDelay, execute: work)
@@ -1835,101 +1875,11 @@ struct DesktopView: View {
         return items.first { $0.id == id }
     }
 
-    // MARK: Spring-loading（拖动中悬停文件夹打开选位，iOS 机制）
-
-    private func scheduleSpringLoad(targetID: String, layout: HomeLayout) {
-        springLoadWork?.cancel()
-        let work = DispatchWorkItem {
-            guard drag != nil, mergeCandidateID == targetID, mergeArmed,
-                  springLoadedFolderID == nil else { return }
-            springLoadOpen(folderID: targetID, layout: layout)
-        }
-        springLoadWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.springLoadDelay, execute: work)
-    }
-
-    /// 悬停打开文件夹：桌面拖拽不中断，改走文件夹内选位；
-    /// 文件夹自贴片展开（与点按打开同一动画），插入预览
-    /// 立即按当前手指位置给出。
-    private func springLoadOpen(folderID: String, layout: HomeLayout) {
-        guard let current = drag, let folder = mergeCandidateItem(), folder.isFolder else { return }
-        springLoadedFolderID = folderID
-        openFolder(folder)
-        springLoadIndex = springLoadInsertionIndex(center: current.center, layout: layout)
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        MimicDragLog.write("springload open folder=\(folderID) index=\(springLoadIndex)")
-    }
-
-    /// 插入序号：拖动中心在当前页网格中的插入边界（列 0...3、
-    /// 行 0...3），钳制到 0...成员数。
-    private func springLoadInsertionIndex(center: CGPoint, layout: HomeLayout) -> Int {
-        let panel = folderPanelFrame(layout)
-        let page = folderPage ?? 0
-        let cellW = (panel.width - 40) / Double(EditDesign.folderGridColumns)
-        let cellH = folderCellHeight(panelWidth: panel.width)
-        let gridLeft = panel.minX + 20
-        let gridTop = panel.minY + EditDesign.folderPanelTopPad + EditDesign.folderNameHeight
-        let column = min(max(Int(((center.x - gridLeft) / cellW).rounded()), 0), EditDesign.folderGridColumns)
-        let row = min(max(Int(((center.y - gridTop) / cellH).rounded()), 0), EditDesign.folderGridRows)
-        let local = row * EditDesign.folderGridColumns + column
-        return min(max(page * EditDesign.folderAppsPerPage + local, 0), folderDisplayApps.count)
-    }
-
-    /// Spring-loading 中的拖动：面板内更新插入序号（网格实时
-    /// 让位预览），拖出面板保持区则收回文件夹、恢复桌面拖拽。
-    private func springLoadDragChanged(finger: CGPoint, layout: HomeLayout) {
-        guard let current = drag else { return }
-        let panel = folderPanelFrame(layout)
-        if !panel.insetBy(dx: -EditDesign.springLoadCloseMargin,
-                          dy: -EditDesign.springLoadCloseMargin).contains(finger) {
-            springLoadClose(layout: layout)
-            followOnDesktop(finger: finger, layout: layout)
-            return
-        }
-        let index = springLoadInsertionIndex(center: current.center, layout: layout)
-        if index != springLoadIndex {
-            withAnimation(EditDesign.reflow) { springLoadIndex = index }
-            MimicDragLog.write("springload index=\(index)")
-        }
-        updateFolderPageTurn(finger: finger, panel: panel)
-    }
-
-    /// 拖出面板：文件夹收回，桌面拖拽继续；武装解除，须再次
-    /// 停留才会重新打开（iOS 同款）。
-    private func springLoadClose(layout: HomeLayout) {
-        guard springLoadedFolderID != nil else { return }
-        springLoadedFolderID = nil
-        springLoadWork?.cancel(); springLoadWork = nil
-        folderPageTurnWork?.cancel(); folderPageTurnWork = nil
-        folderPageTurnDirection = 0
-        mergeArmed = false
-        closeFolder()
-        MimicDragLog.write("springload close (drag out)")
-    }
-
-    /// Spring-loading 落点提交：按插入序号并入，文件夹保持
-    /// 打开（iOS 同款：放下后仍在文件夹编辑态）。
-    private func springLoadCommit(folderID: String, current: DragState) {
-        springLoadedFolderID = nil
-        springLoadWork?.cancel(); springLoadWork = nil
-        if let preview = DesktopStore.insertingIntoFolder(
-            dragged: current.items, folderID: folderID, at: springLoadIndex, in: current.preview) {
-            store.commit(preview)
-        } else {
-            store.commit(current.preview)
-        }
-        folderDisplayApps = store.item(id: folderID)?.folderApps ?? folderDisplayApps
-        dragEndedAt = Date()
-        finishDrag()
-        MimicDragLog.write("springload commit folder=\(folderID) index=\(springLoadIndex) apps=\(folderDisplayApps.count)")
-    }
-
     private func clearMergeCandidate() {
         if let old = mergeCandidateID {
             MimicDragLog.write("merge candidate exit target=\(old) (clear)")
         }
         mergeWork?.cancel(); mergeWork = nil
-        springLoadWork?.cancel(); springLoadWork = nil
         mergeCandidateID = nil
         mergeArmed = false
         mergeInArmZone = false
@@ -2103,23 +2053,6 @@ struct DesktopView: View {
         cancelReflow()
         guard var current = drag, !current.isDropping else { return }
         startDropWatchdog(itemID: current.item.id, layout: layout)
-        // Spring-loading 落点：手指在面板保持区内松手，按插入
-        // 序号并入（图标飞向插入格）；在保持区外松手则先收回
-        // 文件夹、走普通桌面落点。
-        if let folderID = springLoadedFolderID {
-            let panel = folderPanelFrame(layout)
-            if panel.insetBy(dx: -EditDesign.springLoadCloseMargin,
-                             dy: -EditDesign.springLoadCloseMargin).contains(current.center) {
-                let destination = folderCellRootCenter(index: springLoadIndex, panel: panel)
-                current.isDropping = true
-                drag = current
-                withAnimation(EditDesign.drop) { drag?.center = destination }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { commitDrop() }
-                MimicDragLog.write("springload drop folder=\(folderID) index=\(springLoadIndex)")
-                return
-            }
-            springLoadClose(layout: layout)
-        }
         // 合并武装：松手成夹（或并入已有文件夹）。iOS 机制：
         // 仅新建文件夹时提交后自动打开供命名；并入已有文件夹
         // 静默合并，提交后贴片脉冲确认、停留在桌面。
@@ -2173,11 +2106,6 @@ struct DesktopView: View {
     private func commitDrop() {
         dropWatchdog?.cancel(); dropWatchdog = nil
         guard let current = drag else { return }
-        // Spring-loading 落点：按插入序号并入并保持文件夹打开。
-        if let folderID = springLoadedFolderID {
-            springLoadCommit(folderID: folderID, current: current)
-            return
-        }
         store.commit(current.preview)
         finishDrag()
         // 合并落点：仅新建文件夹自动打开并聚焦改名（iOS 机制）；
@@ -2232,14 +2160,6 @@ struct DesktopView: View {
         clearMergeCandidate()
         pendingMergeFolderID = nil
         pendingMergePulseID = nil
-        // Spring-loading 中取消：文件夹收回（未提交任何变更）。
-        if springLoadedFolderID != nil {
-            springLoadedFolderID = nil
-            folderPageTurnWork?.cancel(); folderPageTurnWork = nil
-            folderPageTurnDirection = 0
-            closeFolder()
-            MimicDragLog.write("springload cancel")
-        }
         // 拖出交接被取消：应用放回文件夹，覆盖层恢复可见。
         if folderHandoff, let record = folderHandoffRecord {
             store.restoreFolderApp(appID: record.appID, folderBefore: record.folderBefore, at: record.folderTarget)
@@ -2584,6 +2504,9 @@ struct DesktopView: View {
 
     private func openFolder(_ item: DesktopItem, rename: Bool = false) {
         guard openedApp == nil, item.isFolder else { return }
+        // 打开文件夹即终结长按追踪：点按路径若漏了 onEnded，
+        // 排队工作项也不得在文件夹打开后触发（0.3.29）。
+        cancelPressTracking(reason: "folder-open")
         folderCloseWork?.cancel(); folderCloseWork = nil
         openedFolderID = item.id
         folderDisplayApps = item.folderApps ?? []
@@ -2612,7 +2535,7 @@ struct DesktopView: View {
 
     private func closeFolder() {
         guard openedFolderID != nil, !folderClosing else { return }
-        if folderRenaming { commitFolderRename() }
+        if let folderID = openedFolderID { finishFolderRename(folderID: folderID) }
         folderClosing = true
         dismissLongPressMenu(reason: "folder-close")
         withAnimation(AppZoomAnimation.closeSpring) { folderProgress = 0 }
@@ -2630,50 +2553,91 @@ struct DesktopView: View {
         MimicDragLog.write("folder close id=\(openedFolderID ?? "nil")")
     }
 
-    /// 文件夹面板帧（居中，3×3 网格 + 名称 + 页点）。
-    private func folderPanelFrame(_ layout: HomeLayout) -> CGRect {
-        let width = min(layout.size.width - EditDesign.folderPanelSideMargin * 2, EditDesign.folderPanelMaxWidth)
-        let cellH = folderCellHeight(panelWidth: width)
-        let height = EditDesign.folderPanelTopPad + EditDesign.folderNameHeight
-            + cellH * Double(EditDesign.folderGridRows)
-            + EditDesign.folderDotsHeight + EditDesign.folderPanelBottomPad
-        return CGRect(x: (layout.size.width - width) / 2,
-                      y: layout.size.height * 0.46 - height / 2,
-                      width: width, height: height)
+    /// 文件夹面板几何（ZC HomeFolderMetrics 原样移植，0.3.29）：
+    /// 图标与桌面同尺寸同间距；面板左右边距等于图标间距
+    /// （pitch − iconSize）；上下边距同左右，短屏时收窄但不
+    /// 小于页点所需 17pt；面板高含恒定的 12pt 页点区；
+    /// 圆角 = 图标边长 × 40/64；名称基线在面板上方 26.67pt、
+    /// 左缘对齐第一列再左移 4.5pt；面板居中，短屏时下移
+    /// 至名称下方。Mimic 与 ZC 的桌面 iconSize/pitch 同表
+    /// （HomePhoneLayout 实测值），故数值无需缩放直接照抄。
+    private struct FolderPanelMetrics {
+        let panel: CGRect
+        let cornerRadius: Double
+        let iconSize: Double
+        let cellWidth: Double
+        let cellHeight: Double
+        let pitch: CGSize
+        let inset: Double
+        let verticalInset: Double
+
+        init(_ layout: HomeLayout) {
+            iconSize = layout.iconSize
+            cellHeight = iconSize + EditDesign.folderLabelSpacing + EditDesign.folderLabelLineHeight
+            cellWidth = max(layout.pitch.width - 6, iconSize)
+            pitch = layout.pitch
+            inset = max(pitch.width - iconSize, 0)
+            cornerRadius = iconSize * EditDesign.folderCornerRatio
+            let columns = Double(EditDesign.folderGridColumns)
+            let width = 2 * inset + (columns - 1) * pitch.width + iconSize
+            let rowsHeight = (columns - 1) * pitch.height + cellHeight
+            let titleRoom = EditDesign.folderTitleGap + EditDesign.folderTitleSize
+                + EditDesign.folderNameFieldVerticalPadding
+            let room = layout.size.height - titleRoom - EditDesign.folderShortScreenMargin
+            let leastInset = EditDesign.folderPageDotsInset + EditDesign.folderPageDotSize
+            verticalInset = min(inset, max((room - rowsHeight) / 2, leastInset))
+            let height = 2 * verticalInset + rowsHeight + EditDesign.folderPageDotsRoom
+            panel = CGRect(
+                x: (layout.size.width - width) / 2,
+                y: max((layout.size.height - height) / 2, titleRoom),
+                width: width,
+                height: height
+            )
+        }
+
+        func localIconCenter(at index: Int) -> CGPoint {
+            let column = index % EditDesign.folderGridColumns
+            let row = index / EditDesign.folderGridColumns
+            return CGPoint(
+                x: inset + iconSize / 2 + Double(column) * pitch.width,
+                y: verticalInset + iconSize / 2 + Double(row) * pitch.height
+            )
+        }
+
+        func localCellCenter(at index: Int) -> CGPoint {
+            let icon = localIconCenter(at: index)
+            return CGPoint(x: icon.x, y: icon.y - iconSize / 2 + cellHeight / 2)
+        }
+
+        func iconCenter(at index: Int) -> CGPoint {
+            let local = localIconCenter(at: index)
+            return CGPoint(x: panel.minX + local.x, y: panel.minY + local.y)
+        }
+
+        /// 距屏幕点最近的页内序号（ZC index(nearest:) 同款）。
+        func index(nearest point: CGPoint) -> Int {
+            let first = iconCenter(at: 0)
+            let column = Int(((point.x - first.x) / pitch.width).rounded())
+            let row = Int(((point.y - first.y) / pitch.height).rounded())
+            let last = EditDesign.folderGridColumns - 1
+            return min(max(row, 0), last) * EditDesign.folderGridColumns + min(max(column, 0), last)
+        }
+
+        var titleLeading: Double { panel.minX + inset - EditDesign.folderTitleOverhang }
+        var titleBaseline: Double { panel.minY - EditDesign.folderTitleGap }
     }
 
-    private func folderIconSize(panelWidth: Double) -> Double {
-        min(58, (panelWidth - 40) / Double(EditDesign.folderGridColumns) - 16)
-    }
-
-    private func folderCellHeight(panelWidth: Double) -> Double {
-        folderIconSize(panelWidth: panelWidth) + 5 + 15 + 12
+    private func folderMetrics(_ layout: HomeLayout) -> FolderPanelMetrics {
+        FolderPanelMetrics(layout)
     }
 
     /// 文件夹格子图标中心（rootSpace）：index 为成员全局序号。
-    private func folderCellRootCenter(index: Int, panel: CGRect) -> CGPoint {
-        let local = index % EditDesign.folderAppsPerPage
-        let column = local % EditDesign.folderGridColumns
-        let row = local / EditDesign.folderGridColumns
-        let cellW = (panel.width - 40) / Double(EditDesign.folderGridColumns)
-        let cellH = folderCellHeight(panelWidth: panel.width)
-        return CGPoint(
-            x: panel.minX + 20 + cellW * (Double(column) + 0.5),
-            y: panel.minY + EditDesign.folderPanelTopPad + EditDesign.folderNameHeight + cellH * (Double(row) + 0.5) - 9
-        )
+    private func folderCellRootCenter(index: Int, layout: HomeLayout) -> CGPoint {
+        folderMetrics(layout).iconCenter(at: index % EditDesign.folderAppsPerPage)
     }
 
     /// 文件夹内当前显示顺序（拖动中为插入预览顺序）。
-    /// Spring-loading 中：被拖应用按插入序号占位（格子隐藏、
-    /// 其余实时让位，与文件夹内拖拽同一预览语言）。
     private var folderWorkingApps: [String] {
-        if springLoadedFolderID != nil, let current = drag {
-            var apps = folderDisplayApps
-            let draggedIDs = current.items.map(\.appID).filter { !apps.contains($0) }
-            let at = min(max(springLoadIndex, 0), apps.count)
-            apps.insert(contentsOf: draggedIDs, at: at)
-            return apps
-        }
         guard let fd = folderDrag else { return folderDisplayApps }
         var apps = folderDisplayApps
         guard let from = apps.firstIndex(of: fd.appID) else { return apps }
@@ -2687,150 +2651,190 @@ struct DesktopView: View {
     }
 
     private func folderOverlay(_ layout: HomeLayout) -> some View {
-        let panel = folderPanelFrame(layout)
+        let metrics = folderMetrics(layout)
+        let panel = metrics.panel
         let tile = folderSourceFrame ?? panel
         let p = min(max(folderProgress, 0), 1)
         let q = AppZoomAnimation.frameProgress(p)
         let frame = Self.lerpRect(tile, panel, q)
-        let radius = Self.lerp(tile.width * AppZoomAnimation.iconCornerRatio, EditDesign.folderPanelRadius, q)
+        let radius = Self.lerp(tile.width * AppZoomAnimation.iconCornerRatio, metrics.cornerRadius, q)
         let contentOpacity = Self.fade(p, from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd)
-        return ZStack {
-            // 背景：桌面毛玻璃模糊 + 轻变暗（iOS 文件夹同款），点按关闭。
+        return ZStack(alignment: .topLeading) {
+            // 背景：桌面毛玻璃模糊 + 变暗 0.3（ZC HomeFolderContent
+            // 同款），点按关闭。
             Rectangle()
                 .fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(EditDesign.folderDim))
                 .opacity(Double(p))
-                .allowsHitTesting(false)
-            Color.black.opacity(0.18 * Double(p))
                 .contentShape(Rectangle())
-                .onTapGesture { if !folderHandoff, springLoadedFolderID == nil { closeFolder() } }
-            // 面板：自贴片帧展开到面板帧（与应用缩放同一动画语言）。
-            folderPanelContent(layout: layout, panel: panel)
+                .onTapGesture { if !folderHandoff { closeFolder() } }
+            // 名称：面板上方大字（ZC HomeFolderTitle 同款位置）。
+            folderTitle(metrics: metrics, layout: layout)
+                .opacity(contentOpacity)
+            // 面板玻璃：自贴片帧展开到面板帧（与应用缩放同一
+            // 动画语言），材质与贴片同一 FolderGlassBackground。
+            FolderGlassBackground(cornerRadius: radius)
+                .frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+                .allowsHitTesting(false)
+            folderPanelContent(metrics: metrics, layout: layout)
                 .frame(width: panel.width, height: panel.height)
                 .opacity(contentOpacity)
-                .frame(width: frame.width, height: frame.height)
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .background {
-                    // 与贴片同一玻璃材质（FolderGlassBackground），
-                    // 面板自贴片展开时材质连续、只变几何。
-                    FolderGlassBackground(cornerRadius: radius)
-                        .shadow(color: .black.opacity(0.30), radius: 28, y: 12)
-                }
-                .position(x: frame.midX, y: frame.midY)
+                .clipShape(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous))
+                .position(x: panel.midX, y: panel.midY)
             if let fd = folderDrag, let app = TestAppCatalog.app(fd.appID) {
-                TestAppIcon(app: app, size: folderIconSize(panelWidth: panel.width), live: false)
+                TestAppIcon(app: app, size: metrics.iconSize, shadow: false, folderStyle: true, live: false)
                     .scaleEffect(EditDesign.liftedScale)
-                    .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+                    .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
                     .position(fd.center)
                     .allowsHitTesting(false)
             }
         }
-        .frame(width: layout.size.width, height: layout.size.height)
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .opacity(folderHandoff ? 0 : 1)
     }
 
-    private func folderPanelContent(layout: HomeLayout, panel: CGRect) -> some View {
+    /// 文件夹名称（ZC HomeFolderTitle 原样移植）：非编辑时
+    /// 34pt 粗体白字，基线在面板上方 26.67pt、左缘对齐第一
+    /// 列左移 4.5pt；编辑时为整面板宽的玻璃输入框（圆角
+    /// 22、左内距对齐标题、右侧清除按钮），输入即改名、
+    /// 失焦/提交收尾（空名回退「文件夹」）。
+    @ViewBuilder
+    private func folderTitle(metrics: FolderPanelMetrics, layout: HomeLayout) -> some View {
         let folder = openedFolderID.flatMap { store.item(id: $0) }
-        let name = folder?.displayName ?? "文件夹"
-        let iconSize = folderIconSize(panelWidth: panel.width)
-        let cellW = (panel.width - 40) / Double(EditDesign.folderGridColumns)
-        let cellH = folderCellHeight(panelWidth: panel.width)
-        return VStack(spacing: 0) {
-            // 名称行：点按改名（iOS 同款行内编辑）。
-            ZStack {
-                if folderRenaming {
-                    TextField("文件夹名称", text: $folderNameDraft)
-                        .font(.system(size: 17, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .focused($folderNameFocused)
-                        .submitLabel(.done)
-                        .onSubmit { commitFolderRename() }
-                        .onChange(of: folderNameFocused) { _, focused in
-                            if !focused, folderRenaming { commitFolderRename() }
+        let name = folder?.folderName ?? ""
+        Group {
+            if editing {
+                TextField("文件夹名称", text: folderNameBinding)
+                    .font(.system(size: EditDesign.folderTitleSize, weight: .bold))
+                    .foregroundStyle(.white)
+                    .submitLabel(.done)
+                    .focused($folderNameFocused)
+                    .onSubmit { if let id = openedFolderID { finishFolderRename(folderID: id) } }
+                    .padding(.leading, metrics.titleLeading - metrics.panel.minX)
+                    .padding(.trailing, EditDesign.folderNameFieldPadding + EditDesign.folderNameClearSize)
+                    .padding(.vertical, EditDesign.folderNameFieldVerticalPadding)
+                    .background { FolderGlassBackground(cornerRadius: EditDesign.folderNameFieldCornerRadius) }
+                    .overlay(alignment: .trailing) {
+                        if !name.isEmpty {
+                            Button("清除文件夹名称", systemImage: "xmark.circle.fill") {
+                                if let id = openedFolderID { store.updateFolderName(id: id, name: "") }
+                                folderNameFocused = true
+                            }
+                            .labelStyle(.iconOnly)
+                            .font(.title3)
+                            .foregroundStyle(.white.opacity(0.6))
+                            .frame(width: EditDesign.minimumTouchSize, height: EditDesign.minimumTouchSize)
                         }
-                } else {
-                    Text(name)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .contentShape(Rectangle())
-                        .onTapGesture { beginFolderRename() }
-                }
-            }
-            .frame(height: EditDesign.folderNameHeight)
-            .padding(.horizontal, 24)
-            // 3×3 分页网格。
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    ForEach(0..<folderPageCount, id: \.self) { page in
-                        folderPageContent(page: page, iconSize: iconSize, cellW: cellW, cellH: cellH, layout: layout)
-                            .frame(width: panel.width - 40, height: cellH * Double(EditDesign.folderGridRows))
-                            .id(page)
                     }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $folderPage)
-            .scrollDisabled(folderDrag != nil)
-            .onChange(of: folderPageCount) { _, count in
-                if let page = folderPage, page >= count { folderPage = count - 1 }
-            }
-            .frame(height: cellH * Double(EditDesign.folderGridRows))
-            .padding(.horizontal, 20)
-            // 页点。
-            HStack(spacing: 7.67) {
-                if folderPageCount > 1 {
-                    ForEach(0..<folderPageCount, id: \.self) { page in
-                        Circle()
-                            .fill(page == (folderPage ?? 0) ? Color.primary : Color.primary.opacity(0.3))
-                            .frame(width: 6.33, height: 6.33)
+                    .onAppear { if folderRenaming { folderNameFocused = true } }
+                    .onChange(of: folderRenaming) { _, renaming in
+                        if renaming { folderNameFocused = true }
                     }
-                }
+                    .onChange(of: folderNameFocused) { _, focused in
+                        if !focused, let id = openedFolderID { finishFolderRename(folderID: id) }
+                    }
+            } else {
+                Text(verbatim: name)
+                    .font(.system(size: EditDesign.folderTitleSize, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
             }
-            .frame(height: EditDesign.folderDotsHeight)
         }
-        .padding(.top, EditDesign.folderPanelTopPad)
-        .padding(.bottom, EditDesign.folderPanelBottomPad)
+        .frame(width: editing ? metrics.panel.width : metrics.panel.width - metrics.inset, alignment: .leading)
+        .alignmentGuide(VerticalAlignment.bottom) { $0[.lastTextBaseline] }
+        .frame(width: layout.size.width, height: max(metrics.titleBaseline, 0), alignment: .bottomLeading)
+        .offset(x: editing ? metrics.panel.minX : metrics.titleLeading)
     }
 
-    private func folderPageContent(page: Int, iconSize: Double, cellW: Double, cellH: Double, layout: HomeLayout) -> some View {
-        let apps = folderWorkingApps
-        let start = page * EditDesign.folderAppsPerPage
-        let slice = Array(apps[start..<min(start + EditDesign.folderAppsPerPage, apps.count)])
-        return ZStack {
-            ForEach(Array(slice.enumerated()), id: \.element) { local, appID in
-                folderCell(appID: appID, iconSize: iconSize, layout: layout)
-                    .position(x: cellW * (Double(local % EditDesign.folderGridColumns) + 0.5),
-                              y: cellH * (Double(local / EditDesign.folderGridColumns) + 0.5))
+    private var folderNameBinding: Binding<String> {
+        Binding {
+            openedFolderID.flatMap { store.item(id: $0)?.folderName } ?? ""
+        } set: { newName in
+            if let id = openedFolderID { store.updateFolderName(id: id, name: newName) }
+        }
+    }
+
+    /// 文件夹面板（ZC HomeFolderPanel 同款结构）：分页滚动层
+    /// 只承载页框，图标在同一覆盖层按页横排（拖动中格子
+    /// 不换层、同一触摸不断续）；页点在底部内距 10pt 处，
+    /// 多于一页才显示。
+    private func folderPanelContent(metrics: FolderPanelMetrics, layout: HomeLayout) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(0..<folderPageCount, id: \.self) { _ in
+                    Color.clear
+                        .frame(width: metrics.panel.width, height: metrics.panel.height)
+                }
+            }
+            .scrollTargetLayout()
+            .overlay(alignment: .topLeading) {
+                folderIconsLayer(metrics: metrics, layout: layout)
             }
         }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $folderPage)
+        .scrollDisabled(folderDrag != nil)
+        .onChange(of: folderPageCount) { _, count in
+            if let page = folderPage, page >= count { folderPage = count - 1 }
+        }
+        .frame(width: metrics.panel.width, height: metrics.panel.height)
+        .overlay(alignment: .bottom) {
+            if folderPageCount > 1 {
+                HStack(spacing: EditDesign.folderPageDotSpacing) {
+                    ForEach(0..<folderPageCount, id: \.self) { page in
+                        Circle()
+                            .fill(.white.opacity(page == (folderPage ?? 0) ? 1 : EditDesign.folderPageDotDimming))
+                            .frame(width: EditDesign.folderPageDotSize, height: EditDesign.folderPageDotSize)
+                    }
+                }
+                .padding(.bottom, EditDesign.folderPageDotsInset)
+            }
+        }
+    }
+
+    private func folderIconsLayer(metrics: FolderPanelMetrics, layout: HomeLayout) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(folderWorkingApps.enumerated()), id: \.element) { index, appID in
+                let page = index / EditDesign.folderAppsPerPage
+                let cell = metrics.localCellCenter(at: index % EditDesign.folderAppsPerPage)
+                folderCell(appID: appID, metrics: metrics, layout: layout)
+                    .position(x: Double(page) * metrics.panel.width + cell.x, y: cell.y)
+            }
+        }
+        .frame(width: metrics.panel.width * Double(folderPageCount),
+               height: metrics.panel.height, alignment: .topLeading)
         .animation(EditDesign.reflow, value: folderWorkingApps)
     }
 
-    private func folderCell(appID: String, iconSize: Double, layout: HomeLayout) -> some View {
+    private func folderCell(appID: String, metrics: FolderPanelMetrics, layout: HomeLayout) -> some View {
         let app = TestAppCatalog.app(appID)
         let isDragged = folderDrag?.appID == appID
-            || (springLoadedFolderID != nil && drag?.items.contains { $0.appID == appID } == true)
-        return VStack(spacing: 5) {
+        let iconLeft = (metrics.cellWidth - metrics.iconSize) / 2
+        return VStack(spacing: EditDesign.folderLabelSpacing) {
             Group {
                 if let app {
-                    TestAppIcon(app: app, size: iconSize, live: openedApp == nil)
+                    TestAppIcon(app: app, size: metrics.iconSize, shadow: false, folderStyle: true, live: openedApp == nil)
                 }
             }
             .background(frameReporter("folderapp:\(appID)"))
-            .overlay(alignment: .topLeading) {
-                if editing, let folderID = openedFolderID {
-                    MinusBadge(title: app?.name ?? "", diameter: iconSize * EditDesign.minusBadgeDiameterRatio) {
-                        removeAppFromFolderUI(appID: appID, folderID: folderID)
-                    }
-                    .offset(x: -EditDesign.minimumTouchSize / 2,
-                            y: -EditDesign.minimumTouchSize / 2 + 2)
-                }
-            }
             Text(app?.name ?? "")
-                .font(.system(size: 12))
-                .foregroundStyle(.primary)
+                .font(.system(size: EditDesign.folderLabelFontSize, weight: .medium))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 2, y: 0.5)
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(height: EditDesign.folderLabelLineHeight)
+        }
+        .frame(width: metrics.cellWidth, height: metrics.cellHeight, alignment: .top)
+        .overlay(alignment: .topLeading) {
+            if editing, !isDragged, let folderID = openedFolderID {
+                FolderMinusBadge(title: app?.name ?? "") {
+                    removeAppFromFolderUI(appID: appID, folderID: folderID)
+                }
+                .position(x: iconLeft + EditDesign.folderMinusBadgeInset,
+                          y: EditDesign.folderMinusBadgeInset)
+            }
         }
         .opacity(isDragged ? 0 : 1)
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(appID)))
@@ -2844,6 +2848,8 @@ struct DesktopView: View {
     private func folderTapApp(_ appID: String) {
         guard !editing, openedFolderID != nil, let app = TestAppCatalog.app(appID) else { return }
         guard Date().timeIntervalSince(dragEndedAt) > 0.3 else { return }
+        // 点按成立即取消长按追踪，与桌面 tapItem 同理（0.3.29）。
+        cancelPressTracking(reason: "folder-app-tap")
         let frame = iconFrames["folderapp:\(appID)"]
         MimicDragLog.write("folder open app=\(appID)")
         // 文件夹即时收起，应用缩放自文件夹内图标位置接管（iOS 同款）。
@@ -2889,7 +2895,7 @@ struct DesktopView: View {
     }
 
     private func showFolderMenu(appID: String, layout: HomeLayout) {
-        guard pressActive, pressItemID == "folderapp:\(appID)", !editing,
+        guard pressActive, pressItemID == "folderapp:\(appID)", !editing, !folderClosing,
               let folderID = openedFolderID else { return }
         menuDismissWork?.cancel(); menuDismissWork = nil
         menuContext = .folderApp(folderID: folderID)
@@ -2905,7 +2911,8 @@ struct DesktopView: View {
         MimicDragLog.write("longpress menu shown item=folderapp:\(appID)")
         pressHoldWork?.cancel()
         let hold = DispatchWorkItem {
-            guard pressActive, pressMenuShown, pressItemID == "folderapp:\(appID)" else { return }
+            guard pressActive, pressMenuShown, pressItemID == "folderapp:\(appID)",
+                  openedFolderID == folderID, !folderClosing else { return }
             let finger = pressLastFinger ?? longPressMenuFrame.center
             let start = pressStartLocation ?? finger
             folderTransitionToEditDrag(appID: appID, finger: finger, start: start, layout: layout, reason: "hold")
@@ -2934,7 +2941,7 @@ struct DesktopView: View {
             folderDragChanged(appID: appID, finger: finger, start: start, layout: layout)
             return
         }
-        guard pressActive, pressItemID == "folderapp:\(appID)", openedFolderID != nil else { return }
+        guard pressActive, pressItemID == "folderapp:\(appID)", openedFolderID != nil, !folderClosing else { return }
         if hypot(finger.x - start.x, finger.y - start.y) > EditDesign.dragTransitionDistance {
             folderTransitionToEditDrag(appID: appID, finger: finger, start: start, layout: layout, reason: "drag")
         }
@@ -2958,10 +2965,11 @@ struct DesktopView: View {
 
     private func folderDragChanged(appID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout) {
         guard editing, openedFolderID != nil, !folderHandoff else { return }
-        let panel = folderPanelFrame(layout)
+        let metrics = folderMetrics(layout)
+        let panel = metrics.panel
         if folderDrag == nil {
             guard let index = folderDisplayApps.firstIndex(of: appID) else { return }
-            let center = folderCellRootCenter(index: index, panel: panel)
+            let center = folderCellRootCenter(index: index, layout: layout)
             folderDrag = FolderDragState(
                 appID: appID,
                 grabOffset: CGSize(width: center.x - start.x, height: center.y - start.y),
@@ -2981,15 +2989,10 @@ struct DesktopView: View {
             folderHandoffToDesktop(appID: appID, finger: finger, start: start, layout: layout)
             return
         }
-        // 目标序号：当前页内最近格子。
+        // 目标序号：距图标中心最近的格子（ZC index(nearest:)
+        // 同款），当前页内换算为全局序号。
         let page = folderPage ?? 0
-        let cellW = (panel.width - 40) / Double(EditDesign.folderGridColumns)
-        let cellH = folderCellHeight(panelWidth: panel.width)
-        let gridTop = panel.minY + EditDesign.folderPanelTopPad + EditDesign.folderNameHeight
-        let column = Int(((current.center.x - (panel.minX + 20)) / cellW).rounded(.down))
-        let row = Int(((current.center.y - gridTop) / cellH).rounded(.down))
-        let local = min(max(row, 0), EditDesign.folderGridRows - 1) * EditDesign.folderGridColumns
-            + min(max(column, 0), EditDesign.folderGridColumns - 1)
+        let local = metrics.index(nearest: current.center)
         let target = min(max(page * EditDesign.folderAppsPerPage + local, 0), max(folderDisplayApps.count - 1, 0))
         if target != current.targetIndex {
             current.targetIndex = target
@@ -3026,7 +3029,7 @@ struct DesktopView: View {
         current.isDropping = true
         folderDrag = current
         let order = folderWorkingApps
-        let destination = folderCellRootCenter(index: current.targetIndex, panel: folderPanelFrame(layout))
+        let destination = folderCellRootCenter(index: current.targetIndex, layout: layout)
         // 同步提交顺序（异步提交会在快速二次拾起时丢顺序）；
         // 拾起图标飞向落点期间格子保持隐藏，飞完再清拖拽状态。
         store.setFolderApps(id: folderID, apps: order)
@@ -3082,15 +3085,17 @@ struct DesktopView: View {
     // MARK: 文件夹改名
 
     private func beginFolderRename() {
-        guard let folderID = openedFolderID, let folder = store.item(id: folderID) else { return }
-        folderNameDraft = folder.displayName
+        guard openedFolderID != nil else { return }
         folderRenaming = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { folderNameFocused = true }
     }
 
-    private func commitFolderRename() {
-        guard folderRenaming, let folderID = openedFolderID else { return }
-        store.renameFolder(id: folderID, name: folderNameDraft)
+    /// 结束改名（ZC finishRenaming 同款）：去空白，空名回退
+    /// 「文件夹」；输入过程中的原始文本由 updateFolderName
+    /// 实时保存，这里只做收尾归一。
+    private func finishFolderRename(folderID: String) {
+        guard folderRenaming || folderNameFocused else { return }
+        store.finishFolderRename(id: folderID)
         folderRenaming = false
         folderNameFocused = false
         MimicDragLog.write("folder rename id=\(folderID) name=\(store.item(id: folderID)?.displayName ?? "")")
@@ -3276,6 +3281,29 @@ struct FolderTileView: View {
 
 // MARK: - 减号徽章（iOS 系统同款：近白色圆 + 深色减号 + 柔和阴影，
 // 圆心压在图标左上角点上；直径按图标边长比例，68pt 图标约 28pt）
+
+/// 文件夹内减号徽章（ZC HomeMinusBadge 原样：22pt、近白
+/// 0.85 圆 + 黑色减号，触摸区 44pt）。桌面徽章保持
+/// Jonny 真机实测的 iOS 规格，两处不混用。
+struct FolderMinusBadge: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("移除\(title)", systemImage: "minus")
+                .labelStyle(.iconOnly)
+                .font(.system(size: EditDesign.folderMinusBadgeSize * 0.5, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: EditDesign.folderMinusBadgeSize, height: EditDesign.folderMinusBadgeSize)
+                .background(Color(white: 0.85), in: .circle)
+                .frame(width: EditDesign.minimumTouchSize, height: EditDesign.minimumTouchSize)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .transition(.scale.combined(with: .opacity))
+    }
+}
 
 struct MinusBadge: View {
     let title: String
@@ -3473,12 +3501,16 @@ struct TestAppIcon: View {
     let app: TestApp
     let size: Double
     var shadow = true
+    /// 文件夹内样式（0.3.29 照抄 ZC）：圆角比例 0.26、
+    /// 双层 plusLighter 描边（白 0.035、宽 1/0.5）；桌面
+    /// 保持 0.2237 + 单层描边不变。
+    var folderStyle = false
     /// 时钟/日历实时更新开关：桌面可见时为 true；被应用窗口
     /// 覆盖时为 false，暂停每秒重绘省电（0.3.23）。
     var live = true
 
     var body: some View {
-        let radius = size * 0.2237
+        let radius = size * (folderStyle ? 0.26 : 0.2237)
         Group {
             if let iconFile = app.iconFile, let image = SeedIconCache.image(iconFile) {
                 Image(uiImage: image)
@@ -3486,17 +3518,11 @@ struct TestAppIcon: View {
                     .scaledToFill()
                     .frame(width: size, height: size)
                     .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                    }
+                    .overlay { iconRim(radius: radius) }
             } else if StockIconView.stockIDs.contains(app.id) {
                 StockIconView(app: app, size: size, live: live)
                     .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                    }
+                    .overlay { iconRim(radius: radius) }
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -3504,16 +3530,30 @@ struct TestAppIcon: View {
                             colors: [Color(hex: app.topHex), Color(hex: app.bottomHex)],
                             startPoint: .top, endPoint: .bottom
                         ))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                        }
+                        .overlay { iconRim(radius: radius) }
                     glyph
                 }
                 .frame(width: size, height: size)
             }
         }
         .shadow(color: .black.opacity(shadow ? 0.18 : 0), radius: shadow ? 3 : 0, y: shadow ? 1.5 : 0)
+    }
+
+    @ViewBuilder
+    private func iconRim(radius: Double) -> some View {
+        if folderStyle {
+            ZStack {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.035), lineWidth: 1)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.035), lineWidth: 0.5)
+            }
+            .blendMode(.plusLighter)
+            .allowsHitTesting(false)
+        } else {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+        }
     }
 
     @ViewBuilder

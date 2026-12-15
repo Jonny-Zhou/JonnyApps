@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v1",
       "name": "原版 LC v1",
-      "stage": "build",
+      "stage": "publish",
       "percent": 0,
-      "detail": "构建 3.8.15.1（llvm-23 clang）",
+      "detail": "生成 3.8.15.1 源 JSON，准备发布",
       "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T09:58:01Z",
+      "updatedAt": "2026-12-15T10:07:25Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:58:01Z"
+  "updatedAt": "2026-12-15T10:07:25Z"
 }

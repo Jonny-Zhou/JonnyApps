@@ -4,11 +4,11 @@
     {
       "id": "lc-new-v1",
       "name": "LC 3.8.15.1",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "生成源 JSON 并推送发布分支",
+      "stage": "已发布",
+      "percent": 100,
+      "detail": "nightly+1.0 源已上线",
       "startedAt": "2026-12-15T19:22:31Z",
-      "updatedAt": "2026-12-15T19:36:58Z",
+      "updatedAt": "2026-12-15T19:41:39Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T19:36:58Z"
+  "updatedAt": "2026-12-15T19:41:39Z"
 }

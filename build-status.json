@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-repo",
+      "name": "LCHome 独立仓",
+      "stage": "盘点源码与更新链路",
+      "percent": 0,
+      "detail": "",
+      "startedAt": "2026-12-15T09:47:23Z",
+      "updatedAt": "2026-12-15T09:47:23Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v1",
       "name": "原版 LC v1",
       "stage": "build",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T07:51:52Z",
       "updatedAt": "2026-12-15T07:58:41Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.27",
-      "name": "MimicStore 0.3.27",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证：文件夹拖拽创建修复",
-      "startedAt": "2026-12-15T07:42:09Z",
-      "updatedAt": "2026-12-15T07:43:43Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:46:51Z"
+  "updatedAt": "2026-12-15T09:47:23Z"
 }

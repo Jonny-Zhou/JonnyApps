@@ -1,374 +1,382 @@
 {
-  "name": "Jonny's Apps",
-  "identifier": "com.jonny.appidmanager.source",
-  "website": "https://github.com/Jonny-Zhou/JonnyApps",
-  "subtitle": "Jonny 的自有 App 源",
-  "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
-  "tintColor": "#7A5CFF",
-  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/source-icon.png",
-  "apps": [
+ "name": "Jonny's Apps",
+ "identifier": "com.jonny.appidmanager.source",
+ "website": "https://github.com/Jonny-Zhou/JonnyApps",
+ "subtitle": "Jonny 的自有 App 源",
+ "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
+ "tintColor": "#7A5CFF",
+ "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/source-icon.png",
+ "apps": [
+  {
+   "bundleIdentifier": "com.jonny.appidmanager",
+   "developerName": "Jonny",
+   "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
+   "tintColor": "#7A5CFF",
+   "screenshotURLs": [],
+   "category": "utilities",
+   "versions": [
     {
-      "bundleIdentifier": "com.jonny.appidmanager",
-      "developerName": "Jonny",
-      "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
-      "tintColor": "#7A5CFF",
-      "screenshotURLs": [],
-      "category": "utilities",
-      "versions": [
-        {
-          "version": "0.1.8",
-          "buildVersion": "9",
-          "date": "2026-12-14T03:31:03Z",
-          "localizedDescription": "0.1.8：快捷入口改用各应用真实图标",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1722532,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.1.7",
-          "buildVersion": "8",
-          "date": "2026-12-13T22:09:46Z",
-          "localizedDescription": "0.1.7：移除设置页重复的快捷入口",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1642630,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.1.6",
-          "buildVersion": "7",
-          "date": "2026-12-13T22:06:51Z",
-          "localizedDescription": "0.1.6：快捷入口不再误报未安装",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1646303,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.1.5",
-          "buildVersion": "6",
-          "date": "2026-12-13T21:59:27Z",
-          "localizedDescription": "0.1.5：修复证书指纹计算的编译错误",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1644830,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.1.4",
-          "buildVersion": "5",
-          "date": "2026-12-13T21:38:06Z",
-          "localizedDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1500706,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.1.3",
-          "buildVersion": "4",
-          "date": "2026-12-13T20:45:58Z",
-          "localizedDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-          "size": 1411565,
-          "minOSVersion": "17.0"
-        }
-      ],
-      "name": "App ID 管家",
-      "subtitle": "App ID 额度管理 + IPA 体检",
-      "version": "0.1.8",
-      "versionDate": "2026-12-14T03:31:03Z",
-      "versionDescription": "0.1.8：快捷入口改用各应用真实图标",
-      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
-      "size": 1722532,
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
+     "version": "0.1.8",
+     "buildVersion": "9",
+     "date": "2026-12-14T03:31:03Z",
+     "localizedDescription": "0.1.8：快捷入口改用各应用真实图标",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1722532,
+     "minOSVersion": "17.0"
     },
     {
-      "bundleIdentifier": "com.jonny.mimicstore",
-      "developerName": "Jonny",
-      "localizedDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
-      "tintColor": "#5AC8FA",
-      "screenshotURLs": [],
-      "category": "utilities",
-      "versions": [
-        {
-          "version": "0.3.24",
-          "date": "2026-12-15T07:01:55Z",
-          "localizedDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 2827126,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.23",
-          "date": "2026-12-15T06:49:14Z",
-          "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 7932274,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.22",
-          "date": "2026-12-15T06:39:10Z",
-          "localizedDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4081213,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.21",
-          "date": "2026-12-15T06:27:49Z",
-          "localizedDescription": "紧急修复 0.3.20 交互回归：应用可正常点按打开、长按桌面可进入编辑模式、状态栏恢复为仅编辑模式隐藏（正常模式显示）；保留 Dock 圆角与窗口贴边修复（0.3.21）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4054122,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.20",
-          "date": "2026-12-15T06:14:39Z",
-          "localizedDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4052363,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.19",
-          "date": "2026-12-15T05:01:51Z",
-          "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4018764,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.18",
-          "date": "2026-12-15T04:33:39Z",
-          "localizedDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4015967,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.17",
-          "date": "2026-12-15T04:21:11Z",
-          "localizedDescription": "修复应用打开/关闭后窗口四边内缩：缩放覆盖层改为构造上全屏（根层全屏布局，容器即窗口），落定后窗口四边与屏幕边缘严丝合缝、圆角与屏幕圆角重合；落定吸附消除动画尾段的左侧条（0.3.17）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4018721,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.16",
-          "date": "2026-12-15T04:13:17Z",
-          "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4004451,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.15",
-          "date": "2026-12-15T04:00:59Z",
-          "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3991824,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.14",
-          "date": "2026-12-14T21:40:04Z",
-          "localizedDescription": "桌面操作按 ZC/iOS 重做：编辑模式隐藏状态栏、左右上角液态玻璃胶囊（编辑/完成）、减号移除徽章、按住拾起拖拽让位、拖叠建文件夹、文件夹大小（1×1/2×2/4×2/4×4）、边缘翻页、长按菜单（0.3.14）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 4115463,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.13",
-          "date": "2026-12-14T21:11:30Z",
-          "localizedDescription": "iOS 式打开/关闭缩放动画；长按编辑模式自由拖放；拖叠成文件夹（液态玻璃）；仿 iOS 设置；桌面换中国区真实应用图标与 Muse（0.3.13）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3971883,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.12",
-          "date": "2026-12-14T16:38:02Z",
-          "localizedDescription": "桌面铺内置测试应用图标（电话/Safari/信息/音乐等 20 个）：点按打开占位窗口，浅色白底、深色黑底，方便后期测试（0.3.12）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3189710,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.11",
-          "date": "2026-12-14T15:36:31Z",
-          "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3141208,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.10",
-          "date": "2026-12-14T12:35:25Z",
-          "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 801119,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.9",
-          "date": "2026-12-14T11:46:28Z",
-          "localizedDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 891947,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.8",
-          "date": "2026-12-14T11:30:30Z",
-          "localizedDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 586064,
-          "minOSVersion": "17.0"
-        },
-        {
-          "version": "0.3.0",
-          "date": "2026-12-14T11:14:53Z",
-          "localizedDescription": "MimicStore 换思路重做：自带桌面预览版（桌面只有一个设置图标，可换壁纸、图标自由放置）",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 124446,
-          "minOSVersion": "17.0"
-        }
-      ],
-      "name": "MimicStore",
-      "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.24",
-      "versionDate": "2026-12-15T07:01:55Z",
-      "versionDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
-      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 2827126,
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
+     "version": "0.1.7",
+     "buildVersion": "8",
+     "date": "2026-12-13T22:09:46Z",
+     "localizedDescription": "0.1.7：移除设置页重复的快捷入口",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1642630,
+     "minOSVersion": "17.0"
     },
     {
-      "beta": false,
-      "name": "LiveContainer",
-      "bundleIdentifier": "com.kdt.livecontainer",
-      "developerName": "Jonny",
-      "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.117",
-      "versionDate": "2026-12-15T03:39:33Z",
-      "versionDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
-      "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
-      "tintColor": "#0784FC",
-      "category": "utilities",
-      "size": 11262575,
-      "screenshotURLs": [
-        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
-        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
-        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-3.jpg"
-      ],
-      "appPermissions": {
-        "entitlements": [
-          "application-identifier",
-          "com.apple.security.application-groups",
-          "get-task-allow",
-          "keychain-access-groups",
-          "com.apple.developer.kernel.extended-virtual-addressing",
-          "com.apple.developer.kernel.increased-memory-limit",
-          "com.apple.developer.healthkit.background-delivery",
-          "com.apple.developer.healthkit",
-          "com.apple.developer.healthkit.access"
-        ],
-        "privacy": {
-          "LSRequiresIPhoneOS": "访客应用正在请求此权限。",
-          "NFCReaderUsageDescription": "访客应用正在请求此权限。",
-          "NSAppleMusicUsageDescription": "访客应用正在请求此权限。",
-          "NSBluetoothAlwaysUsageDescription": "访客应用正在请求此权限。",
-          "NSBluetoothPeripheralUsageDescription": "访客应用正在请求此权限。",
-          "NSCalendarsFullAccessUsageDescription": "访客应用正在请求此权限。",
-          "NSCalendarsWriteOnlyAccessUsageDescription": "访客应用正在请求此权限。",
-          "NSCameraUsageDescription": "访客应用正在请求此权限。",
-          "NSContactsUsageDescription": "访客应用正在请求此权限。",
-          "NSFaceIDUsageDescription": "访客应用正在请求此权限。",
-          "NSFallDetectionUsageDescription": "访客应用正在请求此权限。",
-          "NSGKFriendListUsageDescription": "访客应用正在请求此权限。",
-          "NSHealthClinicalHealthRecordsShareUsageDescription": "访客应用正在请求此权限。",
-          "NSHealthRequiredReadAuthorizationTypeIdentifiers": "访客应用正在请求此权限。",
-          "NSHomeKitUsageDescription": "访客应用正在请求此权限。",
-          "NSIdentityUsageDescription": "访客应用正在请求此权限。",
-          "NSLocalNetworkUsageDescription": "访客应用正在请求此权限。",
-          "NSLocationDefaultAccuracyReduced": "访客应用正在请求此权限。",
-          "NSLocationTemporaryUsageDescriptionDictionary": "访客应用正在请求此权限。",
-          "NSLocationUsageDescription": "访客应用正在请求此权限。",
-          "NSLocationWhenInUseUsageDescription": "访客应用正在请求此权限。",
-          "NSMicrophoneUsageDescription": "访客应用正在请求此权限。",
-          "NSMotionUsageDescription": "访客应用正在请求此权限。",
-          "NSNearbyInteractionAllowOnceUsageDescription": "访客应用正在请求此权限。",
-          "NSNearbyInteractionUsageDescription": "访客应用正在请求此权限。",
-          "NSPhotoLibraryAddUsageDescription": "访客应用正在请求此权限。",
-          "NSPhotoLibraryUsageDescription": "访客应用正在请求此权限。",
-          "NSRemindersFullAccessUsageDescription": "访客应用正在请求此权限。",
-          "NSSensorKitUsageDescription": "访客应用正在请求此权限。",
-          "NSSiriUsageDescription": "访客应用正在请求此权限。",
-          "NSSpeechRecognitionUsageDescription": "访客应用正在请求此权限。",
-          "NSUserTrackingUsageDescription": "访客应用正在请求此权限。",
-          "SBAppUsesLocalNotifications": "访客应用正在请求此权限。",
-          "UIApplicationSceneManifest": "访客应用正在请求此权限。",
-          "NSHealthUpdateUsageDescription": "访客应用正在请求此权限。",
-          "NSHealthShareUsageDescription": "访客应用正在请求此权限。",
-          "NSLocationAlwaysAndWhenInUseUsageDescription": "访客应用正在请求此权限。"
-        }
-      },
-      "versions": [
-        {
-          "version": "3.8.15.117",
-          "date": "2026-12-15T03:39:33Z",
-          "localizedDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 11262575,
-          "commit": "e5fe6ba",
-          "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
-        }
-      ],
-      "releaseChannels": [
-        {
-          "track": "nightly",
-          "releases": [
-            {
-              "version": "3.8.15.117",
-              "date": "2026-12-15T03:39:33Z",
-              "localizedDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
-              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 11262575,
-              "commit": "e5fe6ba",
-              "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
-            }
-          ]
-        }
-      ],
-      "commit": "e5fe6ba",
-      "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
+     "version": "0.1.6",
+     "buildVersion": "7",
+     "date": "2026-12-13T22:06:51Z",
+     "localizedDescription": "0.1.6：快捷入口不再误报未安装",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1646303,
+     "minOSVersion": "17.0"
     },
     {
-      "name": "zContainer",
-      "bundleIdentifier": "app.reiko.zcontainer",
-      "developerName": "Jonny",
-      "subtitle": "桌面式容器应用",
-      "localizedDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
-      "tintColor": "#CE55A2",
-      "screenshotURLs": [],
-      "category": "utilities",
-      "version": "2.0.0.46",
-      "versionDate": "2026-12-15T06:55:35Z",
-      "versionDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
-      "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "size": 12834037,
-      "versions": [
-        {
-          "version": "2.0.0.46",
-          "date": "2026-12-15T06:55:35Z",
-          "localizedDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "size": 12834037,
-          "minOSVersion": "17.0"
-        }
-      ]
+     "version": "0.1.5",
+     "buildVersion": "6",
+     "date": "2026-12-13T21:59:27Z",
+     "localizedDescription": "0.1.5：修复证书指纹计算的编译错误",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1644830,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.1.4",
+     "buildVersion": "5",
+     "date": "2026-12-13T21:38:06Z",
+     "localizedDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1500706,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.1.3",
+     "buildVersion": "4",
+     "date": "2026-12-13T20:45:58Z",
+     "localizedDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+     "size": 1411565,
+     "minOSVersion": "17.0"
     }
-  ],
-  "news": []
+   ],
+   "name": "App ID 管家",
+   "subtitle": "App ID 额度管理 + IPA 体检",
+   "version": "0.1.8",
+   "versionDate": "2026-12-14T03:31:03Z",
+   "versionDescription": "0.1.8：快捷入口改用各应用真实图标",
+   "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/AppIDManager.ipa",
+   "size": 1722532,
+   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png"
+  },
+  {
+   "bundleIdentifier": "com.jonny.mimicstore",
+   "developerName": "Jonny",
+   "localizedDescription": "桌面长按菜单字号对齐编辑模式左上「编辑」菜单：文字 17→14pt、行高 44→36pt、符号 18→15pt，内距与分隔线同步对齐，两菜单同一设计语言（0.3.25）",
+   "tintColor": "#5AC8FA",
+   "screenshotURLs": [],
+   "category": "utilities",
+   "versions": [
+    {
+     "version": "0.3.25",
+     "date": "2026-12-15T07:12:24Z",
+     "localizedDescription": "桌面长按菜单字号对齐编辑模式左上「编辑」菜单：文字 17→14pt、行高 44→36pt、符号 18→15pt，内距与分隔线同步对齐，两菜单同一设计语言（0.3.25）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 2830255,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.24",
+     "date": "2026-12-15T07:01:55Z",
+     "localizedDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 2827126,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.23",
+     "date": "2026-12-15T06:49:14Z",
+     "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 7932274,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.22",
+     "date": "2026-12-15T06:39:10Z",
+     "localizedDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4081213,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.21",
+     "date": "2026-12-15T06:27:49Z",
+     "localizedDescription": "紧急修复 0.3.20 交互回归：应用可正常点按打开、长按桌面可进入编辑模式、状态栏恢复为仅编辑模式隐藏（正常模式显示）；保留 Dock 圆角与窗口贴边修复（0.3.21）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4054122,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.20",
+     "date": "2026-12-15T06:14:39Z",
+     "localizedDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4052363,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.19",
+     "date": "2026-12-15T05:01:51Z",
+     "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4018764,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.18",
+     "date": "2026-12-15T04:33:39Z",
+     "localizedDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4015967,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.17",
+     "date": "2026-12-15T04:21:11Z",
+     "localizedDescription": "修复应用打开/关闭后窗口四边内缩：缩放覆盖层改为构造上全屏（根层全屏布局，容器即窗口），落定后窗口四边与屏幕边缘严丝合缝、圆角与屏幕圆角重合；落定吸附消除动画尾段的左侧条（0.3.17）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4018721,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.16",
+     "date": "2026-12-15T04:13:17Z",
+     "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4004451,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.15",
+     "date": "2026-12-15T04:00:59Z",
+     "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 3991824,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.14",
+     "date": "2026-12-14T21:40:04Z",
+     "localizedDescription": "桌面操作按 ZC/iOS 重做：编辑模式隐藏状态栏、左右上角液态玻璃胶囊（编辑/完成）、减号移除徽章、按住拾起拖拽让位、拖叠建文件夹、文件夹大小（1×1/2×2/4×2/4×4）、边缘翻页、长按菜单（0.3.14）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 4115463,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.13",
+     "date": "2026-12-14T21:11:30Z",
+     "localizedDescription": "iOS 式打开/关闭缩放动画；长按编辑模式自由拖放；拖叠成文件夹（液态玻璃）；仿 iOS 设置；桌面换中国区真实应用图标与 Muse（0.3.13）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 3971883,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.12",
+     "date": "2026-12-14T16:38:02Z",
+     "localizedDescription": "桌面铺内置测试应用图标（电话/Safari/信息/音乐等 20 个）：点按打开占位窗口，浅色白底、深色黑底，方便后期测试（0.3.12）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 3189710,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.11",
+     "date": "2026-12-14T15:36:31Z",
+     "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 3141208,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.10",
+     "date": "2026-12-14T12:35:25Z",
+     "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 801119,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.9",
+     "date": "2026-12-14T11:46:28Z",
+     "localizedDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 891947,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.8",
+     "date": "2026-12-14T11:30:30Z",
+     "localizedDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 586064,
+     "minOSVersion": "17.0"
+    },
+    {
+     "version": "0.3.0",
+     "date": "2026-12-14T11:14:53Z",
+     "localizedDescription": "MimicStore 换思路重做：自带桌面预览版（桌面只有一个设置图标，可换壁纸、图标自由放置）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 124446,
+     "minOSVersion": "17.0"
+    }
+   ],
+   "name": "MimicStore",
+   "subtitle": "拟态商店 · 桌面骨架",
+   "version": "0.3.25",
+   "versionDate": "2026-12-15T07:12:24Z",
+   "versionDescription": "桌面长按菜单字号对齐编辑模式左上「编辑」菜单：文字 17→14pt、行高 44→36pt、符号 18→15pt，内距与分隔线同步对齐，两菜单同一设计语言（0.3.25）",
+   "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+   "size": 2830255,
+   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
+  },
+  {
+   "beta": false,
+   "name": "LiveContainer",
+   "bundleIdentifier": "com.kdt.livecontainer",
+   "developerName": "Jonny",
+   "subtitle": "无需真正安装即可运行 iOS 应用！",
+   "version": "3.8.15.117",
+   "versionDate": "2026-12-15T03:39:33Z",
+   "versionDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
+   "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+   "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
+   "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
+   "tintColor": "#0784FC",
+   "category": "utilities",
+   "size": 11262575,
+   "screenshotURLs": [
+    "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
+    "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
+    "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-3.jpg"
+   ],
+   "appPermissions": {
+    "entitlements": [
+     "application-identifier",
+     "com.apple.security.application-groups",
+     "get-task-allow",
+     "keychain-access-groups",
+     "com.apple.developer.kernel.extended-virtual-addressing",
+     "com.apple.developer.kernel.increased-memory-limit",
+     "com.apple.developer.healthkit.background-delivery",
+     "com.apple.developer.healthkit",
+     "com.apple.developer.healthkit.access"
+    ],
+    "privacy": {
+     "LSRequiresIPhoneOS": "访客应用正在请求此权限。",
+     "NFCReaderUsageDescription": "访客应用正在请求此权限。",
+     "NSAppleMusicUsageDescription": "访客应用正在请求此权限。",
+     "NSBluetoothAlwaysUsageDescription": "访客应用正在请求此权限。",
+     "NSBluetoothPeripheralUsageDescription": "访客应用正在请求此权限。",
+     "NSCalendarsFullAccessUsageDescription": "访客应用正在请求此权限。",
+     "NSCalendarsWriteOnlyAccessUsageDescription": "访客应用正在请求此权限。",
+     "NSCameraUsageDescription": "访客应用正在请求此权限。",
+     "NSContactsUsageDescription": "访客应用正在请求此权限。",
+     "NSFaceIDUsageDescription": "访客应用正在请求此权限。",
+     "NSFallDetectionUsageDescription": "访客应用正在请求此权限。",
+     "NSGKFriendListUsageDescription": "访客应用正在请求此权限。",
+     "NSHealthClinicalHealthRecordsShareUsageDescription": "访客应用正在请求此权限。",
+     "NSHealthRequiredReadAuthorizationTypeIdentifiers": "访客应用正在请求此权限。",
+     "NSHomeKitUsageDescription": "访客应用正在请求此权限。",
+     "NSIdentityUsageDescription": "访客应用正在请求此权限。",
+     "NSLocalNetworkUsageDescription": "访客应用正在请求此权限。",
+     "NSLocationDefaultAccuracyReduced": "访客应用正在请求此权限。",
+     "NSLocationTemporaryUsageDescriptionDictionary": "访客应用正在请求此权限。",
+     "NSLocationUsageDescription": "访客应用正在请求此权限。",
+     "NSLocationWhenInUseUsageDescription": "访客应用正在请求此权限。",
+     "NSMicrophoneUsageDescription": "访客应用正在请求此权限。",
+     "NSMotionUsageDescription": "访客应用正在请求此权限。",
+     "NSNearbyInteractionAllowOnceUsageDescription": "访客应用正在请求此权限。",
+     "NSNearbyInteractionUsageDescription": "访客应用正在请求此权限。",
+     "NSPhotoLibraryAddUsageDescription": "访客应用正在请求此权限。",
+     "NSPhotoLibraryUsageDescription": "访客应用正在请求此权限。",
+     "NSRemindersFullAccessUsageDescription": "访客应用正在请求此权限。",
+     "NSSensorKitUsageDescription": "访客应用正在请求此权限。",
+     "NSSiriUsageDescription": "访客应用正在请求此权限。",
+     "NSSpeechRecognitionUsageDescription": "访客应用正在请求此权限。",
+     "NSUserTrackingUsageDescription": "访客应用正在请求此权限。",
+     "SBAppUsesLocalNotifications": "访客应用正在请求此权限。",
+     "UIApplicationSceneManifest": "访客应用正在请求此权限。",
+     "NSHealthUpdateUsageDescription": "访客应用正在请求此权限。",
+     "NSHealthShareUsageDescription": "访客应用正在请求此权限。",
+     "NSLocationAlwaysAndWhenInUseUsageDescription": "访客应用正在请求此权限。"
+    }
+   },
+   "versions": [
+    {
+     "version": "3.8.15.117",
+     "date": "2026-12-15T03:39:33Z",
+     "localizedDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
+     "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+     "size": 11262575,
+     "commit": "e5fe6ba",
+     "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
+    }
+   ],
+   "releaseChannels": [
+    {
+     "track": "nightly",
+     "releases": [
+      {
+       "version": "3.8.15.117",
+       "date": "2026-12-15T03:39:33Z",
+       "localizedDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
+       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+       "size": 11262575,
+       "commit": "e5fe6ba",
+       "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
+      }
+     ]
+    }
+   ],
+   "commit": "e5fe6ba",
+   "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
+  },
+  {
+   "name": "zContainer",
+   "bundleIdentifier": "app.reiko.zcontainer",
+   "developerName": "Jonny",
+   "subtitle": "桌面式容器应用",
+   "localizedDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
+   "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
+   "tintColor": "#CE55A2",
+   "screenshotURLs": [],
+   "category": "utilities",
+   "version": "2.0.0.46",
+   "versionDate": "2026-12-15T06:55:35Z",
+   "versionDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
+   "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+   "size": 12834037,
+   "versions": [
+    {
+     "version": "2.0.0.46",
+     "date": "2026-12-15T06:55:35Z",
+     "localizedDescription": "桌面放置全量恢复上游顺序模型：图标、小组件和文件夹按顺序自动打包，拖动只改顺序、位置自动让位，不再重叠、瞬移或卡住；桌面不再留空格。旧布局更新后自动迁移，图标顺序和所在页面保留，迁移记录在 Documents/ZCLayoutMigrate.log。",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+     "size": 12834037,
+     "minOSVersion": "17.0"
+    }
+   ]
+  }
+ ],
+ "news": []
 }

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-// MimicStore 0.3.19：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式 + 仿 iOS 设置。
+// MimicStore 0.3.20：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式 + 仿 iOS 设置。
 // 桌面操作遵循 iOS（ZC 为实现参照）：长按菜单进编辑、编辑内拖拽重排、
 // 减号徽章移除。文件夹功能已于 0.3.15 移除（Jonny：bug 太多）；
 // 0.3.14 遗留的文件夹在首次启动时解散，内含应用回到桌面空位。

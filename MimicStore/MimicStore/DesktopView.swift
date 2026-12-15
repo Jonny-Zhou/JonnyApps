@@ -1,8 +1,18 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.17）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.20）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
 // iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
+// 0.3.20：Dock 变方形修复——0.3.17 根层改单 GeometryReader +
+// ignoresSafeArea 后 geo.safeAreaInsets 真机回报为零，HomeLayout
+// 误判 isDockFlush 使 Dock 圆角变 0；安全区改读 key window 的
+// UIKit 值。左侧条修复：真机日志证明落定帧已贴齐（edgeDeltas
+// 全 0），条是弹簧接近尾段帧差 1–3pt 时透出的变暗桌面（视频帧
+// 像素量测：条色为变暗层压白底、条与卡片间可见壁纸）。修法：
+// 帧曲线指数 4.5→6、落定吸附提前到 0.30s 并加兜底吸附、内容
+// 淡入提前；落定后卡片背景外扩 3pt 不透明贴边、内容层全幅
+// 不透明背景，吸附偶发未命中时的残差也被背景盖住。落定日志
+// 新增 UIKit 卡片探针实测（渲染帧地面真相）与吸附命中记录。
 // 0.3.17：缩放覆盖层改为构造上全屏——根层单个 GeometryReader 并在
 // 最外层 ignoresSafeArea，容器即窗口。0.3.16 的双层 GeometryReader
 // （外层尊重安全区）使覆盖层容器停留在安全区提案内，再靠 .global
@@ -22,23 +32,31 @@ import PhotosUI
 enum AppZoomAnimation {
     static let openSpring = Animation.spring(response: 0.42, dampingFraction: 0.86)
     static let closeSpring = Animation.spring(response: 0.40, dampingFraction: 0.88)
-    static let settleDelay: TimeInterval = 0.46
+    /// 落定吸附时刻：0.3.20 由 0.46 提前到 0.30（吸附时帧差
+    /// 已 <0.2pt，跳变不可见）；兜底吸附在此后 0.45s。
+    static let settleDelay: TimeInterval = 0.30
+    static let settleBackstopDelay: TimeInterval = 0.45
+    /// 落定后卡片背景外扩量：盖住吸附未命中时的残差与边缘
+    /// 抗锯齿，外扩部分被物理屏幕圆角裁掉，不可见。
+    static let settlePaintExpansion: CGFloat = 3
     static let desktopScale: CGFloat = 0.95
     static let desktopDim: Double = 0.28
     static let windowIconSize: CGFloat = 88
     static let iconCenterYOffset: CGFloat = -45
-    static let contentFadeStart: CGFloat = 0.45
-    static let contentFadeEnd: CGFloat = 0.85
+    static let contentFadeStart: CGFloat = 0.35
+    static let contentFadeEnd: CGFloat = 0.70
     static let dragCloseDistance: CGFloat = 320
     /// 图标圆角比例（与图标渲染一致：0.2237 × 边长，连续曲率）。
     static let iconCornerRatio: CGFloat = 0.2237
     /// 帧进度曲线指数：帧插值领先弹簧进度，边缘提前到位。
     /// 弹簧 ease-out 尾段很长，若帧与进度线性绑定，卡片边缘会爬行
     /// 最后一段，左侧留一条桌面图标条迟迟不消（0.3.14 实测）。
-    /// 0.3.19：3.0 → 4.5。0.3.18 量测证实真机截图均为动画中途
-    /// （帧进度 q≈0.9、内容已淡入），指数加大后动画过半边缘即
-    /// 基本贴满，中途截图也不再留条。
-    static let frameProgressExponent: CGFloat = 4.5
+    /// 0.3.19：3.0 → 4.5。0.3.20：4.5 → 6.0。真机日志证明
+    /// 落定帧贴齐（edgeDeltas 全 0），但视频帧像素量测显示
+    /// 弹簧 p≈0.67 时四边仍差 1–3pt（与单一 q 精确吻合），
+    /// 透出的变暗桌面即左侧条。指数 6 时 p=0.5 帧差 <0.6pt、
+    /// p=0.6 时 <0.1pt，条只在动画前 0.25s 内可见。
+    static let frameProgressExponent: CGFloat = 6.0
 
     /// 帧进度：由弹簧进度 p 映射，q(0)=0、q(1)=1 且全程领先 p；
     /// p 接近 1 时直接吸附到 1，保证落定后窗口严丝合缝全屏。
@@ -75,6 +93,8 @@ struct ZoomWindowGeometry {
     var sceneBounds: CGRect = .zero
     /// 覆盖层容器原点在窗口坐标系中的位置。
     var containerOriginInWindow: CGPoint = .zero
+    /// 覆盖层容器自身尺寸（探针视图 bounds，与窗口 bounds 对照）。
+    var containerSize: CGSize = .zero
     /// key window 的 bounds 换算到覆盖层容器坐标系后的目标帧。
     var targetInContainer: CGRect = .zero
 }
@@ -96,6 +116,7 @@ final class ZoomProbeStore {
             windowFrame: window.frame,
             sceneBounds: window.windowScene?.coordinateSpace.bounds ?? window.screen.bounds,
             containerOriginInWindow: view.convert(CGPoint.zero, to: nil),
+            containerSize: view.bounds.size,
             targetInContainer: target
         )
         let changed = geometry?.targetInContainer != target
@@ -145,6 +166,39 @@ struct ZoomWindowProbe: UIViewRepresentable {
             super.didMoveToWindow()
             if let onTargetChange { store?.refresh(onTargetChange: onTargetChange) }
         }
+    }
+}
+
+// MARK: - 卡片帧 UIKit 探针（渲染帧独立实测）
+
+/// 持有卡片探针 UIView 的弱引用。探针作为卡片视图的 background
+/// 与卡片同帧同位，measure() 以 UIView.convert(bounds, to: nil)
+/// 直接量出卡片在窗口坐标系中的真实帧——不经过 SwiftUI 的
+/// .global / rootSpace 换算，与容器探针互相独立对照，落定日志以此核对渲染帧是否贴边。
+final class ZoomCardProbeStore {
+    weak var view: UIView?
+
+    /// 卡片当前在窗口坐标系中的帧与窗口 bounds；探针未上窗口时 nil。
+    func measure() -> (cardInWindow: CGRect, windowBounds: CGRect)? {
+        guard let view, let window = view.window else { return nil }
+        return (view.convert(view.bounds, to: nil), window.bounds)
+    }
+}
+
+/// 与卡片同帧的透明探针视图：只做坐标测量，不参与绘制与触摸。
+struct ZoomCardProbe: UIViewRepresentable {
+    let store: ZoomCardProbeStore
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        store.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        store.view = view
     }
 }
 
@@ -448,6 +502,10 @@ struct DesktopView: View {
     @State private var zoomContainerRootOrigin: CGPoint = .zero
     /// 落定吸附标志：true 时卡片帧直接取目标帧，切断弹簧尾段。
     @State private var zoomSettled = false
+    /// 兜底吸附工作项（主吸附未命中时补吸附，见 scheduleZoomSettleSnap）。
+    @State private var zoomSettleBackstopWork: DispatchWorkItem?
+    /// 卡片 UIKit 探针（落定日志的渲染帧实测来源）。
+    @State private var zoomCardProbeStore = ZoomCardProbeStore()
     @State private var reflowWork: DispatchWorkItem?
     @State private var pageTurnWork: DispatchWorkItem?
     @State private var pageTurnDirection = 0
@@ -467,14 +525,31 @@ struct DesktopView: View {
 
     private var shownPageCount: Int { max(shown.pages.count, 1) }
 
+    /// 真实安全区。根层 GeometryReader ignoresSafeArea 后
+    /// geo.safeAreaInsets 在真机回报为零（0.3.17 起 HomeLayout
+    /// 因此误判 Dock flush、圆角变 0，Dock 成方形）；改读 key
+    /// window 的 UIKit 安全区（地面真相），读不到时回退 geo。
+    private static func effectiveSafeArea(_ geo: GeometryProxy) -> EdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
+            ?? scenes.compactMap(\.keyWindow).first
+        if let window {
+            let i = window.safeAreaInsets
+            return EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
+        }
+        return geo.safeAreaInsets
+    }
+
     var body: some View {
         // 根层单个 GeometryReader 并在最外层 ignoresSafeArea：
-        // geo.size 即窗口尺寸、geo.safeAreaInsets 为真实安全区。
+        // geo.size 即窗口尺寸。安全区不取 geo.safeAreaInsets
+        // （ignoresSafeArea 后真机回报为零），取 effectiveSafeArea。
         // 0.3.16 的双层 GeometryReader（外层尊重安全区）使内层
         // ignoresSafeArea 只能在安全区提案内展开，覆盖层容器因此
         // 不是可靠的全屏层，缩放落定帧四边内缩。
         GeometryReader { geo in
-            let layout = HomeLayout(size: geo.size, safeArea: geo.safeAreaInsets)
+            let safeArea = Self.effectiveSafeArea(geo)
+            let layout = HomeLayout(size: geo.size, safeArea: safeArea)
             // 布局坐标系在 rootSpace 中的原点（ZStack 铺满 geo，
             // 正常为零）；图标帧与缩放起终帧统一在 rootSpace 换算。
             let layoutOrigin = geo.frame(in: .named(Self.rootSpace)).origin
@@ -501,6 +576,17 @@ struct DesktopView: View {
             .onPreferenceChange(IconFramePreferenceKey.self) { iconFrames = $0 }
             .onChange(of: shownPageCount) { _, count in
                 if let page = currentPage, page >= count { currentPage = count - 1 }
+            }
+            // Dock 几何面包屑：圆角/安全区异常时日志可直接核对
+            // （0.3.17–0.3.19 Dock 方形即源于 safeBottom 误读为 0）。
+            .task(id: "dock-\(layout.dockCornerRadius)-\(safeArea.bottom)-\(geo.safeAreaInsets.bottom)") {
+                MimicDragLog.write(
+                    "dock frame=\(Self.rectText(layout.dockFrame)) "
+                    + "radius=\(String(format: "%.1f", layout.dockCornerRadius)) flush=\(layout.isDockFlush) "
+                    + "safeTop=\(String(format: "%.1f", safeArea.top)) safeBottom=\(String(format: "%.1f", safeArea.bottom)) "
+                    + "geoSafeBottom=\(String(format: "%.1f", geo.safeAreaInsets.bottom)) "
+                    + "size=\(Self.rectText(CGRect(origin: .zero, size: geo.size)))"
+                )
             }
         }
         .ignoresSafeArea()
@@ -1218,6 +1304,7 @@ struct DesktopView: View {
         closeWork?.cancel(); closeWork = nil
         zoomSettleLogWork?.cancel(); zoomSettleLogWork = nil
         zoomSettleSnapWork?.cancel(); zoomSettleSnapWork = nil
+        zoomSettleBackstopWork?.cancel(); zoomSettleBackstopWork = nil
         sourceFrame = frame ?? iconFrames["app:\(app.id)"]
         // 几何面包屑：source 为 rootSpace 帧；目标帧与窗口几何在
         // 落定日志里以窗口坐标核对（探针需等覆盖层首帧布局）。
@@ -1237,27 +1324,57 @@ struct DesktopView: View {
         scheduleZoomSettleSnap(for: app)
         let settleLog = DispatchWorkItem { logZoomSettled(app) }
         zoomSettleLogWork = settleLog
-        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay + 0.25, execute: settleLog)
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay + AppZoomAnimation.settleBackstopDelay + 0.15, execute: settleLog)
     }
 
-    /// 落定吸附：弹簧尾段把呈现值渐近到目标，0.46s 后直接切到
-    /// 精确目标帧（此时距目标仅 1–2pt，跳变不可见），保证落定后
-    /// 卡片四边与窗口严丝合缝，不留左侧条。
+    /// 落定吸附：弹簧尾段把呈现值渐近到目标，吸附时刻直接切到
+    /// 精确目标帧并把进度钉到 1（此时帧差 <0.2pt，跳变不可见）。
+    /// 0.3.19 真机日志有 settled=false 的落定（饿了么残差
+    /// 0.7–2.6pt、支付宝中途帧）：主吸附被拖动取消/重排后日志
+    /// 先于吸附到达。0.3.20 加兜底吸附：主吸附后 0.45s 若仍
+    /// 未落定且应用仍打开、进度 >0.9，补吸附并记日志原因。
     private func scheduleZoomSettleSnap(for app: TestApp) {
         zoomSettleSnapWork?.cancel()
+        zoomSettleBackstopWork?.cancel()
         let snap = DispatchWorkItem {
             guard openedApp?.id == app.id, !zoomSettled else { return }
             var transaction = Transaction()
             transaction.animation = nil
-            withTransaction(transaction) { zoomSettled = true }
+            withTransaction(transaction) {
+                zoomProgress = 1
+                zoomSettled = true
+            }
+            MimicDragLog.write("zoom settle snap app=\(app.id) pass=main")
         }
         zoomSettleSnapWork = snap
         DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay, execute: snap)
+        let backstop = DispatchWorkItem {
+            guard openedApp?.id == app.id, !zoomSettled else { return }
+            let p = zoomProgress
+            MimicDragLog.write(
+                "zoom settle snap app=\(app.id) pass=backstop p=\(String(format: "%.3f", p)) "
+                + "reason=main-snap-missed"
+            )
+            guard p > 0.9 else { return }
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                zoomProgress = 1
+                zoomSettled = true
+            }
+        }
+        zoomSettleBackstopWork = backstop
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + AppZoomAnimation.settleDelay + AppZoomAnimation.settleBackstopDelay,
+            execute: backstop
+        )
     }
 
     /// 落定几何日志：卡片帧换算到窗口坐标，与 window.bounds 逐边
-    /// 对差；四边差值全为 0 即贴齐。容器/窗口/场景数字一并记录，
-    /// 下次截图可直接与数字核对。
+    /// 对差；四边差值全为 0 即贴齐。SwiftUI 探针（意图帧换算）
+    /// 与 UIKit 卡片探针（渲染帧实测）双路记录，另含进度、落定
+    /// 圆角与容器尺寸；settled=false 时附未命中原因，下次截图
+    /// 可直接与数字核对。
     private func logZoomSettled(_ app: TestApp) {
         let geometry = zoomProbeStore.geometry
         let target = zoomTargetInContainer ?? geometry?.targetInContainer
@@ -1284,16 +1401,33 @@ struct DesktopView: View {
                 cardInWindow.minY - wb.minY, wb.maxY - cardInWindow.maxY
             )
         }
+        // UIKit 卡片探针实测（独立于 SwiftUI 换算的地面真相）。
+        var uikitText = "uikitCard=nil uikitDeltas=n/a"
+        if let measured = zoomCardProbeStore.measure() {
+            let card = measured.cardInWindow
+            let wb = measured.windowBounds
+            uikitText = "uikitCard=\(Self.rectText(card)) uikitDeltas="
+                + String(
+                    format: "L%.1f R%.1f T%.1f B%.1f",
+                    card.minX - wb.minX, wb.maxX - card.maxX,
+                    card.minY - wb.minY, wb.maxY - card.maxY
+                )
+        }
         MimicDragLog.write(
             "zoom settled app=\(app.id) settled=\(zoomSettled) "
+            + "p=\(String(format: "%.3f", min(max(zoomProgress, 0), 1))) "
+            + (zoomSettled ? "" : "settleMissed=backstop-pending-or-dragging ")
             + "card(container)=\(Self.rectText(cardLocal)) target=\(Self.rectText(target)) "
             + "cardInWindow=\(Self.rectText(cardInWindow)) "
             + "windowBounds=\(Self.rectText(geometry?.windowBounds)) "
             + "windowFrame=\(Self.rectText(geometry?.windowFrame)) "
             + "sceneBounds=\(Self.rectText(geometry?.sceneBounds)) "
             + "containerOriginInWindow=\(Self.pointText(geometry?.containerOriginInWindow ?? .zero)) "
+            + "containerSize=\(geometry.map { String(format: "%.0fx%.0f", $0.containerSize.width, $0.containerSize.height) } ?? "nil") "
             + "containerRootOrigin=\(Self.pointText(zoomContainerRootOrigin)) "
-            + "edgeDeltas=\(deltas)"
+            + "radius=\(String(format: "%.1f", AppZoomAnimation.screenCornerRadius)) "
+            + "paintExpansion=\(zoomSettled ? String(format: "%.0f", AppZoomAnimation.settlePaintExpansion) : "0") "
+            + "edgeDeltas=\(deltas) \(uikitText)"
         )
     }
 
@@ -1310,6 +1444,7 @@ struct DesktopView: View {
         closeWork?.cancel()
         zoomSettleLogWork?.cancel(); zoomSettleLogWork = nil
         zoomSettleSnapWork?.cancel(); zoomSettleSnapWork = nil
+        zoomSettleBackstopWork?.cancel(); zoomSettleBackstopWork = nil
         zoomSettled = false
         withAnimation(store.zoomAnimationEnabled ? AppZoomAnimation.closeSpring : .easeInOut(duration: 0.18)) {
             zoomProgress = 0
@@ -1358,6 +1493,13 @@ struct DesktopView: View {
             let contentOpacity = zoom
                 ? Self.fade(p, from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd)
                 : Double(p)
+            // 落定后绘制帧外扩：背景与裁剪一并外扩 3pt 不透明
+            // 贴边，盖住吸附未命中时的帧残差与边缘抗锯齿；
+            // 外扩部分被物理屏幕圆角裁掉，不可见。动画中不外扩，
+            // 保持图标 morph 的原始轮廓。
+            let paintFrame = zoomSettled
+                ? frame.insetBy(dx: -AppZoomAnimation.settlePaintExpansion, dy: -AppZoomAnimation.settlePaintExpansion)
+                : frame
             ZStack {
                 ZStack {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -1370,13 +1512,20 @@ struct DesktopView: View {
                         }
                     }
                     .frame(width: target.width, height: target.height)
-                    .offset(x: target.midX - frame.midX, y: target.midY - frame.midY)
+                    // 内容层全幅不透明背景：内容自身背景不依赖
+                    // 安全区/内边距，铺满目标帧，与卡片填充同色。
+                    .background { Rectangle().fill(dark ? Color.black : Color.white) }
+                    .offset(x: target.midX - paintFrame.midX, y: target.midY - paintFrame.midY)
                     .opacity(contentOpacity)
                     .allowsHitTesting(p > 0.85)
                 }
-                .frame(width: frame.width, height: frame.height)
+                .frame(width: paintFrame.width, height: paintFrame.height)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .position(x: frame.midX, y: frame.midY)
+                // 卡片 UIKit 探针：与绘制帧同帧同位，落定日志以它
+                // 实测渲染帧在窗口坐标中的位置（不经 SwiftUI 换算）；
+                // 落定后差值约 -3 即外扩覆盖生效。
+                .background { ZoomCardProbe(store: zoomCardProbeStore) }
+                .position(x: paintFrame.midX, y: paintFrame.midY)
                 if zoom {
                     TestAppIcon(app: app, size: iconSize)
                         .opacity(iconOpacity)
@@ -1405,6 +1554,7 @@ struct DesktopView: View {
                 if t < 0 {
                     zoomSettled = false
                     zoomSettleSnapWork?.cancel(); zoomSettleSnapWork = nil
+                    zoomSettleBackstopWork?.cancel(); zoomSettleBackstopWork = nil
                     zoomProgress = max(0, 1 + t / AppZoomAnimation.dragCloseDistance)
                 }
             }
@@ -1413,7 +1563,13 @@ struct DesktopView: View {
                     closeApp()
                 } else {
                     withAnimation(AppZoomAnimation.openSpring) { zoomProgress = 1 }
-                    if let app = openedApp { scheduleZoomSettleSnap(for: app) }
+                    if let app = openedApp {
+                        scheduleZoomSettleSnap(for: app)
+                        zoomSettleLogWork?.cancel()
+                        let settleLog = DispatchWorkItem { logZoomSettled(app) }
+                        zoomSettleLogWork = settleLog
+                        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay + AppZoomAnimation.settleBackstopDelay + 0.15, execute: settleLog)
+                    }
                 }
             }
     }

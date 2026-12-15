@@ -264,13 +264,17 @@ final class DesktopStore: ObservableObject {
                 if let apps = item?.folderApps { folders.append((.page(page, slot), apps)) }
             }
         }
+        // 两阶段放置：先把每个文件夹的首个应用放进文件夹原槽位（占住槽位，
+        // 避免其他文件夹的剩余应用先占走），再放各文件夹的剩余应用。
+        var remainders: [(appID: String, fromPage: Int)] = []
         for folder in folders {
             let apps = folder.apps.filter { TestAppCatalog.contains($0) && !placed.contains($0) }
             guard let first = apps.first else { continue }
             switch folder.target {
-            case .dock(let index) where newDock.indices.contains(index):
+            case .dock(let index) where newDock.indices.contains(index) && newDock[index] == nil:
                 newDock[index] = DesktopItem.app(first)
-            case .page(let page, let slot) where newPages.indices.contains(page) && newPages[page].indices.contains(slot):
+            case .page(let page, let slot) where newPages.indices.contains(page)
+                && newPages[page].indices.contains(slot) && newPages[page][slot] == nil:
                 newPages[page][slot] = DesktopItem.app(first)
             default:
                 Self.placeInFreeSlot(first, pages: &newPages, fromPage: 0)
@@ -278,10 +282,13 @@ final class DesktopStore: ObservableObject {
             placed.insert(first)
             let startPage: Int
             if case .page(let page, _) = folder.target { startPage = page } else { startPage = 0 }
-            for appID in apps.dropFirst() {
-                Self.placeInFreeSlot(appID, pages: &newPages, fromPage: startPage)
+            for appID in apps.dropFirst() where !placed.contains(appID) {
+                remainders.append((appID, startPage))
                 placed.insert(appID)
             }
+        }
+        for remainder in remainders {
+            Self.placeInFreeSlot(remainder.appID, pages: &newPages, fromPage: remainder.fromPage)
         }
         dock = newDock
         pages = newPages

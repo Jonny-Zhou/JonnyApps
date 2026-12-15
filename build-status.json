@@ -5,10 +5,10 @@
       "id": "mimicstore-0.3.28",
       "name": "MimicStore 0.3.28",
       "stage": "编译",
-      "percent": 5,
-      "detail": "文件夹贴片 iOS 27 化 + 合并行为 iOS 化",
+      "percent": 40,
+      "detail": "代码完成，本地构建中",
       "startedAt": "2026-12-15T07:51:52Z",
-      "updatedAt": "2026-12-15T07:51:52Z",
+      "updatedAt": "2026-12-15T07:53:26Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:51:52Z"
+  "updatedAt": "2026-12-15T07:53:26Z"
 }

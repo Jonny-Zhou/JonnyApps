@@ -397,23 +397,23 @@
       "developerName": "Jonny",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
-      "localizedDescription": "客体应用打开改用上次画面快照当启动遮罩：打开时界面直接长大，和设置、软件源一样，不再先铺图标；没用过的应用用它自己的启动图，再没有才用图标遮罩。多任务应用关闭时画面缩回图标。快照半尺寸压缩存缓存，只留最近 20 个，卸载应用即删。设置与软件源顶部的大块磨砂遮罩改成 iOS 27 滚动边缘渐变：第一张卡不再被半遮，滚动时内容在标题下渐隐。启动过程记录在 Documents/ZCLaunch.log。",
+      "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
       "name": "zContainer",
       "screenshotURLs": [],
-      "size": 7277726,
+      "size": 7246839,
       "subtitle": "桌面式容器应用",
       "tintColor": "#CE55A2",
-      "version": "2.0.0.49",
-      "versionDate": "2026-12-15T09:19:12Z",
-      "versionDescription": "客体应用打开改用上次画面快照当启动遮罩：打开时界面直接长大，和设置、软件源一样，不再先铺图标；没用过的应用用它自己的启动图，再没有才用图标遮罩。多任务应用关闭时画面缩回图标。快照半尺寸压缩存缓存，只留最近 20 个，卸载应用即删。设置与软件源顶部的大块磨砂遮罩改成 iOS 27 滚动边缘渐变：第一张卡不再被半遮，滚动时内容在标题下渐隐。启动过程记录在 Documents/ZCLaunch.log。",
+      "version": "2.0.0.50",
+      "versionDate": "2026-12-15T09:32:31Z",
+      "versionDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
       "versions": [
         {
-          "date": "2026-12-15T09:19:12Z",
+          "date": "2026-12-15T09:32:31Z",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-          "localizedDescription": "客体应用打开改用上次画面快照当启动遮罩：打开时界面直接长大，和设置、软件源一样，不再先铺图标；没用过的应用用它自己的启动图，再没有才用图标遮罩。多任务应用关闭时画面缩回图标。快照半尺寸压缩存缓存，只留最近 20 个，卸载应用即删。设置与软件源顶部的大块磨砂遮罩改成 iOS 27 滚动边缘渐变：第一张卡不再被半遮，滚动时内容在标题下渐隐。启动过程记录在 Documents/ZCLaunch.log。",
+          "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
           "minOSVersion": "17.0",
-          "size": 7277726,
-          "version": "2.0.0.49"
+          "size": 7246839,
+          "version": "2.0.0.50"
         }
       ]
     }

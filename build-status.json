@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v7",
       "name": "LC 3.8.15.7",
-      "stage": "发布",
-      "percent": 65,
-      "detail": "构建完成，版本戳校验中，准备推送与发布",
+      "stage": "验证",
+      "percent": 85,
+      "detail": "发布流水线成功，远程回读验证中",
       "startedAt": "2026-12-15T14:42:52Z",
-      "updatedAt": "2026-12-15T14:53:31Z",
+      "updatedAt": "2026-12-15T14:55:08Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:53:31Z"
+  "updatedAt": "2026-12-15T14:55:08Z"
 }

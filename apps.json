@@ -358,7 +358,8 @@
           "UIApplicationSceneManifest": "访客应用正在请求此权限。",
           "NSHealthUpdateUsageDescription": "访客应用正在请求此权限。",
           "NSHealthShareUsageDescription": "访客应用正在请求此权限。",
-          "NSLocationAlwaysAndWhenInUseUsageDescription": "访客应用正在请求此权限。"
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "访客应用正在请求此权限。",
+          "NSAlarmKitUsageDescription": "访客应用正在请求此权限。"
         }
       },
       "versions": [

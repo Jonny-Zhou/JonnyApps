@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-archive",
+      "name": "LC vaeann 仓封存",
+      "stage": "本地镜像与备份",
+      "percent": 0,
+      "detail": "扫描完成：无遗留说明/密钥/临时标注，无需清理提交；正在下载 .117 IPA 并备份 LCHome 源码与 dylib",
+      "startedAt": "2026-12-15T09:42:43Z",
+      "updatedAt": "2026-12-15T09:50:06Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-repo",
       "name": "LCHome 独立仓",
       "stage": "本地备仓 + 3.4.8 重编译",
@@ -19,16 +29,6 @@
       "detail": "适配 Linux 构建脚本到原版树",
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T09:46:51Z",
-      "state": "running"
-    },
-    {
-      "id": "lc-archive",
-      "name": "LC vaeann 仓封存",
-      "stage": "扫描遗留物",
-      "percent": 0,
-      "detail": "上游同步已停用，正在扫描 main/lchome/pages/lc-release 遗留说明、临时标注、密钥与构建产物",
-      "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T09:42:48Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:49:11Z"
+  "updatedAt": "2026-12-15T09:50:06Z"
 }

@@ -82,11 +82,19 @@
   {
    "bundleIdentifier": "com.jonny.mimicstore",
    "developerName": "Jonny",
-   "localizedDescription": "文件夹逻辑修复：往已有文件夹添加应用不再自动弹窗（移除 spring-loading，停留多久都不打开、松手静默合并）；修复点按文件夹误入编辑模式（点按打开时取消长按追踪，排队工作项不再事后触发）；打开文件夹的面板照抄 ZC——图标与桌面同尺寸同间距、面板边距等于图标间距、名称 34pt 大字在面板上方左对齐第一列、页点与减号徽章同规格（0.3.29）",
+   "localizedDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
    "tintColor": "#5AC8FA",
    "screenshotURLs": [],
    "category": "utilities",
    "versions": [
+    {
+     "version": "0.3.31",
+     "date": "2026-12-15T09:05:12Z",
+     "localizedDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
+     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+     "size": 3026027,
+     "minOSVersion": "17.0"
+    },
     {
      "version": "0.3.30",
      "date": "2026-12-15T08:29:55Z",
@@ -274,11 +282,11 @@
    ],
    "name": "MimicStore",
    "subtitle": "拟态商店 · 桌面骨架",
-   "version": "0.3.30",
-   "versionDate": "2026-12-15T08:29:55Z",
-   "versionDescription": "文件夹逻辑修复：往已有文件夹添加应用不再自动弹窗（移除 spring-loading，停留多久都不打开、松手静默合并）；修复点按文件夹误入编辑模式（点按打开时取消长按追踪，排队工作项不再事后触发）；打开文件夹的面板照抄 ZC——图标与桌面同尺寸同间距、面板边距等于图标间距、名称 34pt 大字在面板上方左对齐第一列、页点与减号徽章同规格（0.3.29）",
+   "version": "0.3.31",
+   "versionDate": "2026-12-15T09:05:12Z",
+   "versionDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
    "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-   "size": 3002796,
+   "size": 3026027,
    "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
   },
   {

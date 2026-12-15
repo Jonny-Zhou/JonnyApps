@@ -89,10 +89,10 @@
       "versions": [
         {
           "version": "0.3.16",
-          "date": "2026-12-15T04:11:01Z",
-          "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝、圆角与屏幕圆角重合；打开时记录目标帧日志便于排查（0.3.16）",
+          "date": "2026-12-15T04:13:17Z",
+          "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-          "size": 3997951,
+          "size": 4004451,
           "minOSVersion": "17.0"
         },
         {
@@ -171,10 +171,10 @@
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
       "version": "0.3.16",
-      "versionDate": "2026-12-15T04:11:01Z",
-      "versionDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝、圆角与屏幕圆角重合；打开时记录目标帧日志便于排查（0.3.16）",
+      "versionDate": "2026-12-15T04:13:17Z",
+      "versionDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 3997951,
+      "size": 4004451,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v6",
       "name": "LC 3.8.15.6",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "源码 eeb9271、publish 分支 ab917e6 已推送；等待发布工作流完成，随后验证远程并同步合并源",
+      "stage": "验证",
+      "percent": 96,
+      "detail": "发布工作流 run 14 成功；正在回读远程 IPA 与源 JSON 验证",
       "startedAt": "2026-12-15T14:27:29Z",
-      "updatedAt": "2026-12-15T14:27:29Z",
+      "updatedAt": "2026-12-15T14:27:40Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:27:29Z"
+  "updatedAt": "2026-12-15T14:27:40Z"
 }

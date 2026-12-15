@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v7",
+      "name": "LC 3.8.15.7",
+      "stage": "诊断",
+      "percent": 5,
+      "detail": "查源详情点按路径：主线程阻塞点定位中",
+      "startedAt": "2026-12-15T14:42:52Z",
+      "updatedAt": "2026-12-15T14:42:52Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v6",
       "name": "LC 3.8.15.6",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:29:14Z",
       "updatedAt": "2026-12-15T12:39:14Z",
       "state": "done"
-    },
-    {
-      "id": "lc-original-v3",
-      "name": "LC 3.8.15.3",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "源兼容+缓存+内置源+仿玻璃已发布",
-      "startedAt": "2026-12-15T12:26:32Z",
-      "updatedAt": "2026-12-15T12:39:00Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:28:59Z"
+  "updatedAt": "2026-12-15T14:42:52Z"
 }

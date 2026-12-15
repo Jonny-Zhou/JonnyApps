@@ -4,11 +4,11 @@
     {
       "id": "lchome-repo",
       "name": "LCTweaks 模块仓",
-      "stage": "url-update",
+      "stage": "build",
       "percent": 0,
       "detail": "",
       "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T09:51:28Z",
+      "updatedAt": "2026-12-15T09:51:33Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:51:28Z"
+  "updatedAt": "2026-12-15T09:51:33Z"
 }

@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.6.4",
+      "name": "LCHome 3.6.4",
+      "stage": "publish",
+      "percent": 0,
+      "detail": "3.6.4 构建完成，发布中",
+      "startedAt": "2026-12-15T14:18:48Z",
+      "updatedAt": "2026-12-15T14:18:48Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
       "stage": "验证",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:26:54Z",
       "updatedAt": "2026-12-15T12:29:14Z",
       "state": "done"
-    },
-    {
-      "id": "lc-source-compat-diag",
-      "name": "LC 软件源兼容诊断",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "诊断完成：两源解码成功但缺 bundleIdentifier 被100%丢弃，未解锁时 downloadURL 全空；含缓存补丁设计",
-      "startedAt": "2026-12-15T12:25:50Z",
-      "updatedAt": "2026-12-15T12:25:50Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:30:04Z"
+  "updatedAt": "2026-12-15T14:18:48Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.25",
       "name": "MimicStore 0.3.25",
-      "stage": "发布",
-      "percent": 70,
-      "detail": "构建完成，推送源码与发布包",
+      "stage": "验证",
+      "percent": 90,
+      "detail": "已发布，服务器端验证中",
       "startedAt": "2026-12-15T07:11:26Z",
-      "updatedAt": "2026-12-15T07:12:16Z",
+      "updatedAt": "2026-12-15T07:12:52Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T07:12:16Z"
+  "updatedAt": "2026-12-15T07:12:52Z"
 }

@@ -83,6 +83,22 @@ enum TestAppCatalog {
     static func app(_ id: String) -> TestApp? { all.first { $0.id == id } }
     static func contains(_ id: String) -> Bool { all.contains { $0.id == id } }
 
+    /// iOS 系统仿制应用（无包内真实图标文件）：重置布局时排在最前面。
+    static func isSystemApp(_ app: TestApp) -> Bool { app.iconFile == nil }
+
+    /// 重置布局的桌面顺序：系统应用在前、其余应用在后，两组内均按
+    /// 名称排序（中文按拼音、拉丁字母按字母序，localizedStandardCompare）。
+    /// Dock 应用不进桌面（重置时 Dock 恢复种子 Dock）。
+    static var resetDesktopOrder: [TestApp] {
+        let dockIDs = Set(seedDock)
+        let desktop = all.filter { !dockIDs.contains($0.id) }
+        func byName(_ a: TestApp, _ b: TestApp) -> Bool {
+            a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+        return desktop.filter(isSystemApp).sorted(by: byName)
+            + desktop.filter { !isSystemApp($0) }.sorted(by: byName)
+    }
+
     /// 首次种子布局：Dock 4 个真实应用 + 三页（Muse 在第一页首位）。
     static let seedDock = ["wechat", "qq", "douyin", "alipay"]
     static let seedPages: [[String]] = [
@@ -342,9 +358,21 @@ final class DesktopStore: ObservableObject {
         save()
     }
 
+    /// 重置主屏幕布局：恢复种子 Dock；桌面按「系统应用在前、其余按
+    /// 名称排序」顺序逐格填满每一页（24 格）再开下一页，不再保留
+    /// 每页只排几个的稀疏分布。已移除应用照旧恢复（重置语义不变）。
     func resetLayout() {
         removedAppIDs = []
-        applySeed()
+        dock = Self.normalizedDock(TestAppCatalog.seedDock.map { DesktopItem.app($0) })
+        let ordered = TestAppCatalog.resetDesktopOrder
+        let perPage = DesktopMetrics.slotsPerPage
+        pages = stride(from: 0, to: ordered.count, by: perPage).map { start in
+            Self.normalizedPage(
+                ordered[start..<min(start + perPage, ordered.count)].map { DesktopItem.app($0.id) }
+            )
+        }
+        if pages.isEmpty { pages = [Self.emptyPage()] }
+        save()
     }
 
     func save() {

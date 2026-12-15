@@ -5,6 +5,8 @@ import PhotosUI
 // iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
 // 0.3.16：缩放目标帧锚定物理屏幕 UIScreen.main.bounds（全局坐标），
 // 落定后窗口四边与屏幕严丝合缝；打开时把目标帧与屏幕尺寸记入日志。
+// 重置布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章
+// 改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）。
 // 桌面操作遵循 iOS、实现参照 ZC：长按图标出菜单（编辑屏幕进编辑模式）、
 // 长按空白进编辑模式；编辑模式内按住图标拾起拖拽，图标实时让位（reflow），
 // 边缘停留翻页，减号徽章移除，顶栏双胶囊 + 状态栏隐藏。
@@ -78,9 +80,10 @@ enum EditDesign {
     static let modeChange = Animation.spring(duration: 0.3)
     /// 长按菜单关闭后进编辑模式的等待（避免菜单预览下图标先抖起来）。
     static let menuCloseDelay: TimeInterval = 0.4
-    /// 减号徽章。
-    static let minusBadgeSize = 22.0
-    static let minusBadgeInset = 3.0
+    /// 减号徽章（iOS 系统同款，Jonny 真机参考图实测：68pt 图标上
+    /// 直径约 27pt、圆心正压图标左上角点、近白色圆 + 深色减号 +
+    /// 柔和阴影）。直径按图标边长比例缩放。
+    static let minusBadgeDiameterRatio = 0.41
     static let minimumTouchSize = 44.0
     // 抖动（SpringBoard 参数）
     static let jiggleTilt = 0.03
@@ -612,9 +615,10 @@ struct DesktopView: View {
                 .background(frameReporter(item.id))
                 .overlay(alignment: .topLeading) {
                     if editing, isRemovable(item) {
-                        MinusBadge(title: item.displayName) { pendingRemoval = item }
-                            .offset(x: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset,
-                                    y: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset)
+                        MinusBadge(title: item.displayName, diameter: layout.iconSize * EditDesign.minusBadgeDiameterRatio) { pendingRemoval = item }
+                            // 圆心正压图标左上角点（iOS 同款，纵向实测低约 2pt）。
+                            .offset(x: -EditDesign.minimumTouchSize / 2,
+                                    y: -EditDesign.minimumTouchSize / 2 + 2)
                     }
                 }
             Text(item.displayName)
@@ -640,9 +644,9 @@ struct DesktopView: View {
             .background(frameReporter(item.id))
             .overlay(alignment: .topLeading) {
                 if editing, isRemovable(item) {
-                    MinusBadge(title: item.displayName) { pendingRemoval = item }
-                        .offset(x: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset,
-                                y: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset)
+                    MinusBadge(title: item.displayName, diameter: layout.iconSize * EditDesign.minusBadgeDiameterRatio) { pendingRemoval = item }
+                        .offset(x: -EditDesign.minimumTouchSize / 2,
+                                y: -EditDesign.minimumTouchSize / 2 + 2)
                 }
             }
             .opacity(isDragged ? 0 : cellOpacity(item))
@@ -1350,20 +1354,23 @@ struct JiggleMotion: Equatable {
     }
 }
 
-// MARK: - 减号徽章（ZC HomeMinusBadge 同款）
+// MARK: - 减号徽章（iOS 系统同款：近白色圆 + 深色减号 + 柔和阴影，
+// 圆心压在图标左上角点上；直径按图标边长比例，68pt 图标约 28pt）
 
 struct MinusBadge: View {
     let title: String
+    let diameter: Double
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Label("移除\(title)", systemImage: "minus")
                 .labelStyle(.iconOnly)
-                .font(.system(size: EditDesign.minusBadgeSize * 0.5, weight: .bold))
-                .foregroundStyle(.black)
-                .frame(width: EditDesign.minusBadgeSize, height: EditDesign.minusBadgeSize)
-                .background(Color(white: 0.85), in: .circle)
+                .font(.system(size: diameter * 0.44, weight: .bold))
+                .foregroundStyle(Color(white: 0.12))
+                .frame(width: diameter, height: diameter)
+                .background(Color(white: 0.94), in: .circle)
+                .shadow(color: .black.opacity(0.22), radius: 3, x: 0, y: 1.5)
                 .frame(width: EditDesign.minimumTouchSize, height: EditDesign.minimumTouchSize)
                 .contentShape(.circle)
         }

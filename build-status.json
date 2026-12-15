@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v8",
+      "name": "LC 3.8.15.8",
+      "stage": "开发",
+      "percent": 0,
+      "detail": ".8：选择面板深色玻璃+排序挂钩，显示模式双页同步（LCSharedDisplayMode），写代码中",
+      "startedAt": "2026-12-15T15:10:19Z",
+      "updatedAt": "2026-12-15T15:10:19Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v7",
       "name": "LC 3.8.15.7",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:53:17Z",
       "updatedAt": "2026-12-15T12:54:19Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.0",
-      "name": "LCHome 3.6.0",
-      "stage": "publish",
-      "percent": 100,
-      "detail": "软件源模块网格+横屏加列+模拟玻璃+面板收高，已发布并验证 raw/jsDelivr/桥接",
-      "startedAt": "2026-12-15T12:29:14Z",
-      "updatedAt": "2026-12-15T12:39:14Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:56:04Z"
+  "updatedAt": "2026-12-15T15:10:19Z"
 }

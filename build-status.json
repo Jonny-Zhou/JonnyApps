@@ -4,12 +4,12 @@
     {
       "id": "lchome-3.9.5",
       "name": "LCHome 3.9.5 测试版",
-      "stage": "构建",
-      "percent": 0,
-      "detail": "3.9.5 测试版构建中（网格菜单去列表项+列表点按启动），只出文件不发通道",
+      "stage": "待测试",
+      "percent": 100,
+      "detail": "3.9.5 测试文件已出（309,048 B）：网格菜单去2列卡片、列表1/2点按启动兜底。未发通道，等 Jonny 真机测试",
       "startedAt": "2026-12-15T18:12:26Z",
-      "updatedAt": "2026-12-15T18:12:26Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T18:12:57Z",
+      "state": "done"
     },
     {
       "id": "lchome-cleanup",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T18:12:26Z"
+  "updatedAt": "2026-12-15T18:12:57Z"
 }

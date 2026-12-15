@@ -88,6 +88,14 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.3.20",
+          "date": "2026-12-15T06:14:39Z",
+          "localizedDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
+          "size": 4052363,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.19",
           "date": "2026-12-15T05:01:51Z",
           "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
@@ -194,11 +202,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.19",
-      "versionDate": "2026-12-15T05:01:51Z",
-      "versionDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
+      "version": "0.3.20",
+      "versionDate": "2026-12-15T06:14:39Z",
+      "versionDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/MimicStore.ipa",
-      "size": 4018764,
+      "size": 4052363,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/mimic-icon.png"
     },
     {

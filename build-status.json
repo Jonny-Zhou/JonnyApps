@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "mimicstore-0.3.24",
+      "name": "MimicStore 0.3.24",
+      "stage": "准备中",
+      "percent": 5,
+      "detail": "长按菜单去模糊 + 图标 HEIC 瘦身",
+      "startedAt": "2026-12-15T06:58:27Z",
+      "updatedAt": "2026-12-15T06:58:27Z",
+      "state": "running"
+    },
+    {
       "id": "zc-2.0.0.46",
       "name": "zContainer 2.0.0.46",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T04:20:01Z",
       "updatedAt": "2026-12-15T04:24:05Z",
       "state": "done"
-    },
-    {
-      "id": "mimicstore-0.3.16",
-      "name": "MimicStore 0.3.16",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-15T04:09:34Z",
-      "updatedAt": "2026-12-15T04:16:01Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T06:56:39Z"
+  "updatedAt": "2026-12-15T06:58:27Z"
 }

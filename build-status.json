@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v9",
+      "name": "LC 3.8.15.9",
+      "stage": "构建",
+      "percent": 0,
+      "detail": "代码完成，本地构建中",
+      "startedAt": "2026-12-15T17:01:03Z",
+      "updatedAt": "2026-12-15T17:01:03Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.7",
       "name": "LCHome 3.6.7",
       "stage": "分析",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T14:27:29Z",
       "updatedAt": "2026-12-15T14:28:59Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.4",
-      "name": "LCHome 3.6.4",
-      "stage": "publish",
-      "percent": 100,
-      "detail": "3.6.4 已发布：根因 LCLoadTweaksToSelf 默认关；自愈+首行日志+检测兜底。raw/release/cdn/commit固定/桥接均验 3.6.4，fastly/gcore 镜像传播中",
-      "startedAt": "2026-12-15T14:18:48Z",
-      "updatedAt": "2026-12-15T14:22:57Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T16:56:32Z"
+  "updatedAt": "2026-12-15T17:01:03Z"
 }

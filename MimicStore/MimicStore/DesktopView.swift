@@ -335,10 +335,21 @@ enum EditDesign {
     static let menuHoldToEditDelay: TimeInterval = 0.6
     /// 长按后手指移动超过此距离即转为编辑模式拖动（菜单收起）。
     static let dragTransitionDistance = 12.0
-    /// 文件夹合并：拖动中心进入目标图标中央区（每边内缩此比例）
-    /// 并停留 mergeHoverDelay 后武装合并（iOS 同款悬停成夹）。
-    static let mergeZoneInsetRatio = 0.30
-    static let mergeHoverDelay: TimeInterval = 0.35
+    /// 文件夹合并两级判定（0.3.27 修复：旧版让位在合并判定前
+    /// 就把目标挤走——落点在半格距处翻转、110ms 后目标移走，
+    /// 而武装区半宽仅 13.6pt，慢拖永远进不去）：
+    /// 候选级——拖动图标与目标图标重叠面积比达到此值即成为
+    /// 候选并冻结让位（慢速或已进武装区时），目标不再被挤走；
+    /// 武装级——拖动中心进入目标帧中央区（每边内缩此比例）
+    /// 并停留 mergeHoverDelay 后武装，松手成夹。
+    static let mergeCandidateOverlapRatio = 0.20
+    static let mergeZoneInsetRatio = 0.15
+    static let mergeHoverDelay: TimeInterval = 0.25
+    /// 武装保持迟滞：中心离开武装区超过此距离才解除武装。
+    static let mergeDisarmMargin = 12.0
+    /// 候选冻结让位的速度上限（pt/s）：快速扫过不冻结，
+    /// 慢速接近/停留才冻结，与 iOS 悬停成夹手感一致。
+    static let mergeFreezeSpeed = 180.0
     /// 文件夹面板（iOS 27 同款居中毛玻璃面板，3×3 分页网格）。
     static let folderPanelMaxWidth = 360.0
     static let folderPanelSideMargin = 22.0
@@ -704,6 +715,17 @@ struct DesktopView: View {
     @State private var mergeCandidateID: String?
     @State private var mergeArmed = false
     @State private var mergeWork: DispatchWorkItem?
+    /// 拖动中心当前是否在候选的武装区内（武装停留计时依据）。
+    @State private var mergeInArmZone = false
+    /// 拖动速度（pt/s，平滑值）与上一采样点：候选冻结让位
+    /// 只在慢速/停留时生效，快速扫过不冻结（iOS 同款）。
+    @State private var mergeSpeed: Double = 0
+    @State private var mergeLastCenter: CGPoint?
+    @State private var mergeLastTime: Date?
+    /// 当前是否因合并候选冻结让位。
+    private var mergeFrozen: Bool {
+        mergeCandidateID != nil && (mergeArmed || mergeInArmZone || mergeSpeed < EditDesign.mergeFreezeSpeed)
+    }
     /// 合并落点提交后要自动打开的文件夹 id（iOS 同款：成夹即打开）。
     @State private var pendingMergeFolderID: String?
     /// 长按菜单上下文：桌面条目 / 文件夹贴片 / 文件夹内应用。
@@ -1649,6 +1671,9 @@ struct DesktopView: View {
             let grabOffset = CGSize(width: center.x - start.x, height: center.y - start.y)
             drag = DragState(item: item, source: source, grabOffset: grabOffset, center: center,
                              target: origin, preview: store.currentPreview)
+            mergeSpeed = 0
+            mergeLastCenter = center
+            mergeLastTime = Date()
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             MimicDragLog.write("pickup item=\(item.id) source=\(source) center=\(Self.pointText(center))")
         }
@@ -1657,6 +1682,17 @@ struct DesktopView: View {
             current.hasMoved = true
         }
         current.center = CGPoint(x: finger.x + current.grabOffset.width, y: finger.y + current.grabOffset.height)
+        // 拖动速度采样（合并候选冻结让位的速度门控）。
+        let now = Date()
+        if let lastCenter = mergeLastCenter, let lastTime = mergeLastTime {
+            let dt = now.timeIntervalSince(lastTime)
+            if dt > 0.001 {
+                let instant = hypot(current.center.x - lastCenter.x, current.center.y - lastCenter.y) / dt
+                mergeSpeed = mergeSpeed * 0.6 + instant * 0.4
+            }
+        }
+        mergeLastCenter = current.center
+        mergeLastTime = now
         drag = current
         followOnDesktop(finger: finger, layout: layout)
     }
@@ -1674,9 +1710,16 @@ struct DesktopView: View {
 
     private func followOnDesktop(finger: CGPoint, layout: HomeLayout) {
         guard let current = drag else { return }
+        let wasFrozen = mergeFrozen
         updateMergeCandidate(layout: layout)
-        // 合并候选悬停中冻结让位（目标不被挤走）；候选消失恢复。
-        if mergeCandidateID == nil {
+        if mergeFrozen != wasFrozen {
+            MimicDragLog.write("merge freeze=\(mergeFrozen) target=\(mergeCandidateID ?? "nil") speed=\(Int(mergeSpeed))")
+        }
+        // 合并候选冻结中：让位与翻页暂停，目标不被挤走；
+        // 冻结解除后让位按当前中心补算。
+        if mergeFrozen {
+            cancelReflow()
+        } else {
             scheduleReflow(to: dropTarget(at: current.center, layout: layout), layout: layout)
             updatePageTurn(finger: finger, layout: layout)
         }
@@ -1684,59 +1727,114 @@ struct DesktopView: View {
 
     // MARK: 文件夹合并候选（悬停成夹）
 
-    /// 更新合并候选：拖动中心进入某条目图标中央区即成为候选，
-    /// 停留 mergeHoverDelay 后武装。拖动堆叠含文件夹时不合并。
+    /// 合并候选评估结果：目标条目、重叠比、是否在武装区/保持区。
+    private struct MergeEvaluation {
+        let item: DesktopItem
+        let overlap: Double
+        let inArmZone: Bool
+        let inHoldZone: Bool
+    }
+
+    /// 更新合并候选（两级判定）：重叠达标即成为候选并冻结
+    /// 让位（慢速/武装区内）；中心进武装区停留 mergeHoverDelay
+    /// 后武装；离开保持区解除武装。拖动堆叠含文件夹时不合并。
     private func updateMergeCandidate(layout: HomeLayout) {
         guard let current = drag, !current.isDropping,
               current.items.allSatisfy({ !$0.isFolder }) else {
             clearMergeCandidate()
             return
         }
-        let candidate = mergeCandidate(at: current.center, layout: layout,
-                                       excluding: Set(current.items.map(\.id)))
-        guard candidate?.id != mergeCandidateID else { return }
-        mergeWork?.cancel(); mergeWork = nil
-        mergeArmed = false
-        mergeCandidateID = candidate?.id
-        cancelReflow()
-        guard let candidate else { return }
-        MimicDragLog.write("merge candidate target=\(candidate.id)")
+        let evaluation = nearestMergeCandidate(at: current.center, layout: layout,
+                                               excluding: Set(current.items.map(\.id)))
+        let candidateID = evaluation?.item.id
+        if candidateID != mergeCandidateID {
+            if let old = mergeCandidateID {
+                MimicDragLog.write("merge candidate exit target=\(old)")
+            }
+            mergeWork?.cancel(); mergeWork = nil
+            mergeArmed = false
+            mergeInArmZone = false
+            mergeCandidateID = candidateID
+            if let evaluation {
+                MimicDragLog.write("merge candidate enter target=\(evaluation.item.id) overlap=\(String(format: "%.2f", evaluation.overlap)) center=\(Self.pointText(current.center)) speed=\(Int(mergeSpeed))")
+            }
+        }
+        guard let evaluation else { return }
+        // 武装区进出与停留计时。
+        if evaluation.inArmZone != mergeInArmZone {
+            mergeInArmZone = evaluation.inArmZone
+            MimicDragLog.write("merge armzone=\(mergeInArmZone) target=\(evaluation.item.id)")
+            if mergeInArmZone {
+                startMergeArmTimer(targetID: evaluation.item.id)
+            } else {
+                mergeWork?.cancel(); mergeWork = nil
+            }
+        } else if mergeInArmZone, !mergeArmed, mergeWork == nil {
+            startMergeArmTimer(targetID: evaluation.item.id)
+        }
+        // 武装保持迟滞：中心离开保持区才解除武装。
+        if mergeArmed, !evaluation.inHoldZone {
+            mergeArmed = false
+            MimicDragLog.write("merge disarmed target=\(evaluation.item.id) center=\(Self.pointText(current.center))")
+        }
+    }
+
+    private func startMergeArmTimer(targetID: String) {
+        mergeWork?.cancel()
         let work = DispatchWorkItem {
-            guard drag != nil, mergeCandidateID == candidate.id else { return }
+            guard drag != nil, mergeCandidateID == targetID, mergeInArmZone else { return }
             mergeArmed = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            MimicDragLog.write("merge armed target=\(candidate.id)")
+            MimicDragLog.write("merge armed target=\(targetID)")
         }
         mergeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.mergeHoverDelay, execute: work)
     }
 
     private func clearMergeCandidate() {
+        if let old = mergeCandidateID {
+            MimicDragLog.write("merge candidate exit target=\(old) (clear)")
+        }
         mergeWork?.cancel(); mergeWork = nil
         mergeCandidateID = nil
         mergeArmed = false
+        mergeInArmZone = false
+        mergeSpeed = 0
+        mergeLastCenter = nil
+        mergeLastTime = nil
     }
 
-    /// 拖动中心命中的合并候选：查当前页与 Dock 的图标中央区
-    /// （预览布局中的槽位中心，与渲染一致）。
-    private func mergeCandidate(at center: CGPoint, layout: HomeLayout, excluding: Set<String>) -> DesktopItem? {
+    /// 与拖动图标重叠最多的合并候选：查当前页与 Dock 的预览
+    /// 槽位（与渲染一致），重叠比达到阈值才算候选。
+    private func nearestMergeCandidate(at center: CGPoint, layout: HomeLayout, excluding: Set<String>) -> MergeEvaluation? {
         guard let current = drag else { return nil }
-        let inset = layout.iconSize * EditDesign.mergeZoneInsetRatio
-        func hit(_ itemCenter: CGPoint) -> Bool {
-            abs(center.x - itemCenter.x) <= layout.iconSize / 2 - inset
-                && abs(center.y - itemCenter.y) <= layout.iconSize / 2 - inset
+        let size = layout.iconSize
+        let armHalf = size * (0.5 - EditDesign.mergeZoneInsetRatio)
+        let holdHalf = armHalf + EditDesign.mergeDisarmMargin
+        var best: MergeEvaluation?
+        func consider(_ item: DesktopItem, _ itemCenter: CGPoint) {
+            let dx = abs(center.x - itemCenter.x)
+            let dy = abs(center.y - itemCenter.y)
+            let overlapW = max(0, size - dx)
+            let overlapH = max(0, size - dy)
+            let overlap = overlapW * overlapH / (size * size)
+            guard overlap >= EditDesign.mergeCandidateOverlapRatio else { return }
+            if let existing = best, existing.overlap >= overlap { return }
+            best = MergeEvaluation(item: item, overlap: overlap,
+                                   inArmZone: dx <= armHalf && dy <= armHalf,
+                                   inHoldZone: dx <= holdHalf && dy <= holdHalf)
         }
         let dockItems = current.preview.dock.compactMap { $0 }
         for (index, item) in dockItems.enumerated() where !excluding.contains(item.id) {
-            if hit(layout.dockIconCenter(index: index, count: dockItems.count)) { return item }
+            consider(item, layout.dockIconCenter(index: index, count: dockItems.count))
         }
         let page = currentPage ?? 0
-        guard current.preview.pages.indices.contains(page) else { return nil }
+        guard current.preview.pages.indices.contains(page) else { return best }
         for (slot, item) in current.preview.pages[page].enumerated() {
             guard let item, !excluding.contains(item.id) else { continue }
-            if hit(layout.slotCenter(page: page, slot: slot)) { return item }
+            consider(item, layout.slotCenter(page: page, slot: slot))
         }
-        return nil
+        return best
     }
 
     /// 合并候选在预览布局中的图标中心（拾起图标靠向与落点飞行用）。
@@ -1835,8 +1933,8 @@ struct DesktopView: View {
     }
 
     private func turnPage(by direction: Int, layout: HomeLayout) {
-        // 合并候选悬停中不翻页（预览冻结，候选槽位不可变）。
-        guard mergeCandidateID == nil else { return }
+        // 合并候选冻结中不翻页（预览冻结，候选槽位不可变）。
+        guard !mergeFrozen else { return }
         guard let current = drag else { return }
         let next = (currentPage ?? 0) + direction
         guard next >= 0 else { return }
@@ -1883,6 +1981,9 @@ struct DesktopView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) { commitDrop() }
             MimicDragLog.write("merge drop folder=\(merged.folder.id) name=\(merged.folder.displayName) apps=\(merged.folder.memberAppIDs.count)")
             return
+        }
+        if let candidateID = mergeCandidateID {
+            MimicDragLog.write("merge drop missed candidate=\(candidateID) armed=\(mergeArmed) inArmZone=\(mergeInArmZone) speed=\(Int(mergeSpeed)) center=\(Self.pointText(current.center))")
         }
         clearMergeCandidate()
         // 落点与当前预览不一致时先对齐预览再飞过去。

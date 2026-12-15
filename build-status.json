@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v5",
+      "name": "LC 3.8.15.5 快捷栏移植",
+      "stage": "开发",
+      "percent": 0,
+      "detail": "ZC 参数已量完，写代码中",
+      "startedAt": "2026-12-15T13:11:56Z",
+      "updatedAt": "2026-12-15T13:11:56Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.2",
       "name": "LCHome 3.6.2",
       "stage": "发布",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:16:56Z",
       "updatedAt": "2026-12-15T12:20:30Z",
       "state": "done"
-    },
-    {
-      "id": "lc-original-v2",
-      "name": "LC 3.8.15.2",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.8.15.2 已发布：汉化补全＋隐藏窗口按钮",
-      "startedAt": "2026-12-15T12:02:00Z",
-      "updatedAt": "2026-12-15T12:12:44Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:00:05Z"
+  "updatedAt": "2026-12-15T13:11:56Z"
 }

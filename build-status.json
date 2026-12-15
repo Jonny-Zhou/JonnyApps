@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.9.9",
+      "name": "LCHome 3.9.9",
+      "stage": "构建",
+      "percent": 0,
+      "detail": "3.9.9 修复中：网格菜单去列表项、列表点按启动，构建后先给文件测试",
+      "startedAt": "2026-12-15T18:12:15Z",
+      "updatedAt": "2026-12-15T18:12:15Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.10",
       "name": "LCHome 3.6.10",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T15:13:04Z",
       "updatedAt": "2026-12-15T15:18:56Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.6.3",
-      "name": "LCHome 3.6.3",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.6.3 已发布（真玻璃+双页布局）；fastly/gcore 镜像仍陈旧（多次 purge 未传播），权威通道全部新版",
-      "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T15:18:27Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T17:44:49Z"
+  "updatedAt": "2026-12-15T18:12:15Z"
 }

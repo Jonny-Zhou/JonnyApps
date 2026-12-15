@@ -4,11 +4,11 @@
     {
       "id": "lc-original-v1",
       "name": "原版 LC v1",
-      "stage": "clone",
+      "stage": "build",
       "percent": 0,
-      "detail": "GitHub App无法fork/建仓(403/404)，先本地克隆构建",
+      "detail": "适配 Linux 构建脚本到原版树",
       "startedAt": "2026-12-15T09:42:43Z",
-      "updatedAt": "2026-12-15T09:43:52Z",
+      "updatedAt": "2026-12-15T09:46:51Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:43:52Z"
+  "updatedAt": "2026-12-15T09:46:51Z"
 }

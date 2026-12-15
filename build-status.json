@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-repo",
+      "name": "LCHome 独立仓",
+      "stage": "本地备仓完成（3.4.8 已编译），建仓被 GitHub 权限拦截",
+      "percent": 0,
+      "detail": "",
+      "startedAt": "2026-12-15T09:47:23Z",
+      "updatedAt": "2026-12-15T09:50:46Z",
+      "state": "running"
+    },
+    {
       "id": "lc-archive",
       "name": "LC vaeann 仓封存",
       "stage": "本地镜像与备份",
@@ -9,16 +19,6 @@
       "detail": "扫描完成：无遗留说明/密钥/临时标注，无需清理提交；正在下载 .117 IPA 并备份 LCHome 源码与 dylib",
       "startedAt": "2026-12-15T09:42:43Z",
       "updatedAt": "2026-12-15T09:50:06Z",
-      "state": "running"
-    },
-    {
-      "id": "lchome-repo",
-      "name": "LCHome 独立仓",
-      "stage": "本地备仓 + 3.4.8 重编译",
-      "percent": 0,
-      "detail": "",
-      "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T09:49:11Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:50:06Z"
+  "updatedAt": "2026-12-15T09:50:46Z"
 }

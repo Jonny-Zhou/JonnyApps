@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.6.5",
+      "name": "LCHome 3.6.5",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "3.6.5 已发布：客体遮挡/源页长按消失/壁纸动画收窄/显示模式同步/图标默认中。raw/release/cdn/桥接均验 3.6.5，fastly/gcore 陈旧（检查器判 stale 继续试）",
+      "startedAt": "2026-12-15T15:13:04Z",
+      "updatedAt": "2026-12-15T15:18:56Z",
+      "state": "done"
+    },
+    {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
       "stage": "完成",
@@ -19,16 +29,6 @@
       "detail": ".8 代码完成，本地构建中",
       "startedAt": "2026-12-15T15:10:19Z",
       "updatedAt": "2026-12-15T15:13:17Z",
-      "state": "running"
-    },
-    {
-      "id": "lchome-3.6.5",
-      "name": "LCHome 3.6.5",
-      "stage": "开发",
-      "percent": 0,
-      "detail": "五项修复开发中：图标默认中/源页长按消失/客体遮挡/壁纸动画收窄/显示模式同步",
-      "startedAt": "2026-12-15T15:13:04Z",
-      "updatedAt": "2026-12-15T15:13:04Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T15:18:27Z"
+  "updatedAt": "2026-12-15T15:18:56Z"
 }

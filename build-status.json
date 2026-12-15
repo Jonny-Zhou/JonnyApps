@@ -4,12 +4,12 @@
     {
       "id": "lchome-repo",
       "name": "LCHome 独立仓",
-      "stage": "本地备仓完成（3.4.8 已编译），建仓被 GitHub 权限拦截",
+      "stage": "本地备仓完成（3.4.8 已编译），建仓被 GitHub 权限拦截，等 Jonny 解锁",
       "percent": 0,
-      "detail": "",
+      "detail": "MCP create_repository 与 custom.github PAT 均 403；本地产物在 ~/workspace/lchome-repo/",
       "startedAt": "2026-12-15T09:47:23Z",
-      "updatedAt": "2026-12-15T09:50:46Z",
-      "state": "running"
+      "updatedAt": "2026-12-15T09:50:52Z",
+      "state": "failed"
     },
     {
       "id": "lc-archive",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T09:50:46Z"
+  "updatedAt": "2026-12-15T09:50:52Z"
 }

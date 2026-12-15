@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-original-v6",
+      "name": "LC 3.8.15.6",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "源码 eeb9271、publish 分支 ab917e6 已推送；等待发布工作流完成，随后验证远程并同步合并源",
+      "startedAt": "2026-12-15T14:27:29Z",
+      "updatedAt": "2026-12-15T14:27:29Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.6.4",
       "name": "LCHome 3.6.4",
       "stage": "publish",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T12:26:32Z",
       "updatedAt": "2026-12-15T12:39:00Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.5.3",
-      "name": "LCHome 3.5.3",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布 LCTweaks（7016e04），赋值时清除，等真机验证快速滑动",
-      "startedAt": "2026-12-15T12:26:54Z",
-      "updatedAt": "2026-12-15T12:29:14Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T14:22:57Z"
+  "updatedAt": "2026-12-15T14:27:29Z"
 }

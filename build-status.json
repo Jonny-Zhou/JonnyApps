@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.4.9",
+      "name": "LCHome 3.4.9",
+      "stage": "适配中",
+      "percent": 20,
+      "detail": "hook 已逐项核对原版 LC，正在改代码",
+      "startedAt": "2026-12-15T11:15:29Z",
+      "updatedAt": "2026-12-15T11:15:29Z",
+      "state": "running"
+    },
+    {
       "id": "lc-original-v1",
       "name": "原版 LC v1",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T07:48:53Z",
       "updatedAt": "2026-12-15T08:00:45Z",
       "state": "running"
-    },
-    {
-      "id": "mimicstore-0.3.28",
-      "name": "MimicStore 0.3.28",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并验证",
-      "startedAt": "2026-12-15T07:51:52Z",
-      "updatedAt": "2026-12-15T07:58:41Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T10:53:27Z"
+  "updatedAt": "2026-12-15T11:15:29Z"
 }

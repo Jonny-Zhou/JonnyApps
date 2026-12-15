@@ -1,9 +1,10 @@
 import Foundation
 import SwiftUI
 
-// MimicStore 0.3.14：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式/文件夹 + 仿 iOS 设置。
+// MimicStore 0.3.15：桌面 + Dock + 壁纸 + 测试应用 + 编辑模式 + 仿 iOS 设置。
 // 桌面操作遵循 iOS（ZC 为实现参照）：长按菜单进编辑、编辑内拖拽重排、
-// 重叠建文件夹、减号徽章移除、大文件夹尺寸。
+// 减号徽章移除。文件夹功能已于 0.3.15 移除（Jonny：bug 太多）；
+// 0.3.14 遗留的文件夹在首次启动时解散，内含应用回到桌面空位。
 
 enum DesktopMetrics {
     static let columns = 4
@@ -91,47 +92,24 @@ enum TestAppCatalog {
     ]
 }
 
-// MARK: - 桌面条目（应用 / 文件夹）与位置
-
-/// 文件夹尺寸（与 ZC HomeFolderSize 的 iPhone 可选集一致：1×1 / 2×2 / 4×2 / 4×4）。
-enum FolderSize: String, Codable, CaseIterable, Equatable {
-    case oneByOne = "1x1"
-    case twoByTwo = "2x2"
-    case fourByTwo = "4x2"
-    case fourByFour = "4x4"
-
-    var span: (columns: Int, rows: Int) {
-        switch self {
-        case .oneByOne: return (1, 1)
-        case .twoByTwo: return (2, 2)
-        case .fourByTwo: return (4, 2)
-        case .fourByFour: return (4, 4)
-        }
-    }
-    var title: String { "\(span.columns)×\(span.rows)" }
-    var isBig: Bool { self != .oneByOne }
-}
+// MARK: - 桌面条目（应用）与位置
 
 struct DesktopItem: Codable, Identifiable, Equatable {
     var id: String
-    var appID: String?
-    var folderName: String?
-    var folderApps: [String]?
-    var folderSize: FolderSize?
+    var appID: String
 
-    var isFolder: Bool { folderApps != nil }
-    var app: TestApp? { appID.flatMap(TestAppCatalog.app) }
-    var displayName: String { isFolder ? (folderName ?? "文件夹") : (app?.name ?? "") }
-    /// 占用的格子跨度（应用恒为 1×1）。
-    var span: (columns: Int, rows: Int) { isFolder ? (folderSize ?? .oneByOne).span : (1, 1) }
-    var isBigFolder: Bool { isFolder && (folderSize ?? .oneByOne).isBig }
+    var app: TestApp? { TestAppCatalog.app(appID) }
+    var displayName: String { app?.name ?? "" }
 
     static func app(_ appID: String) -> DesktopItem {
         DesktopItem(id: "app:\(appID)", appID: appID)
     }
-    static func folder(name: String, apps: [String]) -> DesktopItem {
-        DesktopItem(id: "folder:\(UUID().uuidString)", folderName: name, folderApps: apps)
-    }
+}
+
+/// 0.3.14 及更早的布局条目（可能含文件夹），仅用于首次启动迁移解码。
+private struct LegacyDesktopItem: Decodable {
+    var appID: String?
+    var folderApps: [String]?
 }
 
 /// 桌面槽位（Dock 或某页某格）。
@@ -140,17 +118,15 @@ enum DropTarget: Equatable {
     case page(Int, Int)
 }
 
-/// 拖拽来源（槽位或文件夹内位置）。
+/// 拖拽来源（桌面槽位）。
 enum DragSource: Equatable {
     case dock(Int)
     case page(Int, Int)
-    case folder(String, Int)
 
-    var target: DropTarget? {
+    var target: DropTarget {
         switch self {
         case .dock(let i): return .dock(i)
         case .page(let p, let s): return .page(p, s)
-        case .folder: return nil
         }
     }
 }
@@ -214,6 +190,11 @@ final class DesktopStore: ObservableObject {
         var dock: [DesktopItem?]
         var pages: [[DesktopItem?]]
     }
+    /// 旧版布局（条目可能含文件夹字段），迁移解码用。
+    private struct LegacyLayoutV2: Decodable {
+        var dock: [LegacyDesktopItem?]
+        var pages: [[LegacyDesktopItem?]]
+    }
     private struct SavedLayoutV1: Codable {
         var dock: [String]
         var pages: [[String]]
@@ -240,11 +221,10 @@ final class DesktopStore: ObservableObject {
     private func loadLayout() {
         let defaults = UserDefaults.standard
         if let data = defaults.data(forKey: Self.layoutKeyV2),
-           let saved = try? JSONDecoder().decode(SavedLayoutV2.self, from: data) {
-            dock = Self.normalizedDock(saved.dock.map(Self.sanitized))
-            pages = saved.pages.map { Self.normalizedPage($0.map(Self.sanitized)) }
-            if pages.isEmpty { pages = [Self.emptyPage()] }
+           let saved = try? JSONDecoder().decode(LegacyLayoutV2.self, from: data) {
+            migrateLegacyLayout(saved)
             ensureCatalogApps()
+            save()
             return
         }
         // v1 迁移：紧凑列表 → 槽位（顺序不变，已下架的旧测试应用丢弃）。
@@ -260,24 +240,78 @@ final class DesktopStore: ObservableObject {
         applySeed()
     }
 
-    /// 丢弃目录中不存在的应用（旧版测试应用下架后不留空壳格）。
-    private static func sanitized(_ item: DesktopItem?) -> DesktopItem? {
-        guard let item else { return nil }
-        if item.isFolder {
-            var folder = item
-            folder.folderApps = (item.folderApps ?? []).filter(TestAppCatalog.contains)
-            return (folder.folderApps ?? []).isEmpty ? nil : folder
+    /// 旧布局迁移：应用条目原样保留；文件夹解散——首个应用占文件夹原槽位，
+    /// 其余应用依次放进页面空位（从文件夹所在页起向后找，找不到则加页）。
+    /// 目录中不存在的应用丢弃；重复应用只保留先出现的一份。不丢应用，
+    /// Dock 与页面上原有的应用位置不动。
+    private func migrateLegacyLayout(_ saved: LegacyLayoutV2) {
+        var newDock = Self.normalizedDock(saved.dock.map { Self.legacyApp($0) })
+        var newPages = saved.pages.map { Self.normalizedPage($0.map { Self.legacyApp($0) }) }
+        if newPages.isEmpty { newPages = [Self.emptyPage()] }
+
+        var placed = Set<String>()
+        for item in newDock.compactMap({ $0 }) + newPages.flatMap({ $0.compactMap { $0 } }) {
+            placed.insert(item.appID)
         }
-        guard let appID = item.appID, TestAppCatalog.contains(appID) else { return nil }
-        return item
+
+        // 收集文件夹（Dock 在前、页面按序），逐个解散。
+        var folders: [(target: DropTarget, apps: [String])] = []
+        for (index, item) in saved.dock.enumerated() {
+            if let apps = item?.folderApps { folders.append((.dock(index), apps)) }
+        }
+        for (page, slots) in saved.pages.enumerated() {
+            for (slot, item) in slots.enumerated() {
+                if let apps = item?.folderApps { folders.append((.page(page, slot), apps)) }
+            }
+        }
+        for folder in folders {
+            let apps = folder.apps.filter { TestAppCatalog.contains($0) && !placed.contains($0) }
+            guard let first = apps.first else { continue }
+            switch folder.target {
+            case .dock(let index) where newDock.indices.contains(index):
+                newDock[index] = DesktopItem.app(first)
+            case .page(let page, let slot) where newPages.indices.contains(page) && newPages[page].indices.contains(slot):
+                newPages[page][slot] = DesktopItem.app(first)
+            default:
+                Self.placeInFreeSlot(first, pages: &newPages, fromPage: 0)
+            }
+            placed.insert(first)
+            let startPage: Int
+            if case .page(let page, _) = folder.target { startPage = page } else { startPage = 0 }
+            for appID in apps.dropFirst() {
+                Self.placeInFreeSlot(appID, pages: &newPages, fromPage: startPage)
+                placed.insert(appID)
+            }
+        }
+        dock = newDock
+        pages = newPages
+    }
+
+    /// 旧条目转应用条目：文件夹与目录外应用返回 nil（文件夹另行解散）。
+    private static func legacyApp(_ item: LegacyDesktopItem?) -> DesktopItem? {
+        guard let appID = item?.appID, TestAppCatalog.contains(appID) else { return nil }
+        return DesktopItem.app(appID)
+    }
+
+    /// 把应用放进页面空位：从指定页起向后找，再绕回前面的页；全满则加页。
+    private static func placeInFreeSlot(_ appID: String, pages: inout [[DesktopItem?]], fromPage: Int) {
+        let start = min(max(fromPage, 0), pages.count)
+        let order = Array(start..<pages.count) + Array(0..<start)
+        for page in order {
+            if let slot = pages[page].firstIndex(where: { $0 == nil }) {
+                pages[page][slot] = DesktopItem.app(appID)
+                return
+            }
+        }
+        pages.append(emptyPage())
+        pages[pages.count - 1][0] = DesktopItem.app(appID)
     }
 
     /// 目录中尚未上桌面的应用按目录顺序补位：先填 Dock 空位，再填各页空位（不够则加页）。
     private func ensureCatalogApps() {
         var present = Set<String>()
         for item in dock.compactMap({ $0 }) + pages.flatMap({ $0.compactMap { $0 } }) {
-            if let appID = item.appID { present.insert(appID) }
-            for appID in item.folderApps ?? [] { present.insert(appID) }
+            present.insert(item.appID)
         }
         var changed = false
         for app in TestAppCatalog.all where !present.contains(app.id) && !removedAppIDs.contains(app.id) {
@@ -307,13 +341,7 @@ final class DesktopStore: ObservableObject {
     }
 
     func save() {
-        // 空文件夹不留壳；去掉尾部空页（至少保留一页），与 iOS 一致。
-        func clean(_ item: DesktopItem?) -> DesktopItem? {
-            guard let item, item.isFolder, (item.folderApps ?? []).isEmpty else { return item }
-            return nil
-        }
-        dock = dock.map(clean)
-        pages = pages.map { $0.map(clean) }
+        // 去掉尾部空页（至少保留一页），与 iOS 一致。
         while pages.count > 1, pages.last?.allSatisfy({ $0 == nil }) == true {
             pages.removeLast()
         }
@@ -349,32 +377,11 @@ final class DesktopStore: ObservableObject {
         }
     }
 
-    func folder(id: String) -> DesktopItem? {
-        for item in dock.compactMap({ $0 }) where item.id == id { return item }
-        for page in pages {
-            for item in page.compactMap({ $0 }) where item.id == id { return item }
-        }
-        return nil
-    }
-
     func ensurePage(_ index: Int) {
         while pages.count <= index { pages.append(Self.emptyPage()) }
     }
 
-    // MARK: 内部写槽
-
-    private func updateFolder(id: String, _ mutate: (inout DesktopItem) -> Void) {
-        for i in dock.indices where dock[i]?.id == id {
-            var item = dock[i]!; mutate(&item); dock[i] = item; return
-        }
-        for p in pages.indices {
-            for s in pages[p].indices where pages[p][s]?.id == id {
-                var item = pages[p][s]!; mutate(&item); pages[p][s] = item; return
-            }
-        }
-    }
-
-    // MARK: 占用与预览重排（ZC/iOS 式：拖动中图标让位，落点即预览）
+    // MARK: 预览重排（ZC/iOS 式：拖动中图标让位，落点即预览）
 
     /// 一份可渲染的布局快照（拖动预览或已提交布局）。
     struct LayoutPreview: Equatable {
@@ -384,29 +391,7 @@ final class DesktopStore: ObservableObject {
 
     var currentPreview: LayoutPreview { LayoutPreview(dock: dock, pages: pages) }
 
-    /// 某页某格被哪个条目覆盖（大文件夹锚点覆盖其跨度内的格子）。
-    static func coveringItem(in pages: [[DesktopItem?]], page: Int, slot: Int) -> DesktopItem? {
-        guard pages.indices.contains(page) else { return nil }
-        let column = slot % DesktopMetrics.columns
-        let row = slot / DesktopMetrics.columns
-        for (index, item) in pages[page].enumerated() {
-            guard let item else { continue }
-            let anchorColumn = index % DesktopMetrics.columns
-            let anchorRow = index / DesktopMetrics.columns
-            let span = item.span
-            if column >= anchorColumn, column < anchorColumn + span.columns,
-               row >= anchorRow, row < anchorRow + span.rows {
-                return item
-            }
-        }
-        return nil
-    }
-
-    func coveringItem(page: Int, slot: Int) -> DesktopItem? {
-        Self.coveringItem(in: pages, page: page, slot: slot)
-    }
-
-    /// 条目当前所在槽位（锚点）。
+    /// 条目当前所在槽位。
     func slot(of item: DesktopItem) -> DropTarget? {
         for i in dock.indices where dock[i]?.id == item.id { return .dock(i) }
         for p in pages.indices {
@@ -415,34 +400,10 @@ final class DesktopStore: ObservableObject {
         return nil
     }
 
-    /// 把锚点钳制到跨度能放进网格的位置。
-    static func clampedAnchor(slot: Int, span: (columns: Int, rows: Int)) -> Int {
-        let column = min(slot % DesktopMetrics.columns, DesktopMetrics.columns - span.columns)
-        let row = min(slot / DesktopMetrics.columns, DesktopMetrics.rows - span.rows)
-        return max(row, 0) * DesktopMetrics.columns + max(column, 0)
-    }
-
-    /// 跨度区域是否全空（锚点格本身可为 nil）。
-    static func spanIsFree(in pages: [[DesktopItem?]], page: Int, anchor: Int, span: (columns: Int, rows: Int)) -> Bool {
-        guard pages.indices.contains(page) else { return false }
-        let anchorColumn = anchor % DesktopMetrics.columns
-        let anchorRow = anchor / DesktopMetrics.columns
-        for row in anchorRow..<(anchorRow + span.rows) {
-            for column in anchorColumn..<(anchorColumn + span.columns) {
-                if coveringItem(in: pages, page: page, slot: row * DesktopMetrics.columns + column) != nil {
-                    return false
-                }
-            }
-        }
-        return true
-    }
-
-    /// 从预览中摘下条目（桌面槽位或文件夹内）。文件夹剩 1 个应用时还原为应用图标，
-    /// 摘空时删除文件夹（与 iOS 一致）。
+    /// 从预览中摘下条目（其槽位变空）。
     static func removing(_ items: [DesktopItem], from preview: LayoutPreview) -> LayoutPreview {
         var result = preview
         let ids = Set(items.map(\.id))
-        let appIDs = Set(items.compactMap(\.appID))
         for i in result.dock.indices where result.dock[i].map({ ids.contains($0.id) }) == true {
             result.dock[i] = nil
         }
@@ -451,22 +412,11 @@ final class DesktopStore: ObservableObject {
                 result.pages[p][s] = nil
             }
         }
-        func cleanFolder(_ item: DesktopItem?) -> DesktopItem? {
-            guard var item, item.isFolder else { return item }
-            item.folderApps = (item.folderApps ?? []).filter { !appIDs.contains($0) }
-            let apps = item.folderApps ?? []
-            if apps.isEmpty { return nil }
-            if apps.count == 1 { return DesktopItem.app(apps[0]) }
-            return item
-        }
-        result.dock = result.dock.map(cleanFolder)
-        result.pages = result.pages.map { $0.map(cleanFolder) }
         return result
     }
 
-    /// 把条目链式插入目标槽位：被占的 1×1 图标逐个后移让位（跨页顺延）；
-    /// 大文件夹被挡时尝试与首个插入条目的原锚点整块交换；Dock 满且条目
-    /// 来自页面时拒绝（返回 nil，预览保持原样）。
+    /// 把条目链式插入目标槽位：被占的图标逐个后移让位（跨页顺延）；
+    /// Dock 满且条目来自页面时拒绝（返回 nil，预览保持原样）。
     static func inserting(_ items: [DesktopItem], at target: DropTarget, into preview: LayoutPreview,
                           origins: [DropTarget?]) -> LayoutPreview? {
         var result = preview
@@ -491,30 +441,8 @@ final class DesktopStore: ObservableObject {
         case .page(let page, let slot):
             while result.pages.count <= page { result.pages.append(emptyPage()) }
             var anchor = slot
-            for (offset, item) in items.enumerated() {
-                let span = item.span
-                if span.columns > 1 || span.rows > 1 {
-                    let clamped = clampedAnchor(slot: anchor, span: span)
-                    if spanIsFree(in: result.pages, page: page, anchor: clamped, span: span) {
-                        result.pages[page][clamped] = item
-                    } else if offset == 0,
-                              let blocker = coveringItem(in: result.pages, page: page, slot: clamped),
-                              blocker.span == (1, 1),
-                              let origin = origins.first ?? nil, case .page(let originPage, let originSlot) = origin,
-                              spanIsFree(in: result.pages, page: originPage, anchor: originSlot, span: (1, 1)) {
-                        // 整块交换：挡路的单个图标去大文件夹的原锚点。
-                        if let blockerSlot = result.pages[page].firstIndex(where: { $0?.id == blocker.id }) {
-                            result.pages[page][blockerSlot] = nil
-                        }
-                        result.pages[page][clamped] = item
-                        result.pages[originPage][originSlot] = blocker
-                    } else {
-                        return nil
-                    }
-                    anchor = clamped + span.columns
-                    continue
-                }
-                // 1×1：链式后移。
+            for item in items {
+                // 链式后移：被占的图标逐个顺延到下一格（跨页继续）。
                 var displaced: DesktopItem? = item
                 var cursorPage = page
                 var cursor = anchor
@@ -523,9 +451,6 @@ final class DesktopStore: ObservableObject {
                         cursorPage += 1
                         cursor = 0
                         while result.pages.count <= cursorPage { result.pages.append(emptyPage()) }
-                    }
-                    if let cover = coveringItem(in: result.pages, page: cursorPage, slot: cursor), cover.isBigFolder {
-                        return nil
                     }
                     displaced = result.pages[cursorPage][cursor]
                     result.pages[cursorPage][cursor] = current
@@ -545,35 +470,6 @@ final class DesktopStore: ObservableObject {
         return Self.inserting(items, at: target, into: base, origins: origins)
     }
 
-    /// 文件夹内拖动预览：把条目插入文件夹的指定下标（已在文件夹内则重排）。
-    func previewMovingIntoFolder(item: DesktopItem, extras: [DesktopItem], folderID: String, index: Int) -> LayoutPreview? {
-        let items = [item] + extras
-        let appIDs = items.compactMap(\.appID)
-        guard !appIDs.isEmpty else { return nil }
-        // 主条目已在目标文件夹内时只做重排，不能走 removing（会把 2 应用文件夹解散）。
-        let folderAppsNow = folder(id: folderID)?.folderApps ?? []
-        let mainInFolder = item.appID.map { folderAppsNow.contains($0) } ?? false
-        let toRemove = mainInFolder ? extras : items
-        var result = Self.removing(toRemove, from: currentPreview)
-        var done = false
-        func insert(_ slotItem: DesktopItem?) -> DesktopItem? {
-            guard var folder = slotItem, folder.id == folderID, folder.isFolder else { return slotItem }
-            var apps = (folder.folderApps ?? []).filter { !appIDs.contains($0) }
-            var at = min(max(index, 0), apps.count)
-            if mainInFolder, let draggedID = item.appID,
-               let oldIndex = (folder.folderApps ?? []).firstIndex(of: draggedID), oldIndex < at {
-                at -= 1
-            }
-            apps.insert(contentsOf: appIDs, at: max(at, 0))
-            folder.folderApps = apps
-            done = true
-            return folder
-        }
-        result.dock = result.dock.map(insert)
-        result.pages = result.pages.map { $0.map(insert) }
-        return done ? result : nil
-    }
-
     /// 提交预览为正式布局。
     func commit(_ preview: LayoutPreview) {
         dock = Self.normalizedDock(preview.dock)
@@ -582,50 +478,12 @@ final class DesktopStore: ObservableObject {
         save()
     }
 
-    /// 合并落点：把拖入应用（及 extras）放进目标图标——目标是文件夹则加入，
-    /// 是应用则在该槽位新建文件夹（目标在前）并返回文件夹 id。
-    @discardableResult
-    func mergeCommit(dragged: DesktopItem, extras: [DesktopItem], into target: DesktopItem) -> String? {
-        let items = [dragged] + extras
-        let appIDs = items.compactMap(\.appID)
-        guard !appIDs.isEmpty, !dragged.isFolder else { return nil }
-        var result = Self.removing(items, from: currentPreview)
-        if target.isFolder {
-            var done = false
-            func add(_ slotItem: DesktopItem?) -> DesktopItem? {
-                guard var folder = slotItem, folder.id == target.id, folder.isFolder else { return slotItem }
-                folder.folderApps = (folder.folderApps ?? []) + appIDs.filter { !(folder.folderApps ?? []).contains($0) }
-                done = true
-                return folder
-            }
-            result.dock = result.dock.map(add)
-            result.pages = result.pages.map { $0.map(add) }
-            guard done else { return nil }
-            commit(result)
-            return target.id
-        }
-        guard let targetAppID = target.appID else { return nil }
-        let folder = DesktopItem.folder(name: "文件夹", apps: [targetAppID] + appIDs)
-        var replaced = false
-        func swap(_ slotItem: DesktopItem?) -> DesktopItem? {
-            guard slotItem?.id == target.id else { return slotItem }
-            replaced = true
-            return folder
-        }
-        result.dock = result.dock.map(swap)
-        result.pages = result.pages.map { $0.map(swap) }
-        guard replaced else { return nil }
-        commit(result)
-        return folder.id
-    }
+    // MARK: 移除 / 添加
 
-    // MARK: 移除 / 添加 / 文件夹尺寸
-
-    /// 从主屏幕移除应用（减号徽章/菜单）：桌面与文件夹内都摘下，并记入移除名单。
+    /// 从主屏幕移除应用（减号徽章/菜单）：摘下并记入移除名单。
     func removeFromDesktop(_ item: DesktopItem) {
-        guard let appID = item.appID else { return }
         commit(Self.removing([item], from: currentPreview))
-        removedAppIDs.insert(appID)
+        removedAppIDs.insert(item.appID)
     }
 
     /// 把已移除的应用放回桌面：优先当前页空位，否则依次找空位，不够加页。
@@ -635,8 +493,7 @@ final class DesktopStore: ObservableObject {
         let item = DesktopItem.app(appID)
         let order = [preferredPage] + pages.indices.filter { $0 != preferredPage }
         for page in order where pages.indices.contains(page) {
-            for slot in 0..<DesktopMetrics.slotsPerPage
-            where Self.coveringItem(in: pages, page: page, slot: slot) == nil {
+            if let slot = pages[page].firstIndex(where: { $0 == nil }) {
                 pages[page][slot] = item
                 save()
                 return
@@ -644,54 +501,6 @@ final class DesktopStore: ObservableObject {
         }
         pages.append(Self.emptyPage())
         pages[pages.count - 1][0] = item
-        save()
-    }
-
-    /// 给文件夹换尺寸：锚点尽量不动（放不下则左上钳制），被新跨度盖住的
-    /// 图标顺延到后面的空位。
-    func setFolderSize(id: String, size: FolderSize) {
-        guard let folder = folder(id: id), folder.isFolder,
-              let target = slot(of: folder), case .page(let page, let slot) = target else { return }
-        var result = currentPreview
-        result.pages[page][slot] = nil
-        let anchor = Self.clampedAnchor(slot: slot, span: size.span)
-        var displaced: [DesktopItem] = []
-        let anchorColumn = anchor % DesktopMetrics.columns
-        let anchorRow = anchor / DesktopMetrics.columns
-        for row in anchorRow..<(anchorRow + size.span.rows) {
-            for column in anchorColumn..<(anchorColumn + size.span.columns) {
-                let s = row * DesktopMetrics.columns + column
-                if let cover = Self.coveringItem(in: result.pages, page: page, slot: s),
-                   !displaced.contains(where: { $0.id == cover.id }) {
-                    displaced.append(cover)
-                }
-            }
-        }
-        result = Self.removing(displaced, from: result)
-        var resized = folder
-        resized.folderSize = size
-        result.pages[page][anchor] = resized
-        for item in displaced {
-            var placed = false
-            for p in page..<result.pages.count where !placed {
-                for s in 0..<DesktopMetrics.slotsPerPage
-                where Self.spanIsFree(in: result.pages, page: p, anchor: Self.clampedAnchor(slot: s, span: item.span), span: item.span) {
-                    result.pages[p][Self.clampedAnchor(slot: s, span: item.span)] = item
-                    placed = true
-                    break
-                }
-            }
-            if !placed {
-                result.pages.append(Self.emptyPage())
-                result.pages[result.pages.count - 1][0] = item
-            }
-        }
-        commit(result)
-    }
-
-    func renameFolder(id: String, name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        updateFolder(id: id) { $0.folderName = trimmed.isEmpty ? "文件夹" : trimmed }
         save()
     }
 

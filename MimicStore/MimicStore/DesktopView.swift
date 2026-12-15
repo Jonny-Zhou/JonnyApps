@@ -1,12 +1,13 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.14）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、文件夹（液态玻璃、
-// 可变尺寸）、iOS 式应用打开/关闭缩放动画。
+// 桌面（0.3.15）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
 // 桌面操作遵循 iOS、实现参照 ZC：长按图标出菜单（编辑屏幕进编辑模式）、
 // 长按空白进编辑模式；编辑模式内按住图标拾起拖拽，图标实时让位（reflow），
-// 停在另一图标上合成文件夹，边缘停留翻页，减号徽章移除，顶栏双胶囊 +
-// 状态栏隐藏。布局参数沿用 ZC 实测表（HomePhoneLayout / HomeMetrics）。
+// 边缘停留翻页，减号徽章移除，顶栏双胶囊 + 状态栏隐藏。
+// 文件夹功能已移除（Jonny 2026-12-15：bug 太多）；拖过其他图标只做让位。
+// 布局参数沿用 ZC 实测表（HomePhoneLayout / HomeMetrics）。
 
 // MARK: - iOS 式应用打开/关闭缩放动画参数
 
@@ -21,8 +22,32 @@ enum AppZoomAnimation {
     static let contentFadeStart: CGFloat = 0.45
     static let contentFadeEnd: CGFloat = 0.85
     static let dragCloseDistance: CGFloat = 320
-    static let folderPanelRadius: CGFloat = 38
-    static let folderDesktopBlur: CGFloat = 9
+    /// 图标圆角比例（与图标渲染一致：0.2237 × 边长，连续曲率）。
+    static let iconCornerRatio: CGFloat = 0.2237
+    /// 帧进度曲线指数：帧插值领先弹簧进度，边缘提前到位。
+    /// 弹簧 ease-out 尾段很长，若帧与进度线性绑定，卡片边缘会爬行
+    /// 最后一段，左侧留一条桌面图标条迟迟不消（0.3.14 实测）。
+    static let frameProgressExponent: CGFloat = 2.2
+
+    /// 帧进度：由弹簧进度 p 映射，q(0)=0、q(1)=1 且全程领先 p；
+    /// p 接近 1 时直接吸附到 1，保证落定后窗口严丝合缝全屏。
+    static func frameProgress(_ p: CGFloat) -> CGFloat {
+        let clamped = min(max(p, 0), 1)
+        if clamped >= 0.999 { return 1 }
+        return 1 - pow(1 - clamped, frameProgressExponent)
+    }
+
+    /// 设备屏幕圆角半径（全屏窗口的落点圆角，iOS 同款）。
+    /// 读 UIScreen 的实际值，读不到时回退到刘海/灵动岛机型常见值。
+    static let screenCornerRadius: CGFloat = {
+        let screen = UIScreen.main
+        let key = "_displayCornerRadius"
+        if screen.responds(to: NSSelectorFromString(key)),
+           let value = screen.value(forKey: key) as? CGFloat, value > 0 {
+            return value
+        }
+        return 55
+    }()
 }
 
 // MARK: - 编辑/拖拽参数（ZC HomeDesign 同款数值）
@@ -30,7 +55,7 @@ enum AppZoomAnimation {
 enum EditDesign {
     /// 编辑模式内按住多久拾起图标。
     static let pickUpDelay = 0.15
-    /// 拾起后手指移动超过此距离算拖动（否则文件夹松手即打开）。
+    /// 拾起后手指移动超过此距离算拖动。
     static let tapSlop = 10.0
     /// 拾起图标的放大倍数。
     static let liftedScale = 1.12
@@ -39,18 +64,9 @@ enum EditDesign {
     static let reflowDelay: TimeInterval = 0.11
     /// 落点飞行动画。
     static let drop = Animation.spring(duration: 0.4, bounce: 0.12)
-    /// 合成判定区：图标中心 ±iconSize×0.4（双轴）。
-    static let mergeZone = 0.4
-    /// 停在目标图标上多久后进入可合成状态（出现文件夹预览）。
-    static let mergeDelay: TimeInterval = 0.35
-    /// 可合成后继续停多久自动打开目标文件夹（可放入指定位置）。
-    static let folderHoverOpenDelay: TimeInterval = 0.65
-    static let mergeHighlight = Animation.spring(duration: 0.3, bounce: 0.2)
     /// 边缘翻页：距边距离与停留时长（持续停留则连续翻页）。
     static let pageTurnEdge = 28.0
     static let pageTurnDelay: TimeInterval = 0.55
-    /// 拖出文件夹面板后多久文件夹收起、图标回到桌面拖拽。
-    static let folderLeaveDelay: TimeInterval = 0.5
     /// 编辑模式进出动画。
     static let modeChange = Animation.spring(duration: 0.3)
     /// 长按菜单关闭后进编辑模式的等待（避免菜单预览下图标先抖起来）。
@@ -94,13 +110,6 @@ enum MimicDragLog {
 // MARK: - 帧上报（缩放动画起终点）
 
 struct IconFramePreferenceKey: PreferenceKey {
-    static var defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
-struct FolderCellFramePreferenceKey: PreferenceKey {
     static var defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue()) { _, new in new }
@@ -261,15 +270,13 @@ struct HomeLayout {
         )
     }
 
-    /// 条目图块的帧（大文件夹按跨度展开，锚点为左上格）。
-    func tileFrame(page: Int, slot: Int, span: (columns: Int, rows: Int)) -> CGRect {
-        let anchor = slotCenter(page: page, slot: slot)
-        let width = iconSize + Double(span.columns - 1) * pitch.width
-        let height = iconSize + Double(span.rows - 1) * pitch.height
+    /// 某格图标的帧（图标本体，不含下方名称）。
+    func iconFrame(slot: Int) -> CGRect {
+        let center = slotCenter(page: 0, slot: slot)
         return CGRect(
-            x: anchor.x - iconSize / 2,
-            y: anchor.y - iconSize / 2,
-            width: width, height: height
+            x: center.x - iconSize / 2,
+            y: center.y - iconSize / 2,
+            width: iconSize, height: iconSize
         )
     }
 
@@ -300,12 +307,8 @@ struct DragState {
     var center: CGPoint
     /// 当前落点（预览已让位到此）。
     var target: DropTarget?
-    /// 文件夹内落点下标（打开的文件夹中拖动时）。
-    var folderIndex: Int?
     /// 当前预览布局。
     var preview: DesktopStore.LayoutPreview
-    /// 已停留够久、松手即合成的目标条目。
-    var mergeTarget: DesktopItem?
     /// 手指是否移动超过点按容差。
     var hasMoved = false
     /// 第二根手指点按加入的图标（iOS 多选拖拽）。
@@ -314,7 +317,6 @@ struct DragState {
     var isDropping = false
 
     var items: [DesktopItem] { [item] + extras }
-    var holdsFolder: Bool { items.contains(where: \.isFolder) }
 }
 
 // MARK: - 桌面
@@ -323,29 +325,15 @@ struct DesktopView: View {
     @StateObject private var store = DesktopStore()
     @State private var currentPage: Int? = 0
     @State private var openedApp: TestApp?
-    @State private var openedFolderID: String?
     @State private var iconFrames: [String: CGRect] = [:]
-    @State private var folderCellFrames: [String: CGRect] = [:]
     @State private var sourceFrame: CGRect?
-    @State private var folderSourceFrame: CGRect?
     @State private var zoomProgress: CGFloat = 0
-    @State private var folderProgress: CGFloat = 0
     @State private var editing = false
     @State private var drag: DragState?
     @State private var pendingTarget: DropTarget?
-    @State private var pendingFolderIndex: Int?
-    @State private var pendingMergeID: String?
-    @State private var blockedMergeID: String?
-    @State private var folderPage: Int? = 0
-    @State private var folderNameDraft = ""
-    @FocusState private var folderNameFocused: Bool
     @State private var pendingRemoval: DesktopItem?
     @State private var closeWork: DispatchWorkItem?
-    @State private var folderCloseWork: DispatchWorkItem?
     @State private var reflowWork: DispatchWorkItem?
-    @State private var mergeWork: DispatchWorkItem?
-    @State private var folderOpenWork: DispatchWorkItem?
-    @State private var folderLeaveWork: DispatchWorkItem?
     @State private var pageTurnWork: DispatchWorkItem?
     @State private var pageTurnDirection = 0
     @State private var dropWatchdog: DispatchWorkItem?
@@ -377,10 +365,6 @@ struct DesktopView: View {
                     Color.black.opacity(desktopDimOpacity)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
-                    if let folderID = openedFolderID, let folder = shownFolder(id: folderID) {
-                        folderOverlay(folder, layout)
-                            .zIndex(8)
-                    }
                     if let app = openedApp {
                         appZoomOverlay(app, layout)
                             .zIndex(10)
@@ -397,7 +381,6 @@ struct DesktopView: View {
                 }
                 .coordinateSpace(.named(Self.rootSpace))
                 .onPreferenceChange(IconFramePreferenceKey.self) { iconFrames = $0 }
-                .onPreferenceChange(FolderCellFramePreferenceKey.self) { folderCellFrames = $0 }
                 .onChange(of: shownPageCount) { _, count in
                     if let page = currentPage, page >= count { currentPage = count - 1 }
                 }
@@ -407,10 +390,10 @@ struct DesktopView: View {
         .coordinateSpace(.named(Self.safeAreaSpace))
         .preferredColorScheme(store.appearanceMode.colorScheme)
         .modifier(StatusBarSchemeModifier(dark: openedApp == nil || colorScheme == .dark))
-        // 与 ZC 一致：编辑模式的胶囊占状态栏的位置，状态栏隐藏；打开的
-        // 文件夹也把状态栏一并模糊掉。statusBarHidden 全版本有效（ZC
-        // 实测 iOS 27 的 toolbarVisibility 在无工具栏层级里不生效）。
-        .statusBarHidden(editing || openedFolderID != nil)
+        // 与 ZC 一致：编辑模式的胶囊占状态栏的位置，状态栏隐藏。
+        // statusBarHidden 全版本有效（ZC 实测 iOS 27 的 toolbarVisibility
+        // 在无工具栏层级里不生效）。
+        .statusBarHidden(editing)
         .onChange(of: wallpaperPickerItem) { _, item in
             guard let item else { return }
             Task {
@@ -441,7 +424,7 @@ struct DesktopView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("图标和文件夹将恢复为初始排列。")
+            Text("图标将恢复为初始排列。")
         }
     }
 
@@ -454,24 +437,12 @@ struct DesktopView: View {
         )
     }
 
-    private func shownFolder(id: String) -> DesktopItem? {
-        for item in shown.dock.compactMap({ $0 }) where item.id == id { return item }
-        for page in shown.pages {
-            for item in page.compactMap({ $0 }) where item.id == id { return item }
-        }
-        return store.folder(id: id)
-    }
-
     private var desktopDimOpacity: Double {
-        let zoom = store.zoomAnimationEnabled ? AppZoomAnimation.desktopDim * Double(zoomProgress) : 0
-        let folder = 0.30 * Double(folderProgress)
-        return max(zoom, folder)
+        store.zoomAnimationEnabled ? AppZoomAnimation.desktopDim * Double(zoomProgress) : 0
     }
 
     private var desktopScaleFactor: CGFloat {
-        let zoom: CGFloat = store.zoomAnimationEnabled ? 1 - (1 - AppZoomAnimation.desktopScale) * zoomProgress : 1
-        let folder: CGFloat = 1 - 0.03 * folderProgress
-        return min(zoom, folder)
+        store.zoomAnimationEnabled ? 1 - (1 - AppZoomAnimation.desktopScale) * zoomProgress : 1
     }
 
     // MARK: 桌面组（壁纸 + 分页 + Dock + 胶囊）
@@ -484,7 +455,6 @@ struct DesktopView: View {
             pill(layout)
         }
         .scaleEffect(desktopScaleFactor)
-        .blur(radius: AppZoomAnimation.folderDesktopBlur * folderProgress)
         .allowsHitTesting(openedApp == nil)
     }
 
@@ -523,7 +493,7 @@ struct DesktopView: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $currentPage)
-        .scrollDisabled(editing || openedFolderID != nil || openedApp != nil)
+        .scrollDisabled(editing || openedApp != nil)
     }
 
     private func pageContent(_ page: Int, _ layout: HomeLayout) -> some View {
@@ -540,7 +510,7 @@ struct DesktopView: View {
         }
     }
 
-    /// 页面上所有锚点条目（大文件夹只在其锚点格渲染一次）。
+    /// 页面上所有条目（空格跳过）。
     private func anchorItems(_ slots: [DesktopItem?]) -> [(slot: Int, item: DesktopItem)] {
         slots.enumerated().compactMap { index, item in
             item.map { (slot: index, item: $0) }
@@ -548,8 +518,8 @@ struct DesktopView: View {
     }
 
     private func cellPosition(page: Int, slot: Int, item: DesktopItem, layout: HomeLayout) -> CGPoint {
-        let frame = layout.tileFrame(page: page, slot: slot, span: item.span)
-        // 格子 = 图块 + 下方名称；定位点取图块中心下方半个名称高，与单格一致。
+        let frame = layout.iconFrame(slot: slot)
+        // 格子 = 图标 + 下方名称；定位点取图标中心下方半个名称高。
         return CGPoint(x: frame.midX, y: frame.midY + 9)
     }
 
@@ -575,7 +545,7 @@ struct DesktopView: View {
     // MARK: 胶囊（第一页「搜索」，其余页页点，与 iOS 26 一致）
 
     private func pill(_ layout: HomeLayout) -> some View {
-        let showSearch = (currentPage ?? 0) == 0 && !editing && openedFolderID == nil && openedApp == nil
+        let showSearch = (currentPage ?? 0) == 0 && !editing && openedApp == nil
         return Group {
             if showSearch {
                 Button {
@@ -621,9 +591,8 @@ struct DesktopView: View {
 
     private func itemCell(_ item: DesktopItem, source: DragSource, layout: HomeLayout) -> some View {
         let isDragged = drag?.items.contains(where: { $0.id == item.id }) == true
-        let isMergeTarget = drag?.mergeTarget?.id == item.id
         return VStack(spacing: 5) {
-            itemIcon(item, layout: layout, isMergeTarget: isMergeTarget)
+            itemIcon(item, layout: layout)
                 .background(frameReporter(item.id))
                 .overlay(alignment: .topLeading) {
                     if editing, isRemovable(item) {
@@ -637,7 +606,7 @@ struct DesktopView: View {
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                 .lineLimit(1)
-                .frame(width: item.isBigFolder ? layout.tileFrame(page: 0, slot: 0, span: item.span).width : layout.pitch.width)
+                .frame(width: layout.pitch.width)
         }
         .opacity(isDragged ? 0 : cellOpacity(item))
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
@@ -651,9 +620,7 @@ struct DesktopView: View {
 
     private func dockCell(_ item: DesktopItem, layout: HomeLayout) -> some View {
         let isDragged = drag?.items.contains(where: { $0.id == item.id }) == true
-        let isMergeTarget = drag?.mergeTarget?.id == item.id
-        let dockIndex = shown.dock.firstIndex(where: { $0?.id == item.id }) ?? 0
-        return itemIcon(item, layout: layout, isMergeTarget: isMergeTarget)
+        return itemIcon(item, layout: layout)
             .background(frameReporter(item.id))
             .overlay(alignment: .topLeading) {
                 if editing, isRemovable(item) {
@@ -672,35 +639,21 @@ struct DesktopView: View {
             .animation(EditDesign.reflow, value: shown)
     }
 
-    /// 减号徽章只给普通应用（设置与文件夹不可移除，与 ZC 一致）。
+    /// 减号徽章只给普通应用（设置不可移除，与 ZC 一致）。
     private func isRemovable(_ item: DesktopItem) -> Bool {
-        item.appID != nil && item.appID != "settings"
+        item.appID != "settings"
     }
 
     private func cellOpacity(_ item: DesktopItem) -> Double {
         if let openedApp, item.appID == openedApp.id {
             return max(0, 1 - Double(zoomProgress) * 3)
         }
-        if let openedFolderID, item.id == openedFolderID {
-            return max(0, 1 - Double(folderProgress) * 3)
-        }
         return 1
     }
 
     @ViewBuilder
-    private func itemIcon(_ item: DesktopItem, layout: HomeLayout, isMergeTarget: Bool) -> some View {
-        if isMergeTarget, let drag, !item.isFolder, let targetApp = item.appID {
-            // 合成预览：目标格变成装着两个图标的文件夹（iOS 同款）。
-            FolderTileView(apps: [targetApp] + drag.items.compactMap(\.appID), size: layout.iconSize)
-                .scaleEffect(1.12)
-                .animation(EditDesign.mergeHighlight, value: isMergeTarget)
-        } else if item.isFolder {
-            let frame = layout.tileFrame(page: 0, slot: 0, span: item.span)
-            FolderTileView(apps: item.folderApps ?? [], size: frame.width, height: frame.height,
-                           gridColumns: item.span.columns * 3, gridRows: item.span.rows * 3)
-                .scaleEffect(isMergeTarget ? 1.08 : 1)
-                .animation(EditDesign.mergeHighlight, value: isMergeTarget)
-        } else if let app = item.app {
+    private func itemIcon(_ item: DesktopItem, layout: HomeLayout) -> some View {
+        if let app = item.app {
             TestAppIcon(app: app, size: layout.iconSize)
         }
     }
@@ -714,7 +667,6 @@ struct DesktopView: View {
     // MARK: 拾起的图标（跟随手指，含多选堆叠计数）
 
     private func liftedIcon(_ drag: DragState, _ layout: HomeLayout) -> some View {
-        let frame = layout.tileFrame(page: 0, slot: 0, span: drag.item.span)
         return ZStack {
             if drag.extras.count >= 2 {
                 liftedTile(drag.extras[1], layout: layout)
@@ -736,8 +688,8 @@ struct DesktopView: View {
                     .foregroundStyle(.white)
                     .frame(minWidth: 22, minHeight: 22)
                     .background(Color(hex: 0xFF3B30), in: .circle)
-                    .offset(x: frame.width / 2 * EditDesign.liftedScale - 4,
-                            y: -frame.height / 2 * EditDesign.liftedScale + 4)
+                    .offset(x: layout.iconSize / 2 * EditDesign.liftedScale - 4,
+                            y: -layout.iconSize / 2 * EditDesign.liftedScale + 4)
             }
         }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
@@ -747,11 +699,7 @@ struct DesktopView: View {
 
     @ViewBuilder
     private func liftedTile(_ item: DesktopItem, layout: HomeLayout) -> some View {
-        if item.isFolder {
-            let frame = layout.tileFrame(page: 0, slot: 0, span: item.span)
-            FolderTileView(apps: item.folderApps ?? [], size: frame.width, height: frame.height,
-                           gridColumns: item.span.columns * 3, gridRows: item.span.rows * 3)
-        } else if let app = item.app {
+        if let app = item.app {
             TestAppIcon(app: app, size: layout.iconSize)
         }
     }
@@ -824,22 +772,7 @@ struct DesktopView: View {
     @ViewBuilder
     private func iconMenu(_ item: DesktopItem) -> some View {
         Group {
-            if item.isFolder {
-                Button("重命名", systemImage: "pencil") { renameFolderFromMenu(item.id) }
-                if case .page = store.slot(of: item) {
-                    Menu {
-                        Picker("文件夹大小", selection: folderSizeSelection(item.id)) {
-                            ForEach(FolderSize.allCases, id: \.self) { size in
-                                Text(size.title).tag(size)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label("文件夹大小", systemImage: "rectangle.grid.2x2")
-                    }
-                }
-                Button("编辑屏幕", systemImage: "apps.iphone") { enterEditModeAfterMenu() }
-            } else if item.appID == "settings" {
+            if item.appID == "settings" {
                 Button("编辑屏幕", systemImage: "apps.iphone") { enterEditModeAfterMenu() }
                 Button("编辑壁纸", systemImage: "camera.macro") {
                     wallpaperPickerItem = nil
@@ -865,20 +798,6 @@ struct DesktopView: View {
         .tint(.primary)
     }
 
-    private func folderSizeSelection(_ folderID: String) -> Binding<FolderSize> {
-        Binding {
-            store.folder(id: folderID)?.folderSize ?? .oneByOne
-        } set: { size in
-            withAnimation(EditDesign.reflow) { store.setFolderSize(id: folderID, size: size) }
-        }
-    }
-
-    private func renameFolderFromMenu(_ folderID: String) {
-        openFolder(folderID, sourceFrame: iconFrames[folderID])
-        enterEditMode()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { folderNameFocused = true }
-    }
-
     // MARK: 编辑模式进出
 
     private func enterEditMode() {
@@ -895,9 +814,6 @@ struct DesktopView: View {
     private func exitEditMode() {
         guard editing else { return }
         if drag != nil { commitDrop() }
-        if let folderID = openedFolderID {
-            store.renameFolder(id: folderID, name: folderNameDraft)
-        }
         MimicDragLog.write("exit edit mode")
         withAnimation(EditDesign.modeChange) { editing = false }
     }
@@ -908,16 +824,10 @@ struct DesktopView: View {
             // 拖拽中点按另一图标：加入堆叠一起移动（iOS 多选拖拽）。
             if let current = drag, current.item.id != item.id, !current.isDropping {
                 joinDrag(item)
-                return
-            }
-            if item.isFolder, drag == nil {
-                openFolder(item.id, sourceFrame: iconFrames[item.id])
             }
             return
         }
-        if item.isFolder {
-            openFolder(item.id, sourceFrame: iconFrames[item.id])
-        } else if let app = item.app {
+        if let app = item.app {
             openApp(app, frame: iconFrames[item.id])
         }
     }
@@ -939,10 +849,6 @@ struct DesktopView: View {
     }
 
     private func resolveDragItem(_ itemID: String) -> (item: DesktopItem, source: DragSource)? {
-        if let folderID = openedFolderID, let folder = shownFolder(id: folderID),
-           let index = folder.folderApps?.firstIndex(of: itemID) {
-            return (.app(itemID), .folder(folderID, index))
-        }
         for (pageIndex, page) in shown.pages.enumerated() {
             if let slot = page.firstIndex(where: { $0?.id == itemID }), let item = page[slot] {
                 return (item, .page(pageIndex, slot))
@@ -964,22 +870,7 @@ struct DesktopView: View {
             let item = resolved.item
             let source = resolved.source
             let origin = store.slot(of: item) ?? source.target
-            let center: CGPoint
-            if let origin {
-                center = iconCenter(of: origin, item: item, layout: layout)
-            } else if case .folder(_, let index) = source, let folderID = openedFolderID,
-                      let folder = shownFolder(id: folderID) {
-                let panel = folderPanelRect(layout, appCount: (folder.folderApps ?? []).count)
-                let cellWidth = (panel.width - 40) / 3
-                let cellHeight = cellWidth + 22
-                let slot = index % 9
-                center = CGPoint(
-                    x: panel.minX + 20 + cellWidth * (Double(slot % 3) + 0.5),
-                    y: panel.minY + 66 + cellHeight * (Double(slot / 3) + 0.5)
-                )
-            } else {
-                return
-            }
+            let center = iconCenter(of: origin, item: item, layout: layout)
             let grabOffset = CGSize(width: center.x - start.x, height: center.y - start.y)
             drag = DragState(item: item, source: source, grabOffset: grabOffset, center: center,
                              target: origin, preview: store.currentPreview)
@@ -992,11 +883,7 @@ struct DesktopView: View {
         }
         current.center = CGPoint(x: finger.x + current.grabOffset.width, y: finger.y + current.grabOffset.height)
         drag = current
-        if let folderID = openedFolderID, folderProgress > 0.8 {
-            followInFolder(folderID, layout: layout)
-        } else {
-            followOnDesktop(finger: finger, layout: layout)
-        }
+        followOnDesktop(finger: finger, layout: layout)
     }
 
     private func iconCenter(of target: DropTarget, item: DesktopItem, layout: HomeLayout) -> CGPoint {
@@ -1006,55 +893,23 @@ struct DesktopView: View {
             let index = items.firstIndex(where: { $0.id == item.id }) ?? 0
             return layout.dockIconCenter(index: index, count: items.count)
         case .page(let page, let slot):
-            return layout.tileFrame(page: page, slot: slot, span: item.span).center
+            return layout.slotCenter(page: page, slot: slot)
         }
     }
 
     private func followOnDesktop(finger: CGPoint, layout: HomeLayout) {
         guard let current = drag else { return }
-        let candidate = mergeCandidate(at: current.center, layout: layout)
-        if candidate?.id != blockedMergeID { blockedMergeID = nil }
-        if let candidate, candidate.id != blockedMergeID {
-            cancelReflow()
-            scheduleMerge(into: candidate, layout: layout)
-        } else {
-            cancelMerge()
-            scheduleReflow(to: dropTarget(at: current.center, layout: layout), layout: layout)
-        }
+        scheduleReflow(to: dropTarget(at: current.center, layout: layout), layout: layout)
         updatePageTurn(finger: finger, layout: layout)
     }
 
-    private func followInFolder(_ folderID: String, layout: HomeLayout) {
-        guard let current = drag, let folder = shownFolder(id: folderID) else { return }
-        let panel = folderPanelRect(layout, appCount: (folder.folderApps ?? []).count)
-        if panel.insetBy(dx: -24, dy: -24).contains(current.center) {
-            folderLeaveWork?.cancel(); folderLeaveWork = nil
-            scheduleFolderReflow(folderID: folderID, index: folderIndex(at: current.center, panel: panel, appCount: (folder.folderApps ?? []).count), layout: layout)
-        } else if folderLeaveWork == nil {
-            cancelReflow()
-            let work = DispatchWorkItem { letOutOfFolder(layout: layout) }
-            folderLeaveWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.folderLeaveDelay, execute: work)
-        }
-    }
-
-    /// 图标被拖出文件夹：文件夹收起，图标回到桌面继续拖（且不再立刻合回原文件夹）。
-    private func letOutOfFolder(layout: HomeLayout) {
-        folderLeaveWork = nil
-        guard let folderID = openedFolderID, let current = drag else { return }
-        store.renameFolder(id: folderID, name: folderNameDraft)
-        blockedMergeID = folderID
-        closeFolder(animated: true)
-        MimicDragLog.write("let out of folder \(folderID) item=\(current.item.id)")
-        followOnDesktop(finger: current.center, layout: layout)
-    }
-
-    // MARK: 落点与合成判定
+    // MARK: 落点判定
 
     /// 拖动图标当前中心对应的落点：Dock 内为 Dock 插入位，否则为最近格子。
+    /// 拖过其他图标只触发让位（文件夹已移除，不再合成）。
     private func dropTarget(at center: CGPoint, layout: HomeLayout) -> DropTarget {
         guard let current = drag else { return .page(currentPage ?? 0, 0) }
-        if layout.dockFrame.insetBy(dx: -6, dy: -16).contains(center), !current.item.isBigFolder {
+        if layout.dockFrame.insetBy(dx: -6, dy: -16).contains(center) {
             let items = current.preview.dock.compactMap { $0 }
             var bestIndex = items.count
             var bestDistance = Double.greatestFiniteMagnitude
@@ -1065,65 +920,10 @@ struct DesktopView: View {
             }
             return .dock(min(bestIndex, DesktopMetrics.dockSlots - 1))
         }
-        let page = currentPage ?? 0
-        let span = current.item.span
-        let anchorCenter = CGPoint(
-            x: center.x - Double(span.columns - 1) * layout.pitch.width / 2,
-            y: center.y - Double(span.rows - 1) * layout.pitch.height / 2
-        )
-        let column = Int(((anchorCenter.x - layout.firstIconCenter.x) / layout.pitch.width).rounded())
-        let row = Int(((anchorCenter.y - layout.firstIconCenter.y) / layout.pitch.height).rounded())
-        let clampedColumn = min(max(column, 0), DesktopMetrics.columns - span.columns)
-        let clampedRow = min(max(row, 0), DesktopMetrics.rows - span.rows)
-        return .page(page, clampedRow * DesktopMetrics.columns + clampedColumn)
+        return dropTargetOnPage(currentPage ?? 0, center: center, layout: layout)
     }
 
-    /// 中心压在某图标判定区内时，该图标是合成候选（应用或文件夹；拖文件夹不合成）。
-    private func mergeCandidate(at center: CGPoint, layout: HomeLayout) -> DesktopItem? {
-        guard let current = drag, !current.holdsFolder else { return nil }
-        let draggedIDs = Set(current.items.map(\.id))
-        if layout.dockFrame.insetBy(dx: -6, dy: -16).contains(center) {
-            let items = current.preview.dock.compactMap { $0 }
-            for (index, item) in items.enumerated() where !draggedIDs.contains(item.id) {
-                let c = layout.dockIconCenter(index: index, count: items.count)
-                if isOverIcon(center: center, iconCenter: c, layout: layout) { return item }
-            }
-            return nil
-        }
-        let page = currentPage ?? 0
-        guard page < current.preview.pages.count else { return nil }
-        let column = Int(((center.x - layout.firstIconCenter.x) / layout.pitch.width).rounded())
-        let row = Int(((center.y - layout.firstIconCenter.y) / layout.pitch.height).rounded())
-        guard (0..<DesktopMetrics.columns).contains(column), (0..<DesktopMetrics.rows).contains(row) else { return nil }
-        let slot = row * DesktopMetrics.columns + column
-        guard let occupant = DesktopStore.coveringItem(in: current.preview.pages, page: page, slot: slot),
-              !draggedIDs.contains(occupant.id) else { return nil }
-        if occupant.isBigFolder {
-            let anchorSlot = current.preview.pages[page].firstIndex(where: { $0?.id == occupant.id }) ?? slot
-            return layout.tileFrame(page: page, slot: anchorSlot, span: occupant.span).contains(center) ? occupant : nil
-        }
-        let anchorSlot = current.preview.pages[page].firstIndex(where: { $0?.id == occupant.id }) ?? slot
-        return isOverIcon(center: center, iconCenter: layout.slotCenter(page: page, slot: anchorSlot), layout: layout) ? occupant : nil
-    }
-
-    private func isOverIcon(center: CGPoint, iconCenter: CGPoint, layout: HomeLayout) -> Bool {
-        let reach = layout.iconSize * EditDesign.mergeZone
-        return abs(center.x - iconCenter.x) <= reach && abs(center.y - iconCenter.y) <= reach
-    }
-
-    private func folderIndex(at location: CGPoint, panel: CGRect, appCount: Int) -> Int {
-        let cellWidth = (panel.width - 40) / 3
-        let cellHeight = cellWidth + 22
-        let gridOrigin = CGPoint(x: panel.minX + 20, y: panel.minY + 66)
-        let column = Int(((location.x - gridOrigin.x) / cellWidth).rounded(.down))
-        let row = Int(((location.y - gridOrigin.y) / cellHeight).rounded(.down))
-        let clampedColumn = min(max(column, 0), 2)
-        let clampedRow = min(max(row, 0), 2)
-        let index = (folderPage ?? 0) * 9 + clampedRow * 3 + clampedColumn
-        return min(index, appCount)
-    }
-
-    // MARK: 让位 / 合成 / 翻页调度
+    // MARK: 让位 / 翻页调度
 
     private func scheduleReflow(to target: DropTarget, layout: HomeLayout) {
         guard target != pendingTarget else { return }
@@ -1135,28 +935,10 @@ struct DesktopView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.reflowDelay, execute: work)
     }
 
-    private func scheduleFolderReflow(folderID: String, index: Int, layout: HomeLayout) {
-        guard index != pendingFolderIndex else { return }
-        pendingFolderIndex = index
-        reflowWork?.cancel(); reflowWork = nil
-        guard index != drag?.folderIndex else { return }
-        let work = DispatchWorkItem {
-            guard var current = drag else { return }
-            if let preview = store.previewMovingIntoFolder(item: current.item, extras: current.extras, folderID: folderID, index: index) {
-                current.folderIndex = index
-                current.preview = preview
-                withAnimation(EditDesign.reflow) { drag = current }
-            }
-        }
-        reflowWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.reflowDelay, execute: work)
-    }
-
     private func movePreview(to target: DropTarget, layout: HomeLayout) {
         guard var current = drag else { return }
         if let preview = store.previewMoving(item: current.item, extras: current.extras, to: target) {
             current.target = target
-            current.folderIndex = nil
             current.preview = preview
             withAnimation(EditDesign.reflow) { drag = current }
             MimicDragLog.write("reflow target=\(target)")
@@ -1165,54 +947,7 @@ struct DesktopView: View {
 
     private func cancelReflow() {
         pendingTarget = nil
-        pendingFolderIndex = nil
         reflowWork?.cancel(); reflowWork = nil
-    }
-
-    private func scheduleMerge(into candidate: DesktopItem, layout: HomeLayout) {
-        guard candidate.id != pendingMergeID else { return }
-        cancelMerge()
-        pendingMergeID = candidate.id
-        let work = DispatchWorkItem {
-            guard var current = drag, pendingMergeID == candidate.id else { return }
-            current.mergeTarget = candidate
-            withAnimation(EditDesign.mergeHighlight) { drag = current }
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            MimicDragLog.write("merge ready target=\(candidate.id)")
-            if candidate.isFolder {
-                let open = DispatchWorkItem { openFolderWithDrag(candidate.id, layout: layout) }
-                folderOpenWork = open
-                DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.folderHoverOpenDelay, execute: open)
-            }
-        }
-        mergeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.mergeDelay, execute: work)
-    }
-
-    private func cancelMerge() {
-        pendingMergeID = nil
-        mergeWork?.cancel(); mergeWork = nil
-        folderOpenWork?.cancel(); folderOpenWork = nil
-        if var current = drag, current.mergeTarget != nil {
-            current.mergeTarget = nil
-            withAnimation(EditDesign.mergeHighlight) { drag = current }
-        }
-    }
-
-    /// 停在文件夹上够久：打开文件夹，图标先放进文件夹末尾再随手指选位。
-    private func openFolderWithDrag(_ folderID: String, layout: HomeLayout) {
-        guard openedFolderID == nil, var current = drag,
-              let folder = store.folder(id: folderID) else { return }
-        let endIndex = (folder.folderApps ?? []).count(where: { $0 != current.item.appID })
-        guard let preview = store.previewMovingIntoFolder(item: current.item, extras: current.extras, folderID: folderID, index: endIndex) else { return }
-        pendingMergeID = nil
-        current.mergeTarget = nil
-        current.folderIndex = endIndex
-        current.preview = preview
-        drag = current
-        stopPageTurn()
-        MimicDragLog.write("open folder with drag \(folderID)")
-        openFolder(folderID, sourceFrame: iconFrames[folderID])
     }
 
     private func updatePageTurn(finger: CGPoint, layout: HomeLayout) {
@@ -1251,7 +986,7 @@ struct DesktopView: View {
     }
 
     private func turnPage(by direction: Int, layout: HomeLayout) {
-        guard let current = drag, openedFolderID == nil else { return }
+        guard let current = drag else { return }
         let next = (currentPage ?? 0) + direction
         guard next >= 0 else { return }
         if next >= current.preview.pages.count {
@@ -1260,22 +995,15 @@ struct DesktopView: View {
         }
         withAnimation(.easeInOut(duration: 0.3)) { currentPage = next }
         MimicDragLog.write("page turn to \(next)")
-        cancelMerge()
         pendingTarget = nil
         movePreview(to: dropTargetOnPage(next, center: current.center, layout: layout), layout: layout)
     }
 
     private func dropTargetOnPage(_ page: Int, center: CGPoint, layout: HomeLayout) -> DropTarget {
-        guard let current = drag else { return .page(page, 0) }
-        let span = current.item.span
-        let anchorCenter = CGPoint(
-            x: center.x - Double(span.columns - 1) * layout.pitch.width / 2,
-            y: center.y - Double(span.rows - 1) * layout.pitch.height / 2
-        )
-        let column = Int(((anchorCenter.x - layout.firstIconCenter.x) / layout.pitch.width).rounded())
-        let row = Int(((anchorCenter.y - layout.firstIconCenter.y) / layout.pitch.height).rounded())
-        let clampedColumn = min(max(column, 0), DesktopMetrics.columns - span.columns)
-        let clampedRow = min(max(row, 0), DesktopMetrics.rows - span.rows)
+        let column = Int(((center.x - layout.firstIconCenter.x) / layout.pitch.width).rounded())
+        let row = Int(((center.y - layout.firstIconCenter.y) / layout.pitch.height).rounded())
+        let clampedColumn = min(max(column, 0), DesktopMetrics.columns - 1)
+        let clampedRow = min(max(row, 0), DesktopMetrics.rows - 1)
         return .page(page, clampedRow * DesktopMetrics.columns + clampedColumn)
     }
 
@@ -1284,81 +1012,30 @@ struct DesktopView: View {
     private func iconReleased(itemID: String, layout: HomeLayout) {
         dragEndedAt = Date()
         guard let current = drag, current.item.id == itemID else { return }
-        // 文件夹按住未移动就松手：打开文件夹（与点按一致）。
-        if current.item.isFolder, !current.hasMoved, !current.isDropping {
-            cancelDrag()
-            openFolder(itemID, sourceFrame: iconFrames[itemID])
-            return
-        }
         drop(layout: layout)
     }
 
     private func drop(layout: HomeLayout) {
         stopPageTurn()
         cancelReflow()
-        mergeWork?.cancel(); mergeWork = nil
-        folderOpenWork?.cancel(); folderOpenWork = nil
-        folderLeaveWork?.cancel(); folderLeaveWork = nil
-        pendingMergeID = nil
-        blockedMergeID = nil
         guard var current = drag, !current.isDropping else { return }
         startDropWatchdog(itemID: current.item.id, layout: layout)
-        if let mergeTarget = current.mergeTarget {
-            let destination = mergeDestination(mergeTarget, layout: layout)
-            current.isDropping = true
-            drag = current
-            withAnimation(EditDesign.drop) { drag?.center = destination }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { commitMerge(layout: layout) }
-            return
-        }
         // 落点与当前预览不一致时先对齐预览再飞过去。
-        if openedFolderID == nil || folderProgress <= 0.8 {
-            let target = dropTarget(at: current.center, layout: layout)
-            if target != current.target,
-               let preview = store.previewMoving(item: current.item, extras: current.extras, to: target) {
-                current.target = target
-                current.preview = preview
-            }
-        } else if let folderID = openedFolderID, current.folderIndex == nil,
-                  let folder = shownFolder(id: folderID) {
-            // 文件夹刚打开就松手：按当前中心补算文件夹内落点。
-            let panel = folderPanelRect(layout, appCount: (folder.folderApps ?? []).count)
-            if panel.insetBy(dx: -24, dy: -24).contains(current.center) {
-                let index = folderIndex(at: current.center, panel: panel, appCount: (folder.folderApps ?? []).count)
-                if let preview = store.previewMovingIntoFolder(item: current.item, extras: current.extras, folderID: folderID, index: index) {
-                    current.folderIndex = index
-                    current.preview = preview
-                }
-            }
+        let target = dropTarget(at: current.center, layout: layout)
+        if target != current.target,
+           let preview = store.previewMoving(item: current.item, extras: current.extras, to: target) {
+            current.target = target
+            current.preview = preview
         }
         let destination = dropDestination(current, layout: layout)
         current.isDropping = true
         drag = current
         withAnimation(EditDesign.drop) { drag?.center = destination }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { commitDrop() }
-        MimicDragLog.write("drop item=\(current.item.id) target=\(String(describing: current.target)) folderIndex=\(String(describing: current.folderIndex))")
-    }
-
-    private func mergeDestination(_ target: DesktopItem, layout: HomeLayout) -> CGPoint {
-        if let frame = iconFrames[target.id] { return frame.center }
-        if let slot = store.slot(of: target) { return iconCenter(of: slot, item: target, layout: layout) }
-        return drag?.center ?? .zero
+        MimicDragLog.write("drop item=\(current.item.id) target=\(String(describing: current.target))")
     }
 
     private func dropDestination(_ current: DragState, layout: HomeLayout) -> CGPoint {
-        if let folderID = openedFolderID, folderProgress > 0.8, let index = current.folderIndex,
-           let folder = shownFolder(id: folderID) {
-            let panel = folderPanelRect(layout, appCount: (folder.folderApps ?? []).count)
-            let cellWidth = (panel.width - 40) / 3
-            let cellHeight = cellWidth + 22
-            let page = index / 9
-            let slot = index % 9
-            _ = page
-            return CGPoint(
-                x: panel.minX + 20 + cellWidth * (Double(slot % 3) + 0.5),
-                y: panel.minY + 66 + cellHeight * (Double(slot / 3) + 0.5)
-            )
-        }
         guard let target = current.target else { return current.center }
         switch target {
         case .dock:
@@ -1366,7 +1043,7 @@ struct DesktopView: View {
             let index = items.firstIndex(where: { $0.id == current.item.id }) ?? 0
             return layout.dockIconCenter(index: index, count: items.count)
         case .page(let page, let slot):
-            return layout.tileFrame(page: page, slot: slot, span: current.item.span).center
+            return layout.slotCenter(page: page, slot: slot)
         }
     }
 
@@ -1377,48 +1054,16 @@ struct DesktopView: View {
         finishDrag()
     }
 
-    private func commitMerge(layout: HomeLayout) {
-        dropWatchdog?.cancel(); dropWatchdog = nil
-        guard let current = drag, let target = current.mergeTarget else {
-            commitDrop()
-            return
-        }
-        let wasFolder = target.isFolder
-        if let folderID = store.mergeCommit(dragged: current.item, extras: current.extras, into: target) {
-            MimicDragLog.write("merge committed folder=\(folderID) new=\(!wasFolder)")
-            finishDrag()
-            if !wasFolder {
-                openFolder(folderID, sourceFrame: iconFrames[target.id])
-            }
-        } else {
-            MimicDragLog.write("merge refused target=\(target.id)")
-            commitDrop()
-        }
-    }
-
     private func finishDrag() {
         drag = nil
         pendingTarget = nil
-        pendingFolderIndex = nil
-        pendingMergeID = nil
-        blockedMergeID = nil
-        if let folderID = openedFolderID, store.folder(id: folderID) == nil {
-            openedFolderID = nil
-            folderProgress = 0
-        }
     }
 
     private func cancelDrag() {
         stopPageTurn()
         cancelReflow()
-        cancelMerge()
-        folderLeaveWork?.cancel(); folderLeaveWork = nil
         dropWatchdog?.cancel(); dropWatchdog = nil
         drag = nil
-        if openedFolderID != nil, folderProgress <= 0.8 {
-            openedFolderID = nil
-            folderProgress = 0
-        }
     }
 
     /// 落点动画完成回调丢失时兜底提交，避免拖拽卡死（ZC 2.0.0.43 同款看门狗）。
@@ -1427,11 +1072,7 @@ struct DesktopView: View {
         let work = DispatchWorkItem {
             guard let current = drag, current.isDropping, current.item.id == itemID else { return }
             MimicDragLog.write("drop watchdog fired item=\(itemID)")
-            if current.mergeTarget != nil {
-                commitMerge(layout: layout)
-            } else {
-                commitDrop()
-            }
+            commitDrop()
         }
         dropWatchdog = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
@@ -1441,14 +1082,9 @@ struct DesktopView: View {
     private func joinDrag(_ item: DesktopItem) {
         guard var current = drag, !current.isDropping, item.id != current.item.id,
               !current.extras.contains(where: { $0.id == item.id }) else { return }
-        if item.isFolder, current.folderIndex != nil { return }
         current.extras.append(item)
-        if current.mergeTarget?.id == item.id { current.mergeTarget = nil }
         if let target = current.target,
            let preview = store.previewMoving(item: current.item, extras: current.extras, to: target) {
-            current.preview = preview
-        } else if let folderID = openedFolderID, let index = current.folderIndex,
-                  let preview = store.previewMovingIntoFolder(item: current.item, extras: current.extras, folderID: folderID, index: index) {
             current.preview = preview
         }
         withAnimation(EditDesign.reflow) { drag = current }
@@ -1465,10 +1101,7 @@ struct DesktopView: View {
     private func openApp(_ app: TestApp, frame: CGRect?) {
         guard openedApp == nil else { return }
         closeWork?.cancel(); closeWork = nil
-        folderCloseWork?.cancel(); folderCloseWork = nil
-        openedFolderID = nil
-        folderProgress = 0
-        sourceFrame = frame ?? folderCellFrames[app.id] ?? iconFrames["app:\(app.id)"]
+        sourceFrame = frame ?? iconFrames["app:\(app.id)"]
         zoomProgress = 0
         openedApp = app
         DispatchQueue.main.async {
@@ -1497,8 +1130,16 @@ struct DesktopView: View {
         )
         let p = min(max(zoomProgress, 0), 1)
         let zoom = store.zoomAnimationEnabled
-        let frame = zoom ? Self.lerpRect(source, full, p) : full
-        let radius = zoom ? Self.lerp(source.width * 0.2237, 0, p) : 0
+        // 帧与圆角走领先曲线：边缘提前到位、落定严丝合缝全屏，
+        // 不再留左侧桌面条；圆角由图标圆角插值到屏幕圆角（iOS 同款），
+        // 全程连续曲率、永不出现方角。
+        let q = zoom ? AppZoomAnimation.frameProgress(p) : 1
+        let frame = zoom ? Self.lerpRect(source, full, q) : full
+        let radius = Self.lerp(
+            source.width * AppZoomAnimation.iconCornerRatio,
+            AppZoomAnimation.screenCornerRadius,
+            q
+        )
         let dark = colorScheme == .dark
         let isSettings = app.id == "settings"
         let iconFinalCenter = CGPoint(
@@ -1506,10 +1147,10 @@ struct DesktopView: View {
             y: isSettings ? full.midY : full.midY + AppZoomAnimation.iconCenterYOffset
         )
         let iconCenter = CGPoint(
-            x: Self.lerp(source.midX, iconFinalCenter.x, p),
-            y: Self.lerp(source.midY, iconFinalCenter.y, p)
+            x: Self.lerp(source.midX, iconFinalCenter.x, q),
+            y: Self.lerp(source.midY, iconFinalCenter.y, q)
         )
-        let iconSize = Self.lerp(source.width, isSettings ? 120 : AppZoomAnimation.windowIconSize, p)
+        let iconSize = Self.lerp(source.width, isSettings ? 120 : AppZoomAnimation.windowIconSize, q)
         let iconOpacity = isSettings ? 1 - Self.fade(p, from: 0.4, to: 0.75) : 1
         let contentOpacity = zoom
             ? Self.fade(p, from: AppZoomAnimation.contentFadeStart, to: AppZoomAnimation.contentFadeEnd)
@@ -1562,190 +1203,6 @@ struct DesktopView: View {
                     withAnimation(AppZoomAnimation.openSpring) { zoomProgress = 1 }
                 }
             }
-    }
-
-    // MARK: 文件夹打开 / 关闭
-
-    private func openFolder(_ folderID: String, sourceFrame frame: CGRect?) {
-        guard openedApp == nil, openedFolderID != folderID, let folder = shownFolder(id: folderID) else { return }
-        folderCloseWork?.cancel(); folderCloseWork = nil
-        openedFolderID = folderID
-        folderSourceFrame = frame ?? iconFrames[folderID]
-        folderPage = 0
-        folderNameDraft = folder.folderName ?? "文件夹"
-        folderProgress = 0
-        DispatchQueue.main.async {
-            withAnimation(AppZoomAnimation.openSpring) { folderProgress = 1 }
-        }
-    }
-
-    private func closeFolder(animated: Bool = true) {
-        guard let folderID = openedFolderID else { return }
-        if editing {
-            store.renameFolder(id: folderID, name: folderNameDraft)
-        }
-        folderCloseWork?.cancel()
-        if animated {
-            withAnimation(AppZoomAnimation.closeSpring) { folderProgress = 0 }
-            let work = DispatchWorkItem { openedFolderID = nil; folderSourceFrame = nil }
-            folderCloseWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay, execute: work)
-        } else {
-            openedFolderID = nil
-            folderProgress = 0
-            folderSourceFrame = nil
-        }
-    }
-
-    private func folderPanelRect(_ layout: HomeLayout, appCount: Int) -> CGRect {
-        let width = min(layout.size.width * 0.86, 380)
-        let cellWidth = (width - 40) / 3
-        let cellHeight = cellWidth + 22
-        let rows = max(1, min(3, Int(ceil(Double(max(appCount, 1)) / 3))))
-        let height = 66 + cellHeight * Double(rows) + 30
-        return CGRect(
-            x: (layout.size.width - width) / 2,
-            y: (layout.size.height - height) / 2 - 24,
-            width: width, height: height
-        )
-    }
-
-    private func folderOverlay(_ folder: DesktopItem, _ layout: HomeLayout) -> some View {
-        let apps = folder.folderApps ?? []
-        let panel = folderPanelRect(layout, appCount: apps.count)
-        let source = folderSourceFrame ?? panel
-        let p = min(max(folderProgress, 0), 1)
-        let frame = Self.lerpRect(source, panel, p)
-        let radius = Self.lerp(source.width * 0.2237, AppZoomAnimation.folderPanelRadius, p)
-        return ZStack {
-            Color.black.opacity(0.001)
-                .ignoresSafeArea()
-                .onTapGesture { if drag == nil { closeFolder() } }
-            ZStack {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(.clear)
-                    .modifier(FolderGlass(cornerRadius: radius))
-                folderContent(folder, panel: panel, layout: layout)
-                    .frame(width: panel.width, height: panel.height)
-                    .offset(x: panel.midX - frame.midX, y: panel.midY - frame.midY)
-                    .opacity(Self.fade(p, from: 0.35, to: 0.8))
-                    .allowsHitTesting(p > 0.8)
-                FolderTileView(apps: apps, size: frame.width, height: frame.height)
-                    .opacity(1 - Self.fade(p, from: 0.25, to: 0.5))
-                    .allowsHitTesting(false)
-            }
-            .frame(width: frame.width, height: frame.height)
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: .black.opacity(0.3), radius: 24, y: 10)
-            .position(x: frame.midX, y: frame.midY)
-        }
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: apps.count)
-    }
-
-    private func folderContent(_ folder: DesktopItem, panel: CGRect, layout: HomeLayout) -> some View {
-        let apps = folder.folderApps ?? []
-        let pageCount = max(1, Int(ceil(Double(apps.count) / 9)))
-        let cellWidth = (panel.width - 40) / 3
-        return VStack(spacing: 6) {
-            Group {
-                if editing {
-                    TextField("文件夹", text: $folderNameDraft)
-                        .font(.system(size: 20, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.white)
-                        .focused($folderNameFocused)
-                        .onSubmit { store.renameFolder(id: folder.id, name: folderNameDraft) }
-                } else {
-                    Text(folder.folderName ?? "文件夹")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-            }
-            .frame(height: 30)
-            .padding(.top, 14)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    ForEach(0..<pageCount, id: \.self) { page in
-                        LazyVGrid(
-                            columns: Array(repeating: GridItem(.fixed(cellWidth), spacing: 0), count: 3),
-                            spacing: 14
-                        ) {
-                            ForEach(0..<9, id: \.self) { slot in
-                                let index = page * 9 + slot
-                                if index < apps.count, let app = TestAppCatalog.app(apps[index]) {
-                                    folderCell(app, folderID: folder.id, index: index, cellWidth: cellWidth, layout: layout)
-                                } else {
-                                    Color.clear.frame(width: cellWidth, height: cellWidth + 22)
-                                }
-                            }
-                        }
-                        .frame(width: panel.width - 40)
-                        .id(page)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $folderPage)
-            .scrollDisabled(editing)
-            if pageCount > 1 {
-                HStack(spacing: 6) {
-                    ForEach(0..<pageCount, id: \.self) { page in
-                        Circle()
-                            .fill(page == (folderPage ?? 0) ? Color.white : Color.white.opacity(0.4))
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                .frame(height: 14)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
-        .animation(EditDesign.reflow, value: apps)
-    }
-
-    private func folderCell(_ app: TestApp, folderID: String, index: Int, cellWidth: CGFloat, layout: HomeLayout) -> some View {
-        let item = DesktopItem.app(app.id)
-        let isDragged = drag?.items.contains(where: { $0.appID == app.id }) == true
-        let isHover = drag?.folderIndex == index && drag != nil && !isDragged
-        return VStack(spacing: 4) {
-            TestAppIcon(app: app, size: min(layout.iconSize, cellWidth - 18))
-                .scaleEffect(isHover ? 1.08 : 1)
-                .animation(EditDesign.mergeHighlight, value: isHover)
-                .background(
-                    GeometryReader { geo in
-                        Color.clear.preference(key: FolderCellFramePreferenceKey.self, value: [app.id: geo.frame(in: .named(Self.rootSpace))])
-                    }
-                )
-                .overlay(alignment: .topLeading) {
-                    if editing, app.id != "settings" {
-                        MinusBadge(title: app.name) { pendingRemoval = item }
-                            .offset(x: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset,
-                                    y: -EditDesign.minusBadgeSize / 2 + EditDesign.minusBadgeInset)
-                    }
-                }
-            Text(app.name)
-                .font(.system(size: 11))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
-                .lineLimit(1)
-        }
-        .frame(width: cellWidth, height: cellWidth + 22)
-        .opacity(isDragged ? 0 : 1)
-        .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(app.id)))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if editing {
-                if let current = drag, current.item.appID != app.id, !current.isDropping {
-                    joinDrag(item)
-                }
-                return
-            }
-            guard Date().timeIntervalSince(dragEndedAt) > 0.3 else { return }
-            openApp(app, frame: folderCellFrames[app.id])
-        }
-        .gesture(editing ? editDragGesture(itemID: item.id, layout: layout) : nil)
     }
 
     // MARK: 插值工具
@@ -1937,73 +1394,6 @@ struct DockGlass: ViewModifier {
                 }
             }
         }
-    }
-}
-
-// MARK: - 文件夹液态玻璃（iOS 26 glassEffect / 低版本毛玻璃回退）
-
-struct FolderGlass: ViewModifier {
-    let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(
-                colorScheme == .dark ? .regular : .regular.tint(Color.white.opacity(0.18)),
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
-        } else {
-            content.background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.35), lineWidth: 0.8)
-                    )
-            }
-        }
-    }
-}
-
-// MARK: - 文件夹图标（玻璃底 + 3×3 迷你图标）
-
-struct FolderTileView: View {
-    let apps: [String]
-    let size: Double
-    var height: Double? = nil
-    /// 迷你图标网格列/行数：1×1 文件夹为 3×3，大文件夹按跨度×3。
-    var gridColumns = 3
-    var gridRows = 3
-
-    var body: some View {
-        let tileHeight = height ?? size
-        let radius = min(size, tileHeight) * 0.2237
-        let spacing = min(size, tileHeight) * 0.045
-        let cell = min(
-            (size - spacing * Double(gridColumns + 1)) / Double(gridColumns),
-            (tileHeight - spacing * Double(gridRows + 1)) / Double(gridRows)
-        )
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.clear)
-                .modifier(FolderGlass(cornerRadius: radius))
-            VStack(spacing: spacing) {
-                ForEach(0..<gridRows, id: \.self) { row in
-                    HStack(spacing: spacing) {
-                        ForEach(0..<gridColumns, id: \.self) { column in
-                            let index = row * gridColumns + column
-                            if index < apps.count, let app = TestAppCatalog.app(apps[index]) {
-                                TestAppIcon(app: app, size: cell, shadow: false)
-                            } else {
-                                Color.clear.frame(width: cell, height: cell)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(width: size, height: tileHeight)
-        .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
     }
 }
 

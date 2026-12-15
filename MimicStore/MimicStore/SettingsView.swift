@@ -441,7 +441,7 @@ struct LayoutSettingsView: View {
                     Text("重置主屏幕布局")
                 }
             } footer: {
-                Text("图标回到初始位置，文件夹解散，Dock 恢复默认。此操作不影响壁纸与外观设置。")
+                Text("图标回到初始位置，Dock 恢复默认。此操作不影响壁纸与外观设置。")
             }
         }
         .listStyle(.insetGrouped)
@@ -451,7 +451,7 @@ struct LayoutSettingsView: View {
             Button("重置", role: .destructive) { store.resetLayout() }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("图标回到初始位置，文件夹解散。")
+            Text("图标回到初始位置。")
         }
     }
 }

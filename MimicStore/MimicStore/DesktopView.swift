@@ -1,8 +1,19 @@
 import SwiftUI
 import PhotosUI
 
-// 桌面（0.3.20）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.21）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
 // iOS 式应用打开/关闭缩放动画（圆角随缩放插值到屏幕圆角）。
+// 0.3.21：修复 0.3.20 交互回归（点按无反应、长按不进编辑、
+// 状态栏进应用即隐藏）。0.3.20 对交互层的新增只有两处：body
+// 渲染路径里逐次读 key window 安全区、挂在手势根层上的
+// .task(id:) Dock 日志任务；点按/长按/状态栏绑定与 0.3.19
+// 逐字一致。0.3.21 把两者移出渲染与手势路径：安全区改由
+// 非交互 UIKit 探针上报到 @State（只在真实变化时更新，布局
+// 不再翻转），Dock 日志改为探针上报时的一次性记录；Dock
+// flush 判定改查实测表 dockInset==0，不再依赖运行时 insets
+// （启动瞬间 insets 为零不再误判）。状态栏仍只绑定 editing：
+// 正常模式显示、编辑模式隐藏（胶囊占状态栏位需可点）。
+// 新增点按/长按/编辑切换面包屑，真机再异常可直接看日志定位。
 // 0.3.20：Dock 变方形修复——0.3.17 根层改单 GeometryReader +
 // ignoresSafeArea 后 geo.safeAreaInsets 真机回报为零，HomeLayout
 // 误判 isDockFlush 使 Dock 圆角变 0；安全区改读 key window 的
@@ -36,6 +47,10 @@ enum AppZoomAnimation {
     /// 已 <0.2pt，跳变不可见）；兜底吸附在此后 0.45s。
     static let settleDelay: TimeInterval = 0.30
     static let settleBackstopDelay: TimeInterval = 0.45
+    /// 关闭动画后卸载覆盖层的等待（独立于落定吸附时刻，恢复
+    /// 0.3.19 的 0.46s：关闭弹簧 response 0.40，0.30s 卸载会
+    /// 在弹簧走完前切掉覆盖层）。
+    static let closeUnmountDelay: TimeInterval = 0.46
     /// 落定后卡片背景外扩量：盖住吸附未命中时的残差与边缘
     /// 抗锯齿，外扩部分被物理屏幕圆角裁掉，不可见。
     static let settlePaintExpansion: CGFloat = 3
@@ -199,6 +214,60 @@ struct ZoomCardProbe: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         store.view = view
+    }
+}
+
+// MARK: - 窗口安全区探针（非交互，布局与状态栏的地面真相）
+
+/// 铺满根层的透明探针：把 key window 的 safeAreaInsets 上报
+/// 给 SwiftUI @State。0.3.20 在 body 里逐次读 window 安全区
+/// 并在手势根层挂 .task(id:) 日志，0.3.21 改为探针上报：
+/// 渲染路径不再读 UIKit 状态，布局只在 insets 真实变化时
+/// 更新一次。探针不参与触摸（isUserInteractionEnabled=false），
+/// 也不绘制任何内容。
+struct WindowSafeAreaProbe: UIViewRepresentable {
+    let onInsetsChange: (EdgeInsets) -> Void
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.onInsetsChange = onInsetsChange
+        return view
+    }
+
+    func updateUIView(_ view: ProbeView, context: Context) {
+        view.onInsetsChange = onInsetsChange
+        view.report()
+    }
+
+    final class ProbeView: UIView {
+        var onInsetsChange: ((EdgeInsets) -> Void)?
+        private var lastReported: EdgeInsets?
+
+        func report() {
+            guard let window else { return }
+            let i = window.safeAreaInsets
+            let insets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
+            guard lastReported != insets else { return }
+            lastReported = insets
+            DispatchQueue.main.async { [onInsetsChange] in onInsetsChange?(insets) }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            report()
+        }
+
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            report()
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            report()
+        }
     }
 }
 
@@ -381,7 +450,10 @@ struct HomeLayout {
         self.size = size
         let isPhone = UIDevice.current.userInterfaceIdiom == .phone
         let portrait = size.height >= size.width
-        isDockFlush = isPhone && portrait && safeArea.bottom == 0
+        // flush 判定查实测表（无 Home 指示条机型的 dockInset 为 0），
+        // 不依赖运行时 safeArea.bottom：启动瞬间 insets 可能为零，
+        // 0.3.17–0.3.19 曾因此误判 flush 使 Dock 圆角变 0。
+        isDockFlush = isPhone && portrait && PhoneLayout.portrait(size).dockInset == 0
         if isPhone && portrait {
             let layout = PhoneLayout.portrait(size)
             iconSize = layout.iconSize
@@ -514,6 +586,9 @@ struct DesktopView: View {
     @State private var wallpaperPickerItem: PhotosPickerItem?
     @State private var showWallpaperPicker = false
     @State private var showResetLayoutConfirm = false
+    /// 窗口真实安全区（WindowSafeAreaProbe 上报）；nil 时回退 geo。
+    /// 只在 insets 真实变化时更新，布局不翻转。
+    @State private var windowSafeArea: EdgeInsets?
     @Environment(\.colorScheme) private var colorScheme
 
     static let rootSpace = "DesktopRoot"
@@ -525,30 +600,18 @@ struct DesktopView: View {
 
     private var shownPageCount: Int { max(shown.pages.count, 1) }
 
-    /// 真实安全区。根层 GeometryReader ignoresSafeArea 后
-    /// geo.safeAreaInsets 在真机回报为零（0.3.17 起 HomeLayout
-    /// 因此误判 Dock flush、圆角变 0，Dock 成方形）；改读 key
-    /// window 的 UIKit 安全区（地面真相），读不到时回退 geo。
-    private static func effectiveSafeArea(_ geo: GeometryProxy) -> EdgeInsets {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let window = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
-            ?? scenes.compactMap(\.keyWindow).first
-        if let window {
-            let i = window.safeAreaInsets
-            return EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
-        }
-        return geo.safeAreaInsets
-    }
-
     var body: some View {
         // 根层单个 GeometryReader 并在最外层 ignoresSafeArea：
-        // geo.size 即窗口尺寸。安全区不取 geo.safeAreaInsets
-        // （ignoresSafeArea 后真机回报为零），取 effectiveSafeArea。
+        // geo.size 即窗口尺寸。安全区取 WindowSafeAreaProbe 上报的
+        // 窗口值（geo.safeAreaInsets 在 ignoresSafeArea 后真机回报
+        // 为零）；探针未上报前回退 geo，Dock flush 判定不依赖
+        // insets（查实测表），首帧布局不会误判。渲染路径不读
+        // UIKit 状态，避免 0.3.20 的逐次读取与布局翻转。
         // 0.3.16 的双层 GeometryReader（外层尊重安全区）使内层
         // ignoresSafeArea 只能在安全区提案内展开，覆盖层容器因此
         // 不是可靠的全屏层，缩放落定帧四边内缩。
         GeometryReader { geo in
-            let safeArea = Self.effectiveSafeArea(geo)
+            let safeArea = windowSafeArea ?? geo.safeAreaInsets
             let layout = HomeLayout(size: geo.size, safeArea: safeArea)
             // 布局坐标系在 rootSpace 中的原点（ZStack 铺满 geo，
             // 正常为零）；图标帧与缩放起终帧统一在 rootSpace 换算。
@@ -577,24 +640,39 @@ struct DesktopView: View {
             .onChange(of: shownPageCount) { _, count in
                 if let page = currentPage, page >= count { currentPage = count - 1 }
             }
-            // Dock 几何面包屑：圆角/安全区异常时日志可直接核对
-            // （0.3.17–0.3.19 Dock 方形即源于 safeBottom 误读为 0）。
-            .task(id: "dock-\(layout.dockCornerRadius)-\(safeArea.bottom)-\(geo.safeAreaInsets.bottom)") {
-                MimicDragLog.write(
-                    "dock frame=\(Self.rectText(layout.dockFrame)) "
-                    + "radius=\(String(format: "%.1f", layout.dockCornerRadius)) flush=\(layout.isDockFlush) "
-                    + "safeTop=\(String(format: "%.1f", safeArea.top)) safeBottom=\(String(format: "%.1f", safeArea.bottom)) "
-                    + "geoSafeBottom=\(String(format: "%.1f", geo.safeAreaInsets.bottom)) "
-                    + "size=\(Self.rectText(CGRect(origin: .zero, size: geo.size)))"
-                )
+            // 窗口安全区探针（非交互）：上报真实 insets 供布局使用；
+            // 上报时顺带记一行 Dock 几何面包屑（圆角/安全区异常时
+            // 日志可直接核对）。0.3.20 的 .task(id:) 日志任务已移除，
+            // 手势根层不再有任务重启与日志写入。
+            .background {
+                WindowSafeAreaProbe { insets in
+                    guard windowSafeArea != insets else { return }
+                    windowSafeArea = insets
+                    let dockLayout = HomeLayout(size: geo.size, safeArea: insets)
+                    MimicDragLog.write(
+                        "dock frame=\(Self.rectText(dockLayout.dockFrame)) "
+                        + "radius=\(String(format: "%.1f", dockLayout.dockCornerRadius)) flush=\(dockLayout.isDockFlush) "
+                        + "safeTop=\(String(format: "%.1f", insets.top)) safeBottom=\(String(format: "%.1f", insets.bottom)) "
+                        + "size=\(Self.rectText(CGRect(origin: .zero, size: geo.size)))"
+                    )
+                }
+                .allowsHitTesting(false)
+            }
+            .onAppear {
+                MimicDragLog.write("desktop appear editing=\(editing) openedApp=\(openedApp?.id ?? "nil")")
+            }
+            .onChange(of: editing) { _, value in
+                MimicDragLog.write("editing changed=\(value) statusBarHidden=\(value)")
             }
         }
         .ignoresSafeArea()
         .preferredColorScheme(store.appearanceMode.colorScheme)
         .modifier(StatusBarSchemeModifier(dark: openedApp == nil || colorScheme == .dark))
-        // 与 ZC 一致：编辑模式的胶囊占状态栏的位置，状态栏隐藏。
-        // statusBarHidden 全版本有效（ZC 实测 iOS 27 的 toolbarVisibility
-        // 在无工具栏层级里不生效）。
+        // 状态栏只绑定编辑模式（Jonny 规则）：正常模式显示，
+        // 仅编辑模式隐藏——编辑胶囊占状态栏位置，需可点左上
+        // 「编辑」与右上「完成」。与 ZC 一致；statusBarHidden
+        // 全版本有效（ZC 实测 iOS 27 的 toolbarVisibility 在
+        // 无工具栏层级里不生效）。
         .statusBarHidden(editing)
         .onChange(of: wallpaperPickerItem) { _, item in
             guard let item else { return }
@@ -668,7 +746,10 @@ struct DesktopView: View {
         }
         .ignoresSafeArea()
         .onTapGesture { if editing { exitEditMode() } }
-        .onLongPressGesture(minimumDuration: 0.4) { if !editing { enterEditMode() } }
+        .onLongPressGesture(minimumDuration: 0.4) {
+            MimicDragLog.write("longpress blank(wallpaper) editing=\(editing)")
+            if !editing { enterEditMode() }
+        }
     }
 
     // MARK: 分页（按预览布局渲染，图标让位带 reflow 动画）
@@ -695,7 +776,10 @@ struct DesktopView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { if editing { exitEditMode() } }
-                .onLongPressGesture(minimumDuration: 0.4) { if !editing { enterEditMode() } }
+                .onLongPressGesture(minimumDuration: 0.4) {
+                    MimicDragLog.write("longpress blank(page) editing=\(editing)")
+                    if !editing { enterEditMode() }
+                }
             ForEach(anchorItems(slots), id: \.item.id) { entry in
                 itemCell(entry.item, source: .page(page, entry.slot), layout: layout)
                     .position(cellPosition(page: page, slot: entry.slot, item: entry.item, layout: layout))
@@ -727,7 +811,10 @@ struct DesktopView: View {
                 .modifier(DockGlass(cornerRadius: layout.dockCornerRadius))
                 .position(x: layout.dockFrame.midX, y: layout.dockFrame.midY)
                 .onTapGesture { if editing { exitEditMode() } }
-                .onLongPressGesture(minimumDuration: 0.4) { if !editing { enterEditMode() } }
+                .onLongPressGesture(minimumDuration: 0.4) {
+                    MimicDragLog.write("longpress blank(dock) editing=\(editing)")
+                    if !editing { enterEditMode() }
+                }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 dockCell(item, layout: layout)
                     .position(layout.dockIconCenter(index: index, count: items.count))
@@ -1020,6 +1107,7 @@ struct DesktopView: View {
     }
 
     private func tapItem(_ item: DesktopItem) {
+        MimicDragLog.write("tap item=\(item.id) editing=\(editing) openedApp=\(openedApp?.id ?? "nil")")
         guard Date().timeIntervalSince(dragEndedAt) > 0.3 else { return }
         if editing {
             // 拖拽中点按另一图标：加入堆叠一起移动（iOS 多选拖拽）。
@@ -1451,7 +1539,7 @@ struct DesktopView: View {
         }
         let work = DispatchWorkItem { openedApp = nil; sourceFrame = nil }
         closeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.settleDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + AppZoomAnimation.closeUnmountDelay, execute: work)
     }
 
     private func appZoomOverlay(_ app: TestApp, _ layout: HomeLayout) -> some View {
@@ -1523,8 +1611,10 @@ struct DesktopView: View {
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 // 卡片 UIKit 探针：与绘制帧同帧同位，落定日志以它
                 // 实测渲染帧在窗口坐标中的位置（不经 SwiftUI 换算）；
-                // 落定后差值约 -3 即外扩覆盖生效。
-                .background { ZoomCardProbe(store: zoomCardProbeStore) }
+                // 落定后差值约 -3 即外扩覆盖生效。探针永不参与触摸：
+                // 探针视图本身已关交互，这里再在 SwiftUI 层关一层，
+                // 外扩绘制帧也只在卡片打开期间存在。
+                .background { ZoomCardProbe(store: zoomCardProbeStore).allowsHitTesting(false) }
                 .position(x: paintFrame.midX, y: paintFrame.midY)
                 if zoom {
                     TestAppIcon(app: app, size: iconSize)

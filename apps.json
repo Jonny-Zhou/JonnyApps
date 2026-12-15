@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.117",
-      "versionDate": "2026-12-15T03:39:33Z",
-      "versionDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+      "version": "3.8.15.1",
+      "versionDate": "2026-12-15T10:27:40Z",
+      "versionDescription": "原版 LiveContainer 3.8.15.1（基于上游 LiveContainer/LiveContainer 5c4900e，Jonny 原版线首版）。\n\n新安装用户将获得原版 LC；已安装 3.8.15.117 的用户不会收到更新提示（3.8.15.1 < 3.8.15.117）。",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.1/LiveContainer.ipa",
       "localizedDescription": "LiveContainer（Jonny 自行构建版）：无需真正安装即可运行 iOS 应用。基于 LiveContainer 开源代码构建，功能与官方版本一致；此源只发布 Jonny 自己构建的版本。",
       "iconURL": "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 11262575,
+      "size": 3042368,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-1.jpg",
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/combo-2.jpg",
@@ -363,10 +363,19 @@
       },
       "versions": [
         {
+          "version": "3.8.15.1",
+          "date": "2026-12-15T10:42:15Z",
+          "localizedDescription": "原版 LiveContainer 3.8.15.1（基于上游 LiveContainer/LiveContainer 5c4900e，Jonny 原版线首版）。\n\n新安装用户将获得原版 LC；已安装 3.8.15.117 的用户不会收到更新提示（3.8.15.1 < 3.8.15.117）。",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/v3.8.15.1/LiveContainer.ipa",
+          "size": 3042368,
+          "commit": "5c4900e",
+          "headline": "原版 LiveContainer 3.8.15.1"
+        },
+        {
           "version": "3.8.15.117",
           "date": "2026-12-15T03:39:33Z",
           "localizedDescription": "构建自提交 [e5fe6ba](https://github.com/Jonny-Zhou/LiveContainer/commit/e5fe6ba): App 页新增编辑应用：减号角标卸载，排序切换不再抖动\n\n每夜构建，由 GitHub Actions 工作流自动生成（[构建记录](https://github.com/Jonny-Zhou/LiveContainer/actions/runs/49463948599/attempts/1)）。\n",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer_bak/releases/download/nightly/LiveContainer.ipa",
           "size": 11262575,
           "commit": "e5fe6ba",
           "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
@@ -388,8 +397,8 @@
           ]
         }
       ],
-      "commit": "e5fe6ba",
-      "headline": "App 页新增编辑应用：减号角标卸载，排序切换不再抖动"
+      "commit": "5c4900e",
+      "headline": "原版 LiveContainer 3.8.15.1"
     },
     {
       "bundleIdentifier": "app.reiko.zcontainer",

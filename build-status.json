@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lchome-3.5.0",
+      "name": "LCHome 3.5.0",
+      "stage": "准备中",
+      "percent": 8,
+      "detail": "原版线重写：核对接口与模块网格设计",
+      "startedAt": "2026-12-15T11:29:02Z",
+      "updatedAt": "2026-12-15T11:29:02Z",
+      "state": "running"
+    },
+    {
       "id": "lchome-3.4.9",
       "name": "LCHome 3.4.9",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T08:29:51Z",
       "updatedAt": "2026-12-15T08:32:40Z",
       "state": "done"
-    },
-    {
-      "id": "zc-2.0.0.48",
-      "name": "zContainer 2.0.0.48",
-      "stage": "发布",
-      "percent": 85,
-      "detail": "构建完成 7.3MB，推送发布等确认",
-      "startedAt": "2026-12-15T07:48:53Z",
-      "updatedAt": "2026-12-15T08:00:45Z",
-      "state": "running"
     }
   ],
-  "updatedAt": "2026-12-15T11:18:30Z"
+  "updatedAt": "2026-12-15T11:29:02Z"
 }

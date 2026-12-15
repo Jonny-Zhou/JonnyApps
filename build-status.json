@@ -4,11 +4,11 @@
     {
       "id": "mimicstore-0.3.30",
       "name": "MimicStore 0.3.30",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "文件夹视觉轮：贴片几何修复+清透玻璃+图标morph",
+      "stage": "发布",
+      "percent": 80,
+      "detail": "构建完成，推送发布中",
       "startedAt": "2026-12-15T08:29:51Z",
-      "updatedAt": "2026-12-15T08:29:51Z",
+      "updatedAt": "2026-12-15T08:31:55Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T08:29:51Z"
+  "updatedAt": "2026-12-15T08:31:55Z"
 }

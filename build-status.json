@@ -4,11 +4,11 @@
     {
       "id": "lchome-3.6.3",
       "name": "LCHome 3.6.3",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "推送最终版（真玻璃+双页布局）并更新 release 资产",
+      "stage": "验证",
+      "percent": 96,
+      "detail": "权威通道已验新版；jsDelivr 镜像 purge 限流中，等窗口重置后清缓存复验",
       "startedAt": "2026-12-15T13:17:13Z",
-      "updatedAt": "2026-12-15T13:28:53Z",
+      "updatedAt": "2026-12-15T13:30:04Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T13:28:53Z"
+  "updatedAt": "2026-12-15T13:30:04Z"
 }

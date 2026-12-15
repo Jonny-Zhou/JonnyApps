@@ -2,6 +2,26 @@
   "version": 1,
   "builds": [
     {
+      "id": "lcd-065",
+      "name": "LCDesktop 0.6.5",
+      "stage": "coding",
+      "percent": 0,
+      "detail": "图标外观+启动按钮修复",
+      "startedAt": "2026-12-15T22:25:09Z",
+      "updatedAt": "2026-12-15T22:25:09Z",
+      "state": "running"
+    },
+    {
+      "id": "lcdesktop-0.1.8",
+      "name": "LCDesktop 0.1.8",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "已构建待推送：主会话执行发布脚本后完成",
+      "startedAt": "2026-12-15T20:44:45Z",
+      "updatedAt": "2026-12-15T20:46:09Z",
+      "state": "running"
+    },
+    {
       "id": "lc-new-v1",
       "name": "LC 3.8.15.1",
       "stage": "已发布",
@@ -60,27 +80,7 @@
       "startedAt": "2026-12-15T18:12:15Z",
       "updatedAt": "2026-12-15T18:42:37Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-channel-fix",
-      "name": "LCHome 更新通道修复",
-      "stage": "修复",
-      "percent": 0,
-      "detail": "根源确认：3.9.5 检查器查 Jonny-Zhou/LiveContainer@lchome 五条地址，raw 404、jsDelivr 缓存旧版（cdn 3.6.8/gcore 3.4.8/fastly 404），最高 3.6.8<3.9.5 故报已是最新。补 lchome 分支被 GitHub 权限挡：custom.github PAT 与 Muse GitHub App 均未覆盖新仓 Jonny-Zhou/LiveContainer（写操作 403）。待 Jonny 把该仓加入 PAT/App 授权列表，或父代理用浏览器建分支+传文件，之后再 purge jsDelivr。",
-      "startedAt": "2026-12-15T18:37:21Z",
-      "updatedAt": "2026-12-15T18:37:21Z",
-      "state": "failed"
-    },
-    {
-      "id": "lchome-3.9.6-publish",
-      "name": "LCHome 3.9.6 发布",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.9.6 已发布：LCTweaks main+release lchome-3.9.6+_bak 通道均 3.9.6，SHA 一致，jsDelivr 已清缓存",
-      "startedAt": "2026-12-15T18:34:27Z",
-      "updatedAt": "2026-12-15T18:34:27Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T19:41:39Z"
+  "updatedAt": "2026-12-15T22:25:09Z"
 }

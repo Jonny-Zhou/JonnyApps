@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LC 3.8.15.6",
+      "name": "LC 3.8.15.6",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "壁纸多媒体+快捷栏开关+红绿灯+审计",
+      "startedAt": "2026-12-16T23:28:36Z",
+      "updatedAt": "2026-12-16T23:28:36Z",
+      "state": "running"
+    },
+    {
       "id": "LiveContainer 3.8.15.5",
       "name": "LiveContainer 3.8.15.5",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-16T09:40:33Z",
       "updatedAt": "2026-12-16T12:46:11Z",
       "state": "done"
-    },
-    {
-      "id": "lcd-065",
-      "name": "LCDesktop 0.6.5",
-      "stage": "done",
-      "percent": 100,
-      "detail": "已发布并验证全部通道，待真机测试",
-      "startedAt": "2026-12-15T22:25:09Z",
-      "updatedAt": "2026-12-15T22:34:04Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T23:22:32Z"
+  "updatedAt": "2026-12-16T23:28:36Z"
 }

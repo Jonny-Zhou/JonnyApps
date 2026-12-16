@@ -4,12 +4,12 @@
     {
       "id": "LC 3.8.15.6",
       "name": "LC 3.8.15.6",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "全量编译中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布，三渠道验证通过",
       "startedAt": "2026-12-16T23:28:36Z",
-      "updatedAt": "2026-12-16T23:48:56Z",
-      "state": "running"
+      "updatedAt": "2026-12-16T23:56:54Z",
+      "state": "done"
     },
     {
       "id": "LiveContainer 3.8.15.5",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T23:48:56Z"
+  "updatedAt": "2026-12-16T23:56:54Z"
 }

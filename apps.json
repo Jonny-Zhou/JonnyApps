@@ -373,7 +373,7 @@
               "date": "2026-12-16T23:15:44Z",
               "localizedDescription": "更新时间：2026-12-17 07:15\n\n更新：\n- 主屏幕壁纸（仅 App 界面生效）\n- 屏幕悬浮按钮：单击回主体，长按关闭所有应用\n- 锁定屏幕旋转：主体锁定竖屏，打开应用自动解除\n- 同名同包名应用合并显示，详情可切换来源版本\n\n修复：\n- 91 源名称显示为「91Sign官方源」\n- 添加源切换输入/剪贴板时界面跳动\n- 源菜单切换项显示当前状态\n- 列表显示模式掉帧，卡片重新设计\n- 列表模式点安装按钮误进详情页\n\n优化：\n- 应用详情显示包名，便于区分官方版本\n- 客体默认开启修复文件导入与修复本地通知",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3410431
+              "size": 3525525
             }
           ]
         }

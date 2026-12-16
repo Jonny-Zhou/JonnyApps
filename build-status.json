@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.4",
+      "name": "LC 3.8.15.4",
+      "stage": "备份与打补丁",
+      "percent": 0,
+      "detail": "客体崩溃修复：.3 源已备份，补丁已套，升版本中",
+      "startedAt": "2026-12-16T04:17:51Z",
+      "updatedAt": "2026-12-16T04:17:51Z",
+      "state": "running"
+    },
+    {
       "id": "lcd-065",
       "name": "LCDesktop 0.6.5",
       "stage": "done",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T18:43:38Z",
       "updatedAt": "2026-12-15T18:43:38Z",
       "state": "done"
-    },
-    {
-      "id": "lchome-3.9.9",
-      "name": "LCHome-3.9.9",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "3.9.9 已发布；LiveContainer lchome 分支待浏览器上传（API 403）",
-      "startedAt": "2026-12-15T18:12:15Z",
-      "updatedAt": "2026-12-15T18:42:37Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-15T22:34:04Z"
+  "updatedAt": "2026-12-16T04:17:51Z"
 }

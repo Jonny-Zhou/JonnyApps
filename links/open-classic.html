@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打开 AltStore Classic</title>
+<style>
+body{font-family:-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(160deg,#0b2e2c,#08222b);color:#e6f4f1;text-align:center}
+a{display:inline-block;margin:12px;padding:16px 36px;background:#00a79b;color:#fff;border-radius:16px;font-size:20px;font-weight:600;text-decoration:none}
+a.alt{background:rgba(255,255,255,.08);color:#8fd8cf;font-size:15px;padding:12px 24px}
+p{opacity:.7}
+</style>
+</head>
+<body>
+<h1>正在打开 AltStore Classic…</h1>
+<p>没自动打开就点下面的按钮</p>
+<a href="altstore-classic://">打开 Classic</a>
+<a class="alt" href="altstore://">打开 PAL</a>
+<script>
+setTimeout(function(){ window.location.href = "altstore-classic://"; }, 300);
+</script>
+</body>
+</html>

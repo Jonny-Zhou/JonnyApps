@@ -6,9 +6,9 @@
       "name": "LC 3.8.15.4",
       "stage": "云端构建",
       "percent": 0,
-      "detail": "源码已推 main（65ac0fb），派发云端构建中",
+      "detail": "云端 run 49717396884 排队等 xcode-27 runner（已知慢）；本地构建脚本清理时丢失，云端不行再重建本地管线",
       "startedAt": "2026-12-16T04:17:51Z",
-      "updatedAt": "2026-12-16T04:20:11Z",
+      "updatedAt": "2026-12-16T04:23:06Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T04:20:11Z"
+  "updatedAt": "2026-12-16T04:23:06Z"
 }

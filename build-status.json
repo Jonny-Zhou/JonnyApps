@@ -6,9 +6,9 @@
       "name": "LCDesktop",
       "stage": "完成",
       "percent": 100,
-      "detail": "0.10.0 已发布：内置软件源+模块图标+冷启动修复",
+      "detail": "0.10.15 已发布",
       "startedAt": "2026-12-16T09:40:33Z",
-      "updatedAt": "2026-12-16T09:40:33Z",
+      "updatedAt": "2026-12-16T12:46:11Z",
       "state": "done"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T09:40:33Z"
+  "updatedAt": "2026-12-16T12:46:11Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "cows-port-1",
       "name": "CowsVsAliens 移植",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "首次编译",
+      "stage": "验证中",
+      "percent": 96,
+      "detail": "IPA 完整性验证",
       "startedAt": "2026-12-16T21:26:26Z",
-      "updatedAt": "2026-12-16T21:30:48Z",
+      "updatedAt": "2026-12-16T21:33:11Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:30:48Z"
+  "updatedAt": "2026-12-16T21:33:11Z"
 }

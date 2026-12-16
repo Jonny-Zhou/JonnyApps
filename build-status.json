@@ -4,12 +4,12 @@
     {
       "id": "LiveContainer 3.8.15.5",
       "name": "LiveContainer 3.8.15.5",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "IPA 已打包，发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-16T23:03:26Z",
-      "updatedAt": "2026-12-16T23:20:19Z",
-      "state": "running"
+      "updatedAt": "2026-12-16T23:22:32Z",
+      "state": "done"
     },
     {
       "id": "lc-3.8.15.4",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T23:20:19Z"
+  "updatedAt": "2026-12-16T23:22:32Z"
 }

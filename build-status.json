@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.2",
+      "name": "LC 3.8.15.2",
+      "stage": "实装中",
+      "percent": 5,
+      "detail": "14 项分三组并行实装",
+      "startedAt": "2026-12-16T20:52:55Z",
+      "updatedAt": "2026-12-16T20:52:55Z",
+      "state": "running"
+    },
+    {
       "id": "LC",
       "name": "LC 3.8.15.1",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T19:04:00Z",
       "updatedAt": "2026-12-15T19:04:00Z",
       "state": "done"
-    },
-    {
-      "id": "lctweaks-flatten",
-      "name": "LCTweaks 扁平化",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "LCTweaks 与 _bak 已更新；LiveContainer lchome 分支待浏览器同步新地址",
-      "startedAt": "2026-12-15T18:59:20Z",
-      "updatedAt": "2026-12-15T19:00:47Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T18:52:48Z"
+  "updatedAt": "2026-12-16T20:52:55Z"
 }

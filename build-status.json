@@ -4,11 +4,11 @@
     {
       "id": "cows-port-1",
       "name": "CowsVsAliens 移植",
-      "stage": "准备中",
-      "percent": 15,
-      "detail": "提取精灵图与背景素材",
+      "stage": "编译中",
+      "percent": 30,
+      "detail": "编写 SpriteKit 游戏代码",
       "startedAt": "2026-12-16T21:26:26Z",
-      "updatedAt": "2026-12-16T21:27:55Z",
+      "updatedAt": "2026-12-16T21:28:55Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:27:55Z"
+  "updatedAt": "2026-12-16T21:28:55Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "lc-3.8.15.2",
       "name": "LC 3.8.15.2",
-      "stage": "推送中",
-      "percent": 70,
-      "detail": "IPA 验证通过，推送源码到 main",
+      "stage": "构建中",
+      "percent": 50,
+      "detail": "新增聚合源应用名显示清理，重建双版本",
       "startedAt": "2026-12-16T20:52:55Z",
-      "updatedAt": "2026-12-16T21:07:59Z",
+      "updatedAt": "2026-12-16T21:09:56Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:07:59Z"
+  "updatedAt": "2026-12-16T21:09:56Z"
 }

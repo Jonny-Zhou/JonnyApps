@@ -4,12 +4,12 @@
     {
       "id": "lc-3.8.15.2",
       "name": "LC 3.8.15.2",
-      "stage": "同步中",
-      "percent": 90,
-      "detail": "双源已验证，同步 JonnyApps 合并源",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "独立版+二合一已发布，三源验证 3.8.15.2",
       "startedAt": "2026-12-16T20:52:55Z",
-      "updatedAt": "2026-12-16T21:16:12Z",
-      "state": "running"
+      "updatedAt": "2026-12-16T21:18:01Z",
+      "state": "done"
     },
     {
       "id": "LC",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:16:12Z"
+  "updatedAt": "2026-12-16T21:18:01Z"
 }

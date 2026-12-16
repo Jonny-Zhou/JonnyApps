@@ -4,12 +4,12 @@
     {
       "id": "cows-port-1",
       "name": "CowsVsAliens 移植",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "IPA 完整性验证",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "移植 IPA 已打包验证",
       "startedAt": "2026-12-16T21:26:26Z",
-      "updatedAt": "2026-12-16T21:33:11Z",
-      "state": "running"
+      "updatedAt": "2026-12-16T21:34:08Z",
+      "state": "done"
     },
     {
       "id": "lc-3.8.15.2",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:33:11Z"
+  "updatedAt": "2026-12-16T21:34:08Z"
 }

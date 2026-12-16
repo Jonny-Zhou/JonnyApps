@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.5",
-      "versionDate": "2026-12-16T08:14:38Z",
-      "versionDescription": "设置页顶部新增「模块管理」入口，点按直达模块页，桌面模式下也能从设置进入模块管理。",
+      "version": "3.8.15.6",
+      "versionDate": "2026-12-16T08:23:19Z",
+      "versionDescription": "撤回 3.8.15.5 的设置入口改动，内容与 3.8.15.4 一致；已装 3.8.15.5 的更新到本版即恢复。",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "设置页顶部新增「模块管理」入口，点按直达模块页，桌面模式下也能从设置进入模块管理。",
+      "localizedDescription": "撤回 3.8.15.5 的设置入口改动，内容与 3.8.15.4 一致；已装 3.8.15.5 的更新到本版即恢复。",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3178124,
+      "size": 3177306,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,13 +357,13 @@
       },
       "versions": [
         {
-          "version": "3.8.15.5",
-          "date": "2026-12-16T08:14:38Z",
-          "localizedDescription": "设置页顶部新增「模块管理」入口，点按直达模块页，桌面模式下也能从设置进入模块管理。",
+          "version": "3.8.15.6",
+          "date": "2026-12-16T08:23:19Z",
+          "localizedDescription": "撤回 3.8.15.5 的设置入口改动，内容与 3.8.15.4 一致；已装 3.8.15.5 的更新到本版即恢复。",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3178124,
-          "commit": "25a4ac1",
-          "headline": "设置页新增「模块管理」入口"
+          "size": 3177306,
+          "commit": "79c8ac8",
+          "headline": "撤回设置入口改动，恢复 3.8.15.4 内容"
         },
         {
           "version": "3.8.15.4",
@@ -380,13 +380,13 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.5",
-              "date": "2026-12-16T08:14:38Z",
-              "localizedDescription": "设置页顶部新增「模块管理」入口，点按直达模块页，桌面模式下也能从设置进入模块管理。",
+              "version": "3.8.15.6",
+              "date": "2026-12-16T08:23:19Z",
+              "localizedDescription": "撤回 3.8.15.5 的设置入口改动，内容与 3.8.15.4 一致；已装 3.8.15.5 的更新到本版即恢复。",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3178124,
-              "commit": "25a4ac1",
-              "headline": "设置页新增「模块管理」入口"
+              "size": 3177306,
+              "commit": "79c8ac8",
+              "headline": "撤回设置入口改动，恢复 3.8.15.4 内容"
             },
             {
               "version": "3.8.15.4",
@@ -400,8 +400,8 @@
           ]
         }
       ],
-      "commit": "25a4ac1",
-      "headline": "设置页新增「模块管理」入口"
+      "commit": "79c8ac8",
+      "headline": "撤回设置入口改动，恢复 3.8.15.4 内容"
     },
     {
       "bundleIdentifier": "app.reiko.zcontainer",

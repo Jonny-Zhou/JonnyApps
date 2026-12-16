@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LCDesktop",
+      "name": "LCDesktop",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "0.10.0 已发布：内置软件源+模块图标+冷启动修复",
+      "startedAt": "2026-12-16T09:40:33Z",
+      "updatedAt": "2026-12-16T09:40:33Z",
+      "state": "done"
+    },
+    {
       "id": "lc-3.8.15.4",
       "name": "LC 3.8.15.4",
       "stage": "已发布",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-15T18:59:20Z",
       "updatedAt": "2026-12-15T19:00:47Z",
       "state": "done"
-    },
-    {
-      "id": "lctweaks-readme",
-      "name": "LCTweaks 首页 README",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "README 已扩写并验证：模块列表含 3.9.9 下载链接，LCHome 功能说明、适用 .117、安装三步。提交 3c7c696",
-      "startedAt": "2026-12-15T18:43:38Z",
-      "updatedAt": "2026-12-15T18:43:38Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T04:39:02Z"
+  "updatedAt": "2026-12-16T09:40:33Z"
 }

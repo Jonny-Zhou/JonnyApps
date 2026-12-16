@@ -4,12 +4,12 @@
     {
       "id": "lc-3.8.15.3",
       "name": "LiveContainer 3.8.15.3",
-      "stage": "验证中",
-      "percent": 96,
-      "detail": "三渠道回读",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "本地构建已发布，三渠道验证通过",
       "startedAt": "2026-12-16T22:01:55Z",
-      "updatedAt": "2026-12-16T22:06:53Z",
-      "state": "running"
+      "updatedAt": "2026-12-16T22:07:23Z",
+      "state": "done"
     },
     {
       "id": "cows-port-1",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-16T22:06:53Z"
+  "updatedAt": "2026-12-16T22:07:23Z"
 }

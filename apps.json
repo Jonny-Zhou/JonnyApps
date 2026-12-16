@@ -5,7 +5,7 @@
   "subtitle": "Jonny 的自有 App 源",
   "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
   "tintColor": "#7A5CFF",
-  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/appid-icon.png",
+  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/main/icons/jonny-apps.png",
   "apps": [
     {
       "bundleIdentifier": "com.jonny.appidmanager",

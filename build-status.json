@@ -4,11 +4,11 @@
     {
       "id": "lc-3.8.15.4",
       "name": "LiveContainer 3.8.15.4",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送发布分支",
+      "stage": "验证中",
+      "percent": 96,
+      "detail": "核对三个渠道",
       "startedAt": "2026-12-16T04:17:51Z",
-      "updatedAt": "2026-12-16T22:13:41Z",
+      "updatedAt": "2026-12-16T22:16:21Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-16T22:13:41Z"
+  "updatedAt": "2026-12-16T22:16:21Z"
 }

@@ -5,10 +5,10 @@
       "id": "lc-3.8.15.2",
       "name": "LC 3.8.15.2",
       "stage": "构建中",
-      "percent": 40,
-      "detail": "14 项实装完成，开始构建双版本",
+      "percent": 45,
+      "detail": "3.8.15.2 双版本本地构建中",
       "startedAt": "2026-12-16T20:52:55Z",
-      "updatedAt": "2026-12-16T21:02:32Z",
+      "updatedAt": "2026-12-16T21:03:44Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T21:02:32Z"
+  "updatedAt": "2026-12-16T21:03:44Z"
 }

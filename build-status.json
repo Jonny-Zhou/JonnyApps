@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.4",
+      "name": "LiveContainer 3.8.15.4",
+      "stage": "编译中",
+      "percent": 45,
+      "detail": "修复标签切换卡顿",
+      "startedAt": "2026-12-16T04:17:51Z",
+      "updatedAt": "2026-12-16T22:10:37Z",
+      "state": "running"
+    },
+    {
       "id": "lc-3.8.15.3",
       "name": "LiveContainer 3.8.15.3",
       "stage": "完成",
@@ -52,16 +62,6 @@
       "state": "done"
     },
     {
-      "id": "lc-3.8.15.4",
-      "name": "LC 3.8.15.4",
-      "stage": "已发布",
-      "percent": 100,
-      "detail": "3.8.15.4 已发布：v3.8.15.4/nightly/1.0/合并源全渠道验证通过，待真机验证客体启动",
-      "startedAt": "2026-12-16T04:17:51Z",
-      "updatedAt": "2026-12-16T04:39:02Z",
-      "state": "done"
-    },
-    {
       "id": "lcd-065",
       "name": "LCDesktop 0.6.5",
       "stage": "done",
@@ -82,5 +82,5 @@
       "state": "running"
     }
   ],
-  "updatedAt": "2026-12-16T22:07:23Z"
+  "updatedAt": "2026-12-16T22:10:37Z"
 }

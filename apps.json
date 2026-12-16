@@ -296,10 +296,10 @@
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
       "version": "3.8.15.1",
-      "versionDate": "2026-12-16T18:47:24Z",
-      "versionDescription": "全面汉化：界面、扩展与错误提示中文化；双源解析：支持 1canmore 与 91 源格式及 UDID 处理，91 源更名为「91Sign官方源」；源缓存与垃圾过滤：软件源与图标缓存提速，过滤无效占位条目；内置热门源，开箱可用；下载：断点续传、并发下载与安装队列；模块提取：可从 IPA 与已安装应用提取模块并在导入时签名；修复：客体签名顺序与解压路径校验。",
+      "versionDate": "2026-12-16T19:29:37Z",
+      "versionDescription": "更新时间：2026-12-17 02:47\n\n更新：\n- 全面汉化\n- 双源解析（1canmore、91）+ UDID\n- 内置热门源\n- 断点续传 + 并发下载\n- 模块提取\n\n修复：\n- 客体闪退（签名顺序）\n- 解压路径校验\n\n优化：\n- 源缓存提速，91 改名「91Sign官方源」\n- 垃圾条目过滤",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "全面汉化：界面、扩展与错误提示中文化；双源解析：支持 1canmore 与 91 源格式及 UDID 处理，91 源更名为「91Sign官方源」；源缓存与垃圾过滤：软件源与图标缓存提速，过滤无效占位条目；内置热门源，开箱可用；下载：断点续传、并发下载与安装队列；模块提取：可从 IPA 与已安装应用提取模块并在导入时签名；修复：客体签名顺序与解压路径校验。",
+      "localizedDescription": "更新时间：2026-12-17 02:47\n\n更新：\n- 全面汉化\n- 双源解析（1canmore、91）+ UDID\n- 内置热门源\n- 断点续传 + 并发下载\n- 模块提取\n\n修复：\n- 客体闪退（签名顺序）\n- 解压路径校验\n\n优化：\n- 源缓存提速，91 改名「91Sign官方源」\n- 垃圾条目过滤",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
@@ -358,8 +358,8 @@
       "versions": [
         {
           "version": "3.8.15.1",
-          "date": "2026-12-16T18:47:24Z",
-          "localizedDescription": "全面汉化：界面、扩展与错误提示中文化；双源解析：支持 1canmore 与 91 源格式及 UDID 处理，91 源更名为「91Sign官方源」；源缓存与垃圾过滤：软件源与图标缓存提速，过滤无效占位条目；内置热门源，开箱可用；下载：断点续传、并发下载与安装队列；模块提取：可从 IPA 与已安装应用提取模块并在导入时签名；修复：客体签名顺序与解压路径校验。",
+          "date": "2026-12-16T19:29:37Z",
+          "localizedDescription": "更新时间：2026-12-17 02:47\n\n更新：\n- 全面汉化\n- 双源解析（1canmore、91）+ UDID\n- 内置热门源\n- 断点续传 + 并发下载\n- 模块提取\n\n修复：\n- 客体闪退（签名顺序）\n- 解压路径校验\n\n优化：\n- 源缓存提速，91 改名「91Sign官方源」\n- 垃圾条目过滤",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
           "size": 3324770
         }

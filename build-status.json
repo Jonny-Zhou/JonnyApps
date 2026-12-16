@@ -6,9 +6,9 @@
       "name": "LC 3.8.15.6",
       "stage": "编译",
       "percent": 45,
-      "detail": "壁纸多媒体+快捷栏开关+红绿灯+审计",
+      "detail": "全量编译中",
       "startedAt": "2026-12-16T23:28:36Z",
-      "updatedAt": "2026-12-16T23:28:36Z",
+      "updatedAt": "2026-12-16T23:48:56Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-16T23:28:36Z"
+  "updatedAt": "2026-12-16T23:48:56Z"
 }

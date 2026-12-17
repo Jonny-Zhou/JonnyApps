@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lc-3.8.15.32",
+      "name": "LC 3.8.15.32",
+      "stage": "编译中",
+      "percent": 45,
+      "detail": "本地构建中",
+      "startedAt": "2026-12-17T15:17:11Z",
+      "updatedAt": "2026-12-17T15:17:11Z",
+      "state": "running"
+    },
+    {
       "id": "lcd-1.0.50",
       "name": "LCD 1.0.50",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-17T10:27:10Z",
       "updatedAt": "2026-12-17T10:27:10Z",
       "state": "done"
-    },
-    {
-      "id": "lcd-1.0.30",
-      "name": "LCD 1.0.30",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布：重置布局 Dock 为空 + 名称排序，壁纸预览显示源规格",
-      "startedAt": "2026-12-17T10:22:26Z",
-      "updatedAt": "2026-12-17T10:22:26Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T15:14:57Z"
+  "updatedAt": "2026-12-17T15:17:11Z"
 }

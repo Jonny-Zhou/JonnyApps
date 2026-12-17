@@ -13,7 +13,7 @@
     },
     {
       "id": "lcd-1.0.31",
-      "name": "LCDesktop 1.0.31",
+      "name": "LCD 1.0.31",
       "stage": "完成",
       "percent": 100,
       "detail": "壁纸预览紧凑框+四角徽标 已发布",
@@ -23,7 +23,7 @@
     },
     {
       "id": "lcd-1.0.30",
-      "name": "LCDesktop 1.0.30",
+      "name": "LCD 1.0.30",
       "stage": "完成",
       "percent": 100,
       "detail": "已发布：重置布局 Dock 为空 + 名称排序，壁纸预览显示源规格",
@@ -33,7 +33,7 @@
     },
     {
       "id": "lcd-1.0.27",
-      "name": "LCDesktop 1.0.27",
+      "name": "LCD 1.0.27",
       "stage": "完成",
       "percent": 100,
       "detail": "已发布：LC 主界面自动检查更新弹窗，raw/jsDelivr 已验证",
@@ -43,17 +43,17 @@
     },
     {
       "id": "lc-3.8.15.15",
-      "name": "LiveContainer 3.8.15.15",
+      "name": "LC 3.8.15.15",
       "stage": "完成",
       "percent": 100,
       "detail": "已发布并三渠道验证",
       "startedAt": "2026-12-17T08:47:16Z",
       "updatedAt": "2026-12-17T09:04:34Z",
-      "state": "running"
+      "state": "done"
     },
     {
       "id": "LCDesktop 1.0.23",
-      "name": "LCDesktop 1.0.23",
+      "name": "LCD 1.0.23",
       "stage": "完成",
       "percent": 100,
       "detail": "检查更新面板改版已发布",
@@ -63,7 +63,7 @@
     },
     {
       "id": "lc-3.8.15.13",
-      "name": "LiveContainer 3.8.15.13",
+      "name": "LC 3.8.15.13",
       "stage": "完成",
       "percent": 100,
       "detail": "已发布，三渠道验证通过",
@@ -73,7 +73,7 @@
     },
     {
       "id": "lcd-1.0.19",
-      "name": "LCDesktop 1.0.19",
+      "name": "LCD 1.0.19",
       "stage": "完成",
       "percent": 100,
       "detail": "已发布：移除壁纸桥接并加固启动路径，raw 验证通过，jsDelivr purge 限流待重刷",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T12:22:15Z"
+  "updatedAt": "2026-12-17T13:20:32Z"
 }

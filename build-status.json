@@ -2,6 +2,26 @@
   "version": 1,
   "builds": [
     {
+      "id": "LC 3.8.15.31",
+      "name": "LC 3.8.15.31",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "图标改用包内原图去黑边",
+      "startedAt": "2026-12-17T14:57:44Z",
+      "updatedAt": "2026-12-17T14:57:44Z",
+      "state": "running"
+    },
+    {
+      "id": "LCD 1.0.48",
+      "name": "LCD 1.0.48",
+      "stage": "准备",
+      "percent": 5,
+      "detail": "桌面图标改用包内原图",
+      "startedAt": "2026-12-17T14:57:44Z",
+      "updatedAt": "2026-12-17T14:57:44Z",
+      "state": "running"
+    },
+    {
       "id": "LC 3.8.15.30",
       "name": "LC 3.8.15.30",
       "stage": "编译",
@@ -60,27 +80,7 @@
       "startedAt": "2026-12-17T09:10:14Z",
       "updatedAt": "2026-12-17T09:12:35Z",
       "state": "done"
-    },
-    {
-      "id": "lc-3.8.15.15",
-      "name": "LC 3.8.15.15",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布并三渠道验证",
-      "startedAt": "2026-12-17T08:47:16Z",
-      "updatedAt": "2026-12-17T09:04:34Z",
-      "state": "done"
-    },
-    {
-      "id": "LCDesktop 1.0.23",
-      "name": "LCD 1.0.23",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "检查更新面板改版已发布",
-      "startedAt": "2026-12-17T07:50:36Z",
-      "updatedAt": "2026-12-17T07:58:26Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T14:37:14Z"
+  "updatedAt": "2026-12-17T14:57:44Z"
 }

@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.9",
-      "versionDate": "2026-12-17T06:34:18Z",
-      "versionDescription": "更新时间：2026-12-17 14:34\n\n更新：\n- 软件源界面重做：软件 / 更新 / 下载三页，源标签切换，全部更新与一键清理\n- App 界面显示模式改为列表模式与网格模式\n- 视频壁纸新增分辨率与帧率选择\n修复：\n- 源图标与源内应用图标显示迟缓\n- 悬浮按钮在客体内隐藏后点按屏幕无法唤回\n- App 界面滑动时误触打开应用\n- 源内下载的应用安装失败\n- 快捷方式冷启动时客体修复项未生效\n优化：\n- 视频壁纸播放更省电，桌面壁纸变更即时同步",
+      "version": "3.8.15.10",
+      "versionDate": "2026-12-17T07:02:34Z",
+      "versionDescription": "更新时间：2026-12-17 15:02\n\n更新：\n- 二合一内置 SideStore 汉化模块，SideStore 界面全中文，支持在线更新\n修复：\n- Live Photo 壁纸误显示视频分辨率与帧率选项",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 14:34\n\n更新：\n- 软件源界面重做：软件 / 更新 / 下载三页，源标签切换，全部更新与一键清理\n- App 界面显示模式改为列表模式与网格模式\n- 视频壁纸新增分辨率与帧率选择\n修复：\n- 源图标与源内应用图标显示迟缓\n- 悬浮按钮在客体内隐藏后点按屏幕无法唤回\n- App 界面滑动时误触打开应用\n- 源内下载的应用安装失败\n- 快捷方式冷启动时客体修复项未生效\n优化：\n- 视频壁纸播放更省电，桌面壁纸变更即时同步",
+      "localizedDescription": "更新时间：2026-12-17 15:02\n\n更新：\n- 二合一内置 SideStore 汉化模块，SideStore 界面全中文，支持在线更新\n修复：\n- Live Photo 壁纸误显示视频分辨率与帧率选项",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3133400,
+      "size": 3135997,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.9",
-          "date": "2026-12-17T06:34:18Z",
-          "localizedDescription": "更新时间：2026-12-17 14:34\n\n更新：\n- 软件源界面重做：软件 / 更新 / 下载三页，源标签切换，全部更新与一键清理\n- App 界面显示模式改为列表模式与网格模式\n- 视频壁纸新增分辨率与帧率选择\n修复：\n- 源图标与源内应用图标显示迟缓\n- 悬浮按钮在客体内隐藏后点按屏幕无法唤回\n- App 界面滑动时误触打开应用\n- 源内下载的应用安装失败\n- 快捷方式冷启动时客体修复项未生效\n优化：\n- 视频壁纸播放更省电，桌面壁纸变更即时同步",
+          "version": "3.8.15.10",
+          "date": "2026-12-17T07:02:34Z",
+          "localizedDescription": "更新时间：2026-12-17 15:02\n\n更新：\n- 二合一内置 SideStore 汉化模块，SideStore 界面全中文，支持在线更新\n修复：\n- Live Photo 壁纸误显示视频分辨率与帧率选项",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3133400
+          "size": 3135997
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.9",
-              "date": "2026-12-17T06:34:18Z",
-              "localizedDescription": "更新时间：2026-12-17 14:34\n\n更新：\n- 软件源界面重做：软件 / 更新 / 下载三页，源标签切换，全部更新与一键清理\n- App 界面显示模式改为列表模式与网格模式\n- 视频壁纸新增分辨率与帧率选择\n修复：\n- 源图标与源内应用图标显示迟缓\n- 悬浮按钮在客体内隐藏后点按屏幕无法唤回\n- App 界面滑动时误触打开应用\n- 源内下载的应用安装失败\n- 快捷方式冷启动时客体修复项未生效\n优化：\n- 视频壁纸播放更省电，桌面壁纸变更即时同步",
+              "version": "3.8.15.10",
+              "date": "2026-12-17T07:02:34Z",
+              "localizedDescription": "更新时间：2026-12-17 15:02\n\n更新：\n- 二合一内置 SideStore 汉化模块，SideStore 界面全中文，支持在线更新\n修复：\n- Live Photo 壁纸误显示视频分辨率与帧率选项",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3133400
+              "size": 3135997
             }
           ]
         }

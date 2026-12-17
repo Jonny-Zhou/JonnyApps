@@ -6,9 +6,9 @@
       "name": "LiveContainer 3.8.15.15",
       "stage": "编译中",
       "percent": 45,
-      "detail": "视频壁纸闪烁修复编译中",
+      "detail": "并入滚动修复重新编译",
       "startedAt": "2026-12-17T08:47:16Z",
-      "updatedAt": "2026-12-17T08:48:27Z",
+      "updatedAt": "2026-12-17T08:55:48Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T08:48:27Z"
+  "updatedAt": "2026-12-17T08:55:48Z"
 }

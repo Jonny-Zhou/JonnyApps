@@ -191,7 +191,7 @@ jobs:
           desc = os.environ["DESCRIPTION"].strip()
           size = os.path.getsize("AppIDManager.ipa")
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          base = "https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/release"
+          base = "https://raw.githubusercontent.com/Jonny-Zhou/Source/release"
           url = base + "/AppIDManager.ipa"
           icon = base + "/appid-icon.png"
 
@@ -202,7 +202,7 @@ jobs:
               src = {
                   "name": "Jonny's Apps",
                   "identifier": "com.jonny.appidmanager.source",
-                  "website": "https://github.com/Jonny-Zhou/Jonny-Apps",
+                  "website": "https://github.com/Jonny-Zhou/Source",
                   "subtitle": "Jonny 的自有 App 源",
                   "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
                   "tintColor": "#7A5CFF",

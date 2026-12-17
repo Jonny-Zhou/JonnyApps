@@ -10,13 +10,13 @@
 - AltStore（组织 fork）：https://github.com/Jonny-Labs/AltStore
 - Jonny-Archive（封存仓，LC/ZC/.117 历史与发布都在这里）：https://github.com/Jonny-Zhou/Jonny-Archive
 - LCTweaks（模块仓）：https://github.com/Jonny-Zhou/LCTweaks
-- Jonny-Apps（合并源仓）：https://github.com/Jonny-Zhou/Jonny-Apps
+- Source（合并源仓）：https://github.com/Jonny-Zhou/Source
 
 ## 软件源
 
 - Jonny's Apps 合并源：
   ```
-  https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/release/apps.json
+  https://raw.githubusercontent.com/Jonny-Zhou/Source/release/apps.json
   ```
 - LiveContainer+SideStore（Jonny）二合一源（封存）：
   ```
@@ -39,4 +39,4 @@
 
 ## 跳转
 
-- [打开 Classic](https://htmlpreview.github.io/?https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/main/links/open-classic.html)
+- [打开 Classic](https://htmlpreview.github.io/?https://raw.githubusercontent.com/Jonny-Zhou/Source/main/links/open-classic.html)

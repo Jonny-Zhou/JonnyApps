@@ -4,12 +4,12 @@
     {
       "id": "lcd-1.0.3",
       "name": "LCDesktop 1.0.3",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送 LCTweaks 并验证更新源",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "紧急修复已发布：默认进桌面关、退出加固、Dock 材质",
       "startedAt": "2026-12-17T00:39:19Z",
-      "updatedAt": "2026-12-17T00:39:59Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T00:40:22Z",
+      "state": "done"
     },
     {
       "id": "lcd-1.0.2",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:39:59Z"
+  "updatedAt": "2026-12-17T00:40:22Z"
 }

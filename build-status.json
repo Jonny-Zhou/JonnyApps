@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lcd-1.0.19",
+      "name": "LCDesktop 1.0.19",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布：移除壁纸桥接并加固启动路径，raw 验证通过，jsDelivr purge 限流待重刷",
+      "startedAt": "2026-12-17T05:59:11Z",
+      "updatedAt": "2026-12-17T05:59:11Z",
+      "state": "done"
+    },
+    {
       "id": "lcd-1.0.18",
       "name": "LCDesktop 1.0.18",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-17T04:59:56Z",
       "updatedAt": "2026-12-17T04:59:56Z",
       "state": "done"
-    },
-    {
-      "id": "lcd-1.0.11",
-      "name": "LCDesktop 1.0.11",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布，raw 主源验证通过",
-      "startedAt": "2026-12-17T04:56:12Z",
-      "updatedAt": "2026-12-17T04:57:19Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T05:46:08Z"
+  "updatedAt": "2026-12-17T05:59:11Z"
 }

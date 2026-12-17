@@ -298,14 +298,14 @@
       "version": "3.8.15.33",
       "versionDate": "2026-12-17T15:41:04Z",
       "versionDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+      "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer_LC/releases/download/nightly/LiveContainer.ipa",
       "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer_LC/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
       "size": 3362674,
       "screenshotURLs": [
-        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
+        "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer_LC/main/screenshots/1.png"
       ],
       "appPermissions": {
         "entitlements": [
@@ -360,7 +360,7 @@
           "version": "3.8.15.33",
           "date": "2026-12-17T15:41:04Z",
           "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+          "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer_LC/releases/download/nightly/LiveContainer.ipa",
           "size": 3362674
         }
       ],
@@ -372,7 +372,7 @@
               "version": "3.8.15.33",
               "date": "2026-12-17T15:41:04Z",
               "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
+              "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer_LC/releases/download/nightly/LiveContainer.ipa",
               "size": 3362674
             }
           ]

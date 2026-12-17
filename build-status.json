@@ -4,12 +4,12 @@
     {
       "id": "lcd-1.0.27",
       "name": "LCDesktop 1.0.27",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送 LCTweaks 并验证 raw/jsDelivr",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布：LC 主界面自动检查更新弹窗，raw/jsDelivr 已验证",
       "startedAt": "2026-12-17T09:10:14Z",
-      "updatedAt": "2026-12-17T09:11:42Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T09:12:35Z",
+      "state": "done"
     },
     {
       "id": "lc-3.8.15.15",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T09:11:42Z"
+  "updatedAt": "2026-12-17T09:12:35Z"
 }

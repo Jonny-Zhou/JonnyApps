@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lcd-1.0.30",
+      "name": "LCDesktop 1.0.30",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布：重置布局 Dock 为空 + 名称排序，壁纸预览显示源规格",
+      "startedAt": "2026-12-17T10:22:26Z",
+      "updatedAt": "2026-12-17T10:22:26Z",
+      "state": "done"
+    },
+    {
       "id": "lcd-1.0.27",
       "name": "LCDesktop 1.0.27",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-17T05:39:18Z",
       "updatedAt": "2026-12-17T05:39:18Z",
       "state": "done"
-    },
-    {
-      "id": "LCDesktop 1.0.16",
-      "name": "LCDesktop 1.0.16",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "立即重启自动重开 LC",
-      "startedAt": "2026-12-17T05:19:42Z",
-      "updatedAt": "2026-12-17T05:19:42Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T09:12:35Z"
+  "updatedAt": "2026-12-17T10:22:26Z"
 }

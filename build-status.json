@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LC 3.8.15.31",
+      "name": "LC 3.8.15.31",
+      "stage": "编译",
+      "percent": 45,
+      "detail": "图标包内原图+壁纸独立播放",
+      "startedAt": "2026-12-17T14:57:44Z",
+      "updatedAt": "2026-12-17T15:04:32Z",
+      "state": "running"
+    },
+    {
       "id": "LCD 1.0.48",
       "name": "LCD 1.0.48",
       "stage": "完成",
@@ -10,16 +20,6 @@
       "startedAt": "2026-12-17T14:57:44Z",
       "updatedAt": "2026-12-17T15:02:09Z",
       "state": "done"
-    },
-    {
-      "id": "LC 3.8.15.31",
-      "name": "LC 3.8.15.31",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "图标改用包内原图去黑边",
-      "startedAt": "2026-12-17T14:57:44Z",
-      "updatedAt": "2026-12-17T14:57:44Z",
-      "state": "running"
     },
     {
       "id": "LC 3.8.15.30",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T15:02:09Z"
+  "updatedAt": "2026-12-17T15:04:32Z"
 }

@@ -3,13 +3,13 @@
   "builds": [
     {
       "id": "lcd",
-      "name": "LCDesktop 1.0.0",
-      "stage": "building",
-      "percent": 0,
-      "detail": "重建中",
+      "name": "LCDesktop 1.0.1",
+      "stage": "done",
+      "percent": 100,
+      "detail": "已发布，待真机验证",
       "startedAt": "2026-12-17T00:16:11Z",
-      "updatedAt": "2026-12-17T00:16:11Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T00:19:45Z",
+      "state": "done"
     },
     {
       "id": "LC 3.8.15.7",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:16:11Z"
+  "updatedAt": "2026-12-17T00:19:45Z"
 }

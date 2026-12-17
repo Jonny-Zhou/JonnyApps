@@ -4,12 +4,12 @@
     {
       "id": "LC 3.8.15.31",
       "name": "LC 3.8.15.31",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "图标包内原图+壁纸独立播放",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-17T14:57:44Z",
-      "updatedAt": "2026-12-17T15:04:32Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T15:13:55Z",
+      "state": "done"
     },
     {
       "id": "LCD 1.0.48",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T15:04:32Z"
+  "updatedAt": "2026-12-17T15:13:55Z"
 }

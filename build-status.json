@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LCDesktop 1.0.6",
+      "name": "LCDesktop 1.0.6",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "变身按钮纯玻璃可拖动，打开应用自动隐藏",
+      "startedAt": "2026-12-17T00:57:32Z",
+      "updatedAt": "2026-12-17T00:57:32Z",
+      "state": "done"
+    },
+    {
       "id": "LC 3.8.15.8",
       "name": "LC 3.8.15.8",
       "stage": "发布",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-16T23:28:36Z",
       "updatedAt": "2026-12-16T23:56:54Z",
       "state": "done"
-    },
-    {
-      "id": "LiveContainer 3.8.15.5",
-      "name": "LiveContainer 3.8.15.5",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "",
-      "startedAt": "2026-12-16T23:03:26Z",
-      "updatedAt": "2026-12-16T23:22:32Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:55:33Z"
+  "updatedAt": "2026-12-17T00:57:32Z"
 }

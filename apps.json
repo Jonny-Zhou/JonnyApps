@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.19",
-      "versionDate": "2026-12-17T10:25:40Z",
-      "versionDescription": "更新时间：2026-12-17 18:25\n\n更新：\n- 壁纸预览四角徽标：左上源分辨率、右上源帧率、左下所选分辨率档位、右下所选帧率档位，原规格与所选规格一目了然；播放按钮移到预览中央",
+      "version": "3.8.15.20",
+      "versionDate": "2026-12-17T10:39:38Z",
+      "versionDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 18:25\n\n更新：\n- 壁纸预览四角徽标：左上源分辨率、右上源帧率、左下所选分辨率档位、右下所选帧率档位，原规格与所选规格一目了然；播放按钮移到预览中央",
+      "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3196445,
+      "size": 3201922,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.19",
-          "date": "2026-12-17T10:25:40Z",
-          "localizedDescription": "更新时间：2026-12-17 18:25\n\n更新：\n- 壁纸预览四角徽标：左上源分辨率、右上源帧率、左下所选分辨率档位、右下所选帧率档位，原规格与所选规格一目了然；播放按钮移到预览中央",
+          "version": "3.8.15.20",
+          "date": "2026-12-17T10:39:38Z",
+          "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3196445
+          "size": 3201922
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.19",
-              "date": "2026-12-17T10:25:40Z",
-              "localizedDescription": "更新时间：2026-12-17 18:25\n\n更新：\n- 壁纸预览四角徽标：左上源分辨率、右上源帧率、左下所选分辨率档位、右下所选帧率档位，原规格与所选规格一目了然；播放按钮移到预览中央",
+              "version": "3.8.15.20",
+              "date": "2026-12-17T10:39:38Z",
+              "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3196445
+              "size": 3201922
             }
           ]
         }

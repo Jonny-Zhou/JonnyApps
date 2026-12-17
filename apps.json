@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.32",
-      "versionDate": "2026-12-17T15:19:24Z",
-      "versionDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
+      "version": "3.8.15.33",
+      "versionDate": "2026-12-17T15:41:04Z",
+      "versionDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
+      "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3362173,
+      "size": 3362674,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.32",
-          "date": "2026-12-17T15:19:24Z",
-          "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
+          "version": "3.8.15.33",
+          "date": "2026-12-17T15:41:04Z",
+          "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3362173
+          "size": 3362674
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.32",
-              "date": "2026-12-17T15:19:24Z",
-              "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
+              "version": "3.8.15.33",
+              "date": "2026-12-17T15:41:04Z",
+              "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3362173
+              "size": 3362674
             }
           ]
         }

@@ -4,11 +4,11 @@
     {
       "id": "LCD 1.0.51",
       "name": "LCD 1.0.51",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "Dock 按 ZC 原版移植",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "Dock 按 iOS 原生重做",
       "startedAt": "2026-12-17T15:40:18Z",
-      "updatedAt": "2026-12-17T15:40:18Z",
+      "updatedAt": "2026-12-17T15:43:45Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T15:40:18Z"
+  "updatedAt": "2026-12-17T15:43:45Z"
 }

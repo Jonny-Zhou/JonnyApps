@@ -4,12 +4,12 @@
     {
       "id": "lc-381526",
       "name": "LC 3.8.15.26",
-      "stage": "发布",
-      "percent": 90,
+      "stage": "完成",
+      "percent": 100,
       "detail": "安装跳转修复+更新角标",
       "startedAt": "2026-12-17T12:13:10Z",
-      "updatedAt": "2026-12-17T12:20:16Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T12:22:15Z",
+      "state": "done"
     },
     {
       "id": "lcd-1.0.31",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T12:20:16Z"
+  "updatedAt": "2026-12-17T12:22:15Z"
 }

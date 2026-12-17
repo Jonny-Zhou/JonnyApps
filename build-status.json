@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LC 3.8.15.8",
+      "name": "LC 3.8.15.8",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布，三渠道验证通过",
+      "startedAt": "2026-12-17T00:41:24Z",
+      "updatedAt": "2026-12-17T00:58:11Z",
+      "state": "done"
+    },
+    {
       "id": "LCDesktop 1.0.6",
       "name": "LCDesktop 1.0.6",
       "stage": "完成",
@@ -10,16 +20,6 @@
       "startedAt": "2026-12-17T00:57:32Z",
       "updatedAt": "2026-12-17T00:57:32Z",
       "state": "done"
-    },
-    {
-      "id": "LC 3.8.15.8",
-      "name": "LC 3.8.15.8",
-      "stage": "发布",
-      "percent": 70,
-      "detail": "构建完成，发布中",
-      "startedAt": "2026-12-17T00:41:24Z",
-      "updatedAt": "2026-12-17T00:55:33Z",
-      "state": "running"
     },
     {
       "id": "LC 3.8.15.7",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:57:32Z"
+  "updatedAt": "2026-12-17T00:58:11Z"
 }

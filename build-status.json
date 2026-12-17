@@ -4,12 +4,12 @@
     {
       "id": "lcd-1.0.18",
       "name": "LCDesktop 1.0.18",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "壁纸桥接偏移修复，发布中",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "壁纸桥接偏移修复已发布，raw 验证通过",
       "startedAt": "2026-12-17T05:45:25Z",
-      "updatedAt": "2026-12-17T05:45:25Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T05:46:08Z",
+      "state": "done"
     },
     {
       "id": "lcd-1.0.17",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T05:45:25Z"
+  "updatedAt": "2026-12-17T05:46:08Z"
 }

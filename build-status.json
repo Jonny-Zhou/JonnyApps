@@ -4,11 +4,11 @@
     {
       "id": "LC 3.8.15.29",
       "name": "LC 3.8.15.29",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "图标裁满修复构建中",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "图标裁满修复发布中",
       "startedAt": "2026-12-17T14:22:15Z",
-      "updatedAt": "2026-12-17T14:22:15Z",
+      "updatedAt": "2026-12-17T14:26:41Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T14:22:15Z"
+  "updatedAt": "2026-12-17T14:26:41Z"
 }

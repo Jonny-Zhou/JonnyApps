@@ -4,11 +4,11 @@
     {
       "id": "LCD 1.0.48",
       "name": "LCD 1.0.48",
-      "stage": "编译",
-      "percent": 45,
+      "stage": "发布",
+      "percent": 90,
       "detail": "桌面图标改用包内原图",
       "startedAt": "2026-12-17T14:57:44Z",
-      "updatedAt": "2026-12-17T15:01:19Z",
+      "updatedAt": "2026-12-17T15:01:50Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T15:01:19Z"
+  "updatedAt": "2026-12-17T15:01:50Z"
 }

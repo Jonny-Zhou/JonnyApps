@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.31",
-      "versionDate": "2026-12-17T15:09:31Z",
-      "versionDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
+      "version": "3.8.15.32",
+      "versionDate": "2026-12-17T15:19:24Z",
+      "versionDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
+      "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3351467,
+      "size": 3362173,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.31",
-          "date": "2026-12-17T15:09:31Z",
-          "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
+          "version": "3.8.15.32",
+          "date": "2026-12-17T15:19:24Z",
+          "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3351467
+          "size": 3362173
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.31",
-              "date": "2026-12-17T15:09:31Z",
-              "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
+              "version": "3.8.15.32",
+              "date": "2026-12-17T15:19:24Z",
+              "localizedDescription": "更新时间：2026-12-17 23:19\n\n修复：\n- 修复 3.8.15.31 更新后打开闪退：图标生成改为后台进行，启动不再卡在图标处理上\n- 图标生成失败时自动回退，不再影响打开应用",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3351467
+              "size": 3362173
             }
           ]
         }

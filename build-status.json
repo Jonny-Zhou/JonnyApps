@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LCDesktop 1.0.23",
+      "name": "LCDesktop 1.0.23",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布，raw 验证通过",
+      "startedAt": "2026-12-17T07:50:36Z",
+      "updatedAt": "2026-12-17T07:58:24Z",
+      "state": "running"
+    },
+    {
       "id": "lc-3.8.15.13",
       "name": "LiveContainer 3.8.15.13",
       "stage": "完成",
@@ -10,16 +20,6 @@
       "startedAt": "2026-12-17T07:44:44Z",
       "updatedAt": "2026-12-17T07:55:23Z",
       "state": "done"
-    },
-    {
-      "id": "LCDesktop 1.0.23",
-      "name": "LCDesktop 1.0.23",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "构建完成，推送 LCTweaks",
-      "startedAt": "2026-12-17T07:50:36Z",
-      "updatedAt": "2026-12-17T07:52:10Z",
-      "state": "running"
     },
     {
       "id": "lcd-1.0.19",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T07:55:23Z"
+  "updatedAt": "2026-12-17T07:58:24Z"
 }

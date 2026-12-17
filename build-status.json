@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LC 3.8.15.8",
+      "name": "LC 3.8.15.8",
+      "stage": "编译",
+      "percent": 30,
+      "detail": "本地构建中",
+      "startedAt": "2026-12-17T00:41:24Z",
+      "updatedAt": "2026-12-17T00:52:06Z",
+      "state": "running"
+    },
+    {
       "id": "LC 3.8.15.7",
       "name": "LC 3.8.15.7",
       "stage": "完成",
@@ -20,16 +30,6 @@
       "startedAt": "2026-12-17T00:47:04Z",
       "updatedAt": "2026-12-17T00:48:07Z",
       "state": "done"
-    },
-    {
-      "id": "LC 3.8.15.8",
-      "name": "LC 3.8.15.8",
-      "stage": "准备",
-      "percent": 10,
-      "detail": "代码已备好，等 .7 发布后构建",
-      "startedAt": "2026-12-17T00:41:24Z",
-      "updatedAt": "2026-12-17T00:41:24Z",
-      "state": "running"
     },
     {
       "id": "lcd-1.0.3",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:51:12Z"
+  "updatedAt": "2026-12-17T00:52:06Z"
 }

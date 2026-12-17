@@ -4,12 +4,12 @@
     {
       "id": "lcd-1.0.11",
       "name": "LCDesktop 1.0.11",
-      "stage": "发布中",
-      "percent": 90,
-      "detail": "推送 LCTweaks 并验证双通道",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "已发布，raw 主源验证通过",
       "startedAt": "2026-12-17T04:56:12Z",
-      "updatedAt": "2026-12-17T04:56:25Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T04:57:19Z",
+      "state": "done"
     },
     {
       "id": "lcd-1.0.10",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T04:56:25Z"
+  "updatedAt": "2026-12-17T04:57:19Z"
 }

@@ -4,11 +4,11 @@
     {
       "id": "lcd-1.0.11",
       "name": "LCDesktop 1.0.11",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "客体覆盖判定与启动钮显隐规则修复",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "推送 LCTweaks 并验证双通道",
       "startedAt": "2026-12-17T04:56:12Z",
-      "updatedAt": "2026-12-17T04:56:12Z",
+      "updatedAt": "2026-12-17T04:56:25Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T04:56:12Z"
+  "updatedAt": "2026-12-17T04:56:25Z"
 }

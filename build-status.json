@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "LCDesktop 1.0.16",
+      "name": "LCDesktop 1.0.16",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "立即重启自动重开 LC",
+      "startedAt": "2026-12-17T05:19:42Z",
+      "updatedAt": "2026-12-17T05:19:42Z",
+      "state": "done"
+    },
+    {
       "id": "lcd-1.0.15",
       "name": "LCDesktop 1.0.15",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-17T04:49:10Z",
       "updatedAt": "2026-12-17T04:49:10Z",
       "state": "done"
-    },
-    {
-      "id": "lcd-1.0.8",
-      "name": "LCDesktop 1.0.8",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布：主线程闪退修复、玻璃清透、上滑返回开关、仅App页显示；raw主源验证通过，jsDelivr兜底缓存刷新中",
-      "startedAt": "2026-12-17T04:35:51Z",
-      "updatedAt": "2026-12-17T04:35:51Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T05:13:21Z"
+  "updatedAt": "2026-12-17T05:19:42Z"
 }

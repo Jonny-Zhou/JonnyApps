@@ -5,7 +5,7 @@
   "subtitle": "Jonny 的自有 App 源",
   "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
   "tintColor": "#7A5CFF",
-  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/main/icons/jonny-apps.png",
+  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/main/icons/jonny-apps.png",
   "apps": [
     {
       "bundleIdentifier": "com.jonny.appidmanager",
@@ -383,8 +383,8 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "category": "utilities",
       "developerName": "Jonny",
-      "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zc-icon.png",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zc-release/zContainer.ipa",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zc-release/zc-icon.png",
       "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
       "name": "zContainer",
       "screenshotURLs": [],
@@ -397,7 +397,7 @@
       "versions": [
         {
           "date": "2026-12-15T09:32:31Z",
-          "downloadURL": "https://raw.githubusercontent.com/Jonny-Labs/zContainer/zc-release/zContainer.ipa",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zc-release/zContainer.ipa",
           "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
           "minOSVersion": "17.0",
           "size": 7246839,

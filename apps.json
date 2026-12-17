@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.20",
-      "versionDate": "2026-12-17T10:39:38Z",
-      "versionDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
+      "version": "3.8.15.21",
+      "versionDate": "2026-12-17T10:51:53Z",
+      "versionDescription": "更新时间：2026-12-17 18:51\n\n修复：\n- 视频壁纸源帧率读取：120 帧视频不再误报 30 帧，预览与实际一致\n- 视频帧率选项按源帧率禁用：源 30 帧及以下只能选 30Hz，60 帧及以下不能选 120Hz，选了没意义的档位置灰",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
+      "localizedDescription": "更新时间：2026-12-17 18:51\n\n修复：\n- 视频壁纸源帧率读取：120 帧视频不再误报 30 帧，预览与实际一致\n- 视频帧率选项按源帧率禁用：源 30 帧及以下只能选 30Hz，60 帧及以下不能选 120Hz，选了没意义的档位置灰",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3201922,
+      "size": 3205247,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.20",
-          "date": "2026-12-17T10:39:38Z",
-          "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
+          "version": "3.8.15.21",
+          "date": "2026-12-17T10:51:53Z",
+          "localizedDescription": "更新时间：2026-12-17 18:51\n\n修复：\n- 视频壁纸源帧率读取：120 帧视频不再误报 30 帧，预览与实际一致\n- 视频帧率选项按源帧率禁用：源 30 帧及以下只能选 30Hz，60 帧及以下不能选 120Hz，选了没意义的档位置灰",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3201922
+          "size": 3205247
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.20",
-              "date": "2026-12-17T10:39:38Z",
-              "localizedDescription": "更新时间：2026-12-17 18:39\n\n更新：\n- 设置新增「一键注销」：清除图标与软件源缓存后自动重启，应用与数据不受影响",
+              "version": "3.8.15.21",
+              "date": "2026-12-17T10:51:53Z",
+              "localizedDescription": "更新时间：2026-12-17 18:51\n\n修复：\n- 视频壁纸源帧率读取：120 帧视频不再误报 30 帧，预览与实际一致\n- 视频帧率选项按源帧率禁用：源 30 帧及以下只能选 30Hz，60 帧及以下不能选 120Hz，选了没意义的档位置灰",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3201922
+              "size": 3205247
             }
           ]
         }

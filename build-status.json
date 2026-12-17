@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lcd-1.0.15",
+      "name": "LCDesktop 1.0.15",
+      "stage": "编译中",
+      "percent": 45,
+      "detail": "悬浮按钮回本体修复，编译中",
+      "startedAt": "2026-12-17T05:12:47Z",
+      "updatedAt": "2026-12-17T05:12:47Z",
+      "state": "running"
+    },
+    {
       "id": "lcd-1.0.14",
       "name": "LCDesktop 1.0.14",
       "stage": "完成",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-17T04:35:51Z",
       "updatedAt": "2026-12-17T04:35:51Z",
       "state": "done"
-    },
-    {
-      "id": "lcd-1.0.7",
-      "name": "LCDesktop 1.0.7",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "已发布：修复在线更新后重启弹窗不出现，双通道验证通过",
-      "startedAt": "2026-12-17T04:19:05Z",
-      "updatedAt": "2026-12-17T04:19:05Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T05:11:28Z"
+  "updatedAt": "2026-12-17T05:12:47Z"
 }

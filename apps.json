@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.6",
-      "versionDate": "2026-12-16T23:50:30Z",
-      "versionDescription": "更新时间：2026-12-17 07:50\n\n更新：\n- 主屏幕壁纸支持图片、实况照片与视频\n- 多任务新增「快捷栏开关」\n- 多任务窗口新增红绿灯：红色关闭、黄色最小化，点按左上角时间唤出\n\n修复：\n- 合并应用更新时按最高版本安装，不再装到旧版\n- 91 源名称识别更稳定\n\n优化：\n- 清理无用代码，减小安装包体积\n- 存储与缓存优化\n- 全面流畅度优化，不掉帧、不卡顿",
+      "version": "3.8.15.7",
+      "versionDate": "2026-12-17T00:46:41Z",
+      "versionDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 07:50\n\n更新：\n- 主屏幕壁纸支持图片、实况照片与视频\n- 多任务新增「快捷栏开关」\n- 多任务窗口新增红绿灯：红色关闭、黄色最小化，点按左上角时间唤出\n\n修复：\n- 合并应用更新时按最高版本安装，不再装到旧版\n- 91 源名称识别更稳定\n\n优化：\n- 清理无用代码，减小安装包体积\n- 存储与缓存优化\n- 全面流畅度优化，不掉帧、不卡顿",
+      "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3568132,
+      "size": 3050476,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.6",
-          "date": "2026-12-16T23:50:30Z",
-          "localizedDescription": "更新时间：2026-12-17 07:50\n\n更新：\n- 主屏幕壁纸支持图片、实况照片与视频\n- 多任务新增「快捷栏开关」\n- 多任务窗口新增红绿灯：红色关闭、黄色最小化，点按左上角时间唤出\n\n修复：\n- 合并应用更新时按最高版本安装，不再装到旧版\n- 91 源名称识别更稳定\n\n优化：\n- 清理无用代码，减小安装包体积\n- 存储与缓存优化\n- 全面流畅度优化，不掉帧、不卡顿",
+          "version": "3.8.15.7",
+          "date": "2026-12-17T00:46:41Z",
+          "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3568132
+          "size": 3050476
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.6",
-              "date": "2026-12-16T23:50:30Z",
-              "localizedDescription": "更新时间：2026-12-17 07:50\n\n更新：\n- 主屏幕壁纸支持图片、实况照片与视频\n- 多任务新增「快捷栏开关」\n- 多任务窗口新增红绿灯：红色关闭、黄色最小化，点按左上角时间唤出\n\n修复：\n- 合并应用更新时按最高版本安装，不再装到旧版\n- 91 源名称识别更稳定\n\n优化：\n- 清理无用代码，减小安装包体积\n- 存储与缓存优化\n- 全面流畅度优化，不掉帧、不卡顿",
+              "version": "3.8.15.7",
+              "date": "2026-12-17T00:46:41Z",
+              "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3568132
+              "size": 3050476
             }
           ]
         }

@@ -4,12 +4,12 @@
     {
       "id": "lcd-104",
       "name": "LCDesktop 1.0.4",
-      "stage": "构建中",
-      "percent": 0,
+      "stage": "已发布",
+      "percent": 100,
       "detail": "",
       "startedAt": "2026-12-17T00:47:04Z",
-      "updatedAt": "2026-12-17T00:47:04Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T00:48:07Z",
+      "state": "done"
     },
     {
       "id": "LC 3.8.15.7",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:47:04Z"
+  "updatedAt": "2026-12-17T00:48:07Z"
 }

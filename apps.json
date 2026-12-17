@@ -298,14 +298,14 @@
       "version": "3.8.15.33",
       "versionDate": "2026-12-17T15:41:04Z",
       "versionDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-      "downloadURL": "https://github.com/Jonny-Zhou/Jonny-Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
+      "downloadURL": "https://github.com/Jonny-Zhou/Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
       "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Archive/LiveContainer_LC/screenshots/AppIcon1024.png",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Archive/LiveContainer_LC/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
       "size": 3362674,
       "screenshotURLs": [
-        "https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Archive/LiveContainer_LC/screenshots/1.png"
+        "https://raw.githubusercontent.com/Jonny-Zhou/Archive/LiveContainer_LC/screenshots/1.png"
       ],
       "appPermissions": {
         "entitlements": [
@@ -360,7 +360,7 @@
           "version": "3.8.15.33",
           "date": "2026-12-17T15:41:04Z",
           "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-          "downloadURL": "https://github.com/Jonny-Zhou/Jonny-Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
+          "downloadURL": "https://github.com/Jonny-Zhou/Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
           "size": 3362674
         }
       ],
@@ -372,7 +372,7 @@
               "version": "3.8.15.33",
               "date": "2026-12-17T15:41:04Z",
               "localizedDescription": "更新时间：2026-12-17 23:41\n\n修复：\n- 修复个别图标打开应用时闪退：图标统一转为位图后显示，矢量图标不再导致崩溃\n- 图标显示增加兜底，异常图标自动用占位图代替",
-              "downloadURL": "https://github.com/Jonny-Zhou/Jonny-Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
+              "downloadURL": "https://github.com/Jonny-Zhou/Archive/releases/download/archive-lc-3.8.15.33/LiveContainer.ipa",
               "size": 3362674
             }
           ]
@@ -383,8 +383,8 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "category": "utilities",
       "developerName": "Jonny",
-      "downloadURL": "https://github.com/Jonny-Zhou/Jonny-Archive/releases/download/archive-zc-2.0.0.50/zContainer.ipa",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Archive/zContainer_ZC-zc-release/zc-icon.png",
+      "downloadURL": "https://github.com/Jonny-Zhou/Archive/releases/download/archive-zc-2.0.0.50/zContainer.ipa",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Archive/zContainer_ZC-zc-release/zc-icon.png",
       "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
       "name": "zContainer",
       "screenshotURLs": [],
@@ -397,7 +397,7 @@
       "versions": [
         {
           "date": "2026-12-15T09:32:31Z",
-          "downloadURL": "https://github.com/Jonny-Zhou/Jonny-Archive/releases/download/archive-zc-2.0.0.50/zContainer.ipa",
+          "downloadURL": "https://github.com/Jonny-Zhou/Archive/releases/download/archive-zc-2.0.0.50/zContainer.ipa",
           "localizedDescription": "回滚版：恢复 2.0.0.48 的客体打开方式（图标遮罩等首帧）和设置、软件源原来的顶部栏。2.0.0.49 的快照遮罩与滚动边缘顶栏效果不佳，已撤回。本版与 2.0.0.48 功能一致，更新后即回到上一版体验。",
           "minOSVersion": "17.0",
           "size": 7246839,

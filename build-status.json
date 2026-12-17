@@ -4,11 +4,11 @@
     {
       "id": "lc-381526",
       "name": "LC 3.8.15.26",
-      "stage": "编译",
-      "percent": 45,
+      "stage": "发布",
+      "percent": 90,
       "detail": "安装跳转修复+更新角标",
       "startedAt": "2026-12-17T12:13:10Z",
-      "updatedAt": "2026-12-17T12:13:10Z",
+      "updatedAt": "2026-12-17T12:20:16Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T12:13:10Z"
+  "updatedAt": "2026-12-17T12:20:16Z"
 }

@@ -6,10 +6,10 @@
       "name": "LCDesktop 1.0.23",
       "stage": "完成",
       "percent": 100,
-      "detail": "已发布，raw 验证通过",
+      "detail": "检查更新面板改版已发布",
       "startedAt": "2026-12-17T07:50:36Z",
-      "updatedAt": "2026-12-17T07:58:24Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T07:58:26Z",
+      "state": "done"
     },
     {
       "id": "lc-3.8.15.13",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T07:58:24Z"
+  "updatedAt": "2026-12-17T07:58:26Z"
 }

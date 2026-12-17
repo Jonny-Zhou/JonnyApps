@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.12",
-      "versionDate": "2026-12-17T07:23:08Z",
-      "versionDescription": "更新时间：2026-12-17 15:23\n\n更新：\n- 视频壁纸帧率选项改为 30/60/120Hz，源帧率低于上限时按源帧率播放并明示有效帧率\n- 壁纸预览右上角显示实际帧率，播放按钮可在预览内播放视频壁纸",
+      "version": "3.8.15.13",
+      "versionDate": "2026-12-17T07:50:49Z",
+      "versionDescription": "更新时间：2026-12-17 15:50\n\n修复：\n- 在桌面模式更换壁纸后回到本体，壁纸立即刷新，不用再切换标签页\n\n优化：\n- SideStore 汉化模块改为平铺在模块根目录（与 LCDesktop 同规矩），旧文件夹副本自动迁移清理，模块列表不再出现重复项\n- 汉化模块更新到 1.0.1，翻译表不变",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 15:23\n\n更新：\n- 视频壁纸帧率选项改为 30/60/120Hz，源帧率低于上限时按源帧率播放并明示有效帧率\n- 壁纸预览右上角显示实际帧率，播放按钮可在预览内播放视频壁纸",
+      "localizedDescription": "更新时间：2026-12-17 15:50\n\n修复：\n- 在桌面模式更换壁纸后回到本体，壁纸立即刷新，不用再切换标签页\n\n优化：\n- SideStore 汉化模块改为平铺在模块根目录（与 LCDesktop 同规矩），旧文件夹副本自动迁移清理，模块列表不再出现重复项\n- 汉化模块更新到 1.0.1，翻译表不变",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3144255,
+      "size": 3147088,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.12",
-          "date": "2026-12-17T07:23:08Z",
-          "localizedDescription": "更新时间：2026-12-17 15:23\n\n更新：\n- 视频壁纸帧率选项改为 30/60/120Hz，源帧率低于上限时按源帧率播放并明示有效帧率\n- 壁纸预览右上角显示实际帧率，播放按钮可在预览内播放视频壁纸",
+          "version": "3.8.15.13",
+          "date": "2026-12-17T07:50:49Z",
+          "localizedDescription": "更新时间：2026-12-17 15:50\n\n修复：\n- 在桌面模式更换壁纸后回到本体，壁纸立即刷新，不用再切换标签页\n\n优化：\n- SideStore 汉化模块改为平铺在模块根目录（与 LCDesktop 同规矩），旧文件夹副本自动迁移清理，模块列表不再出现重复项\n- 汉化模块更新到 1.0.1，翻译表不变",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3144255
+          "size": 3147088
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.12",
-              "date": "2026-12-17T07:23:08Z",
-              "localizedDescription": "更新时间：2026-12-17 15:23\n\n更新：\n- 视频壁纸帧率选项改为 30/60/120Hz，源帧率低于上限时按源帧率播放并明示有效帧率\n- 壁纸预览右上角显示实际帧率，播放按钮可在预览内播放视频壁纸",
+              "version": "3.8.15.13",
+              "date": "2026-12-17T07:50:49Z",
+              "localizedDescription": "更新时间：2026-12-17 15:50\n\n修复：\n- 在桌面模式更换壁纸后回到本体，壁纸立即刷新，不用再切换标签页\n\n优化：\n- SideStore 汉化模块改为平铺在模块根目录（与 LCDesktop 同规矩），旧文件夹副本自动迁移清理，模块列表不再出现重复项\n- 汉化模块更新到 1.0.1，翻译表不变",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3144255
+              "size": 3147088
             }
           ]
         }

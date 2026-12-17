@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.7",
-      "versionDate": "2026-12-17T00:46:41Z",
-      "versionDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
+      "version": "3.8.15.8",
+      "versionDate": "2026-12-17T00:53:33Z",
+      "versionDescription": "更新时间：2026-12-17 08:53\n\n更新：\n- App 界面新增显示模式：列表×1、列表×2、网格×3、网格×4、网格×5，点按启动应用\n修复：\n- 悬浮按钮隐藏后点按屏幕无法唤回\n优化：\n- 源图标缓存：进源直接显示缓存图标，图标变更时才更新",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
+      "localizedDescription": "更新时间：2026-12-17 08:53\n\n更新：\n- App 界面新增显示模式：列表×1、列表×2、网格×3、网格×4、网格×5，点按启动应用\n修复：\n- 悬浮按钮隐藏后点按屏幕无法唤回\n优化：\n- 源图标缓存：进源直接显示缓存图标，图标变更时才更新",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3050476,
+      "size": 3068393,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.7",
-          "date": "2026-12-17T00:46:41Z",
-          "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
+          "version": "3.8.15.8",
+          "date": "2026-12-17T00:53:33Z",
+          "localizedDescription": "更新时间：2026-12-17 08:53\n\n更新：\n- App 界面新增显示模式：列表×1、列表×2、网格×3、网格×4、网格×5，点按启动应用\n修复：\n- 悬浮按钮隐藏后点按屏幕无法唤回\n优化：\n- 源图标缓存：进源直接显示缓存图标，图标变更时才更新",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3050476
+          "size": 3068393
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.7",
-              "date": "2026-12-17T00:46:41Z",
-              "localizedDescription": "更新时间：2026-12-17 08:46\n\n优化：\n- 精简语言包，仅保留中文与英文，减小安装包体积\n- 精简图标资源，减小安装包体积\n- 剥离符号表，减小安装包体积",
+              "version": "3.8.15.8",
+              "date": "2026-12-17T00:53:33Z",
+              "localizedDescription": "更新时间：2026-12-17 08:53\n\n更新：\n- App 界面新增显示模式：列表×1、列表×2、网格×3、网格×4、网格×5，点按启动应用\n修复：\n- 悬浮按钮隐藏后点按屏幕无法唤回\n优化：\n- 源图标缓存：进源直接显示缓存图标，图标变更时才更新",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3050476
+              "size": 3068393
             }
           ]
         }

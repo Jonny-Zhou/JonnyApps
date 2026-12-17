@@ -4,11 +4,11 @@
     {
       "id": "LCDesktop 1.0.23",
       "name": "LCDesktop 1.0.23",
-      "stage": "编译",
-      "percent": 45,
-      "detail": "检查更新面板改版（LCHome 样式+发现新版直接弹窗）",
+      "stage": "发布",
+      "percent": 90,
+      "detail": "构建完成，推送 LCTweaks",
       "startedAt": "2026-12-17T07:50:36Z",
-      "updatedAt": "2026-12-17T07:50:36Z",
+      "updatedAt": "2026-12-17T07:52:10Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T07:50:36Z"
+  "updatedAt": "2026-12-17T07:52:10Z"
 }

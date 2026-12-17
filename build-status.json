@@ -4,11 +4,11 @@
     {
       "id": "lcd-1.0.3",
       "name": "LCDesktop 1.0.3",
-      "stage": "编译中",
-      "percent": 45,
-      "detail": "紧急修复：默认进桌面关、退出路径、Dock 磨砂材质",
+      "stage": "发布中",
+      "percent": 90,
+      "detail": "推送 LCTweaks 并验证更新源",
       "startedAt": "2026-12-17T00:39:19Z",
-      "updatedAt": "2026-12-17T00:39:19Z",
+      "updatedAt": "2026-12-17T00:39:59Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:39:19Z"
+  "updatedAt": "2026-12-17T00:39:59Z"
 }

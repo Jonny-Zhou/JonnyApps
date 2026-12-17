@@ -2,6 +2,16 @@
   "version": 1,
   "builds": [
     {
+      "id": "lcd-1.0.2",
+      "name": "LCDesktop 1.0.2",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "启动钮修复已发布（LCTweaks）",
+      "startedAt": "2026-12-17T00:34:06Z",
+      "updatedAt": "2026-12-17T00:34:06Z",
+      "state": "done"
+    },
+    {
       "id": "lcd",
       "name": "LCDesktop 1.0.1",
       "stage": "done",
@@ -70,17 +80,7 @@
       "startedAt": "2026-12-16T21:26:26Z",
       "updatedAt": "2026-12-16T21:34:08Z",
       "state": "done"
-    },
-    {
-      "id": "lc-3.8.15.2",
-      "name": "LC 3.8.15.2",
-      "stage": "完成",
-      "percent": 100,
-      "detail": "独立版+二合一已发布，三源验证 3.8.15.2",
-      "startedAt": "2026-12-16T20:52:55Z",
-      "updatedAt": "2026-12-16T21:18:01Z",
-      "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:19:45Z"
+  "updatedAt": "2026-12-17T00:34:06Z"
 }

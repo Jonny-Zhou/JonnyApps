@@ -4,12 +4,12 @@
     {
       "id": "LC 3.8.15.7",
       "name": "LC 3.8.15.7",
-      "stage": "发布",
-      "percent": 90,
-      "detail": "生成源并发布",
+      "stage": "完成",
+      "percent": 100,
+      "detail": "",
       "startedAt": "2026-12-17T00:14:46Z",
-      "updatedAt": "2026-12-17T00:48:41Z",
-      "state": "running"
+      "updatedAt": "2026-12-17T00:51:12Z",
+      "state": "done"
     },
     {
       "id": "lcd-104",
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T00:48:41Z"
+  "updatedAt": "2026-12-17T00:51:12Z"
 }

@@ -12,13 +12,13 @@
 - LiveContainer_LC（LC 封存独立仓）：https://github.com/Jonny-Zhou/LiveContainer_LC
 - zContainer（ZC 封存独立仓）：https://github.com/Jonny-Zhou/zContainer
 - LCTweaks（模块仓）：https://github.com/Jonny-Zhou/LCTweaks
-- JonnyApps（合并源仓）：https://github.com/Jonny-Zhou/JonnyApps
+- Jonny-Apps（合并源仓）：https://github.com/Jonny-Zhou/Jonny-Apps
 
 ## 软件源
 
 - Jonny's Apps 合并源：
   ```
-  https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/release/apps.json
+  https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/release/apps.json
   ```
 - LiveContainer+SideStore（Jonny）二合一源：
   ```
@@ -32,4 +32,4 @@
 
 ## 跳转
 
-- [打开 Classic](https://htmlpreview.github.io/?https://raw.githubusercontent.com/Jonny-Zhou/JonnyApps/main/links/open-classic.html)
+- [打开 Classic](https://htmlpreview.github.io/?https://raw.githubusercontent.com/Jonny-Zhou/Jonny-Apps/main/links/open-classic.html)

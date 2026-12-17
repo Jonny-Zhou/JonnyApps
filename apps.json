@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.16",
-      "versionDate": "2026-12-17T09:29:38Z",
-      "versionDescription": "更新时间：2026-12-17 17:29\n\n修复：\n- 软件源页的源标签图标不显示：图标加载改为任务驱动并自动重试，源数据到达后标签图标立即加载，不再一直显示占位图\n- App 页网格模式图标有一道斜线：图标圆角烘焙改用系统连续圆角，网格与列表图标都干净无接缝\n\n优化：\n- 软件源切换排序不再卡顿：两种排序在后台一次算好，切换只换顺序；安装状态判定提前算好，滚动与切换更跟手",
+      "version": "3.8.15.17",
+      "versionDate": "2026-12-17T09:49:03Z",
+      "versionDescription": "更新时间：2026-12-17 17:49\n\n修复：\n- 部分应用启动闪退（自带 dylib 签名团队不一致被系统拒绝加载）：启动前逐个校验应用内全部可执行文件与动态库的签名团队，不一致的自动重签并复验，不再只查主程序\n- 签名途中崩溃后误报「应用可能已损坏」：下次启动先校验并修复该应用的签名，校验通过不再报错\n- 从桌面模式更换壁纸后回 LC 仍需切页才刷新：桌面窗口隐藏即强制重读壁纸文件并重新提交，图片与视频都立即生效\n\n优化：\n- 诊断日志统一收进 Documents/Logs 文件夹，根目录不再散落日志文件",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 17:29\n\n修复：\n- 软件源页的源标签图标不显示：图标加载改为任务驱动并自动重试，源数据到达后标签图标立即加载，不再一直显示占位图\n- App 页网格模式图标有一道斜线：图标圆角烘焙改用系统连续圆角，网格与列表图标都干净无接缝\n\n优化：\n- 软件源切换排序不再卡顿：两种排序在后台一次算好，切换只换顺序；安装状态判定提前算好，滚动与切换更跟手",
+      "localizedDescription": "更新时间：2026-12-17 17:49\n\n修复：\n- 部分应用启动闪退（自带 dylib 签名团队不一致被系统拒绝加载）：启动前逐个校验应用内全部可执行文件与动态库的签名团队，不一致的自动重签并复验，不再只查主程序\n- 签名途中崩溃后误报「应用可能已损坏」：下次启动先校验并修复该应用的签名，校验通过不再报错\n- 从桌面模式更换壁纸后回 LC 仍需切页才刷新：桌面窗口隐藏即强制重读壁纸文件并重新提交，图片与视频都立即生效\n\n优化：\n- 诊断日志统一收进 Documents/Logs 文件夹，根目录不再散落日志文件",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3162148,
+      "size": 3167461,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.16",
-          "date": "2026-12-17T09:29:38Z",
-          "localizedDescription": "更新时间：2026-12-17 17:29\n\n修复：\n- 软件源页的源标签图标不显示：图标加载改为任务驱动并自动重试，源数据到达后标签图标立即加载，不再一直显示占位图\n- App 页网格模式图标有一道斜线：图标圆角烘焙改用系统连续圆角，网格与列表图标都干净无接缝\n\n优化：\n- 软件源切换排序不再卡顿：两种排序在后台一次算好，切换只换顺序；安装状态判定提前算好，滚动与切换更跟手",
+          "version": "3.8.15.17",
+          "date": "2026-12-17T09:49:03Z",
+          "localizedDescription": "更新时间：2026-12-17 17:49\n\n修复：\n- 部分应用启动闪退（自带 dylib 签名团队不一致被系统拒绝加载）：启动前逐个校验应用内全部可执行文件与动态库的签名团队，不一致的自动重签并复验，不再只查主程序\n- 签名途中崩溃后误报「应用可能已损坏」：下次启动先校验并修复该应用的签名，校验通过不再报错\n- 从桌面模式更换壁纸后回 LC 仍需切页才刷新：桌面窗口隐藏即强制重读壁纸文件并重新提交，图片与视频都立即生效\n\n优化：\n- 诊断日志统一收进 Documents/Logs 文件夹，根目录不再散落日志文件",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3162148
+          "size": 3167461
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.16",
-              "date": "2026-12-17T09:29:38Z",
-              "localizedDescription": "更新时间：2026-12-17 17:29\n\n修复：\n- 软件源页的源标签图标不显示：图标加载改为任务驱动并自动重试，源数据到达后标签图标立即加载，不再一直显示占位图\n- App 页网格模式图标有一道斜线：图标圆角烘焙改用系统连续圆角，网格与列表图标都干净无接缝\n\n优化：\n- 软件源切换排序不再卡顿：两种排序在后台一次算好，切换只换顺序；安装状态判定提前算好，滚动与切换更跟手",
+              "version": "3.8.15.17",
+              "date": "2026-12-17T09:49:03Z",
+              "localizedDescription": "更新时间：2026-12-17 17:49\n\n修复：\n- 部分应用启动闪退（自带 dylib 签名团队不一致被系统拒绝加载）：启动前逐个校验应用内全部可执行文件与动态库的签名团队，不一致的自动重签并复验，不再只查主程序\n- 签名途中崩溃后误报「应用可能已损坏」：下次启动先校验并修复该应用的签名，校验通过不再报错\n- 从桌面模式更换壁纸后回 LC 仍需切页才刷新：桌面窗口隐藏即强制重读壁纸文件并重新提交，图片与视频都立即生效\n\n优化：\n- 诊断日志统一收进 Documents/Logs 文件夹，根目录不再散落日志文件",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3162148
+              "size": 3167461
             }
           ]
         }

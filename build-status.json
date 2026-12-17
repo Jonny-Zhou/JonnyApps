@@ -6,9 +6,9 @@
       "name": "LiveContainer 3.8.15.13",
       "stage": "编译中",
       "percent": 45,
-      "detail": "LCBootstrap 平铺迁移编译中",
+      "detail": "平铺迁移+壁纸重绘修复编译中",
       "startedAt": "2026-12-17T07:44:44Z",
-      "updatedAt": "2026-12-17T07:45:57Z",
+      "updatedAt": "2026-12-17T07:49:15Z",
       "state": "running"
     },
     {
@@ -82,5 +82,5 @@
       "state": "done"
     }
   ],
-  "updatedAt": "2026-12-17T07:45:57Z"
+  "updatedAt": "2026-12-17T07:49:15Z"
 }

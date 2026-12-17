@@ -295,15 +295,15 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "developerName": "Jonny",
       "subtitle": "无需真正安装即可运行 iOS 应用！",
-      "version": "3.8.15.30",
-      "versionDate": "2026-12-17T14:47:09Z",
-      "versionDescription": "更新时间：2026-12-17 22:47\n\n更新：\n- App 页应用名称下方显示版本号（网格与列表）\n- 视频壁纸默认 720P/60Hz，源帧率低于 60 自动 30Hz\n\n优化：\n- 下载卡片与软件、更新卡片统一样式\n- App 图标按系统原样显示\n- 视频壁纸在 LC 与桌面之间切换不断播，接着播",
+      "version": "3.8.15.31",
+      "versionDate": "2026-12-17T15:09:31Z",
+      "versionDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
       "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-17 22:47\n\n更新：\n- App 页应用名称下方显示版本号（网格与列表）\n- 视频壁纸默认 720P/60Hz，源帧率低于 60 自动 30Hz\n\n优化：\n- 下载卡片与软件、更新卡片统一样式\n- App 图标按系统原样显示\n- 视频壁纸在 LC 与桌面之间切换不断播，接着播",
+      "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/AppIcon1024.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 3337799,
+      "size": 3351467,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/LiveContainer/main/screenshots/1.png"
       ],
@@ -357,11 +357,11 @@
       },
       "versions": [
         {
-          "version": "3.8.15.30",
-          "date": "2026-12-17T14:47:09Z",
-          "localizedDescription": "更新时间：2026-12-17 22:47\n\n更新：\n- App 页应用名称下方显示版本号（网格与列表）\n- 视频壁纸默认 720P/60Hz，源帧率低于 60 自动 30Hz\n\n优化：\n- 下载卡片与软件、更新卡片统一样式\n- App 图标按系统原样显示\n- 视频壁纸在 LC 与桌面之间切换不断播，接着播",
+          "version": "3.8.15.31",
+          "date": "2026-12-17T15:09:31Z",
+          "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
           "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-          "size": 3337799
+          "size": 3351467
         }
       ],
       "releaseChannels": [
@@ -369,11 +369,11 @@
           "track": "nightly",
           "releases": [
             {
-              "version": "3.8.15.30",
-              "date": "2026-12-17T14:47:09Z",
-              "localizedDescription": "更新时间：2026-12-17 22:47\n\n更新：\n- App 页应用名称下方显示版本号（网格与列表）\n- 视频壁纸默认 720P/60Hz，源帧率低于 60 自动 30Hz\n\n优化：\n- 下载卡片与软件、更新卡片统一样式\n- App 图标按系统原样显示\n- 视频壁纸在 LC 与桌面之间切换不断播，接着播",
+              "version": "3.8.15.31",
+              "date": "2026-12-17T15:09:31Z",
+              "localizedDescription": "更新时间：2026-12-17 23:09\n\n更新：\n- 软件、更新页卡片长按菜单：复制链接、忽略更新（忽略后不计入更新数与全部更新，新版本发布会重新提醒）\n\n修复：\n- App 图标改用应用包内的原始图标，只切系统圆角：暗色图标边缘不再有一圈黑边\n- 视频壁纸在 LC 与桌面各自独立播放：切换时互不打断，各自从暂停处继续，不再来回跳转",
               "downloadURL": "https://github.com/Jonny-Zhou/LiveContainer/releases/download/nightly/LiveContainer.ipa",
-              "size": 3337799
+              "size": 3351467
             }
           ]
         }

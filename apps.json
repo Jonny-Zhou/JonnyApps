@@ -475,25 +475,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.16",
-      "versionDate": "2026-12-18T21:01:29Z",
-      "versionDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
+      "version": "2.0.0.17",
+      "versionDate": "2026-12-18T21:22:10Z",
+      "versionDescription": "更新时间：2026-12-19 05:22\n\n新增：\n- SideStore 窗口模式（试验）：SideStore 以全屏窗口打开，打开和关闭不再闪系统桌面；最小化后保持运行，切回不用重启\n- 设置→高级新增「以窗口打开签名应用」开关，关闭可切回经典启动\n\n优化：\n- SideStore 打开与关闭去掉首帧遮罩，经典启动交接更干净\n- 窗口模式下小组件与快捷指令的全部刷新直接复用窗口里的 SideStore，不再起第二个实例",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
+      "localizedDescription": "更新时间：2026-12-19 05:22\n\n新增：\n- SideStore 窗口模式（试验）：SideStore 以全屏窗口打开，打开和关闭不再闪系统桌面；最小化后保持运行，切回不用重启\n- 设置→高级新增「以窗口打开签名应用」开关，关闭可切回经典启动\n\n优化：\n- SideStore 打开与关闭去掉首帧遮罩，经典启动交接更干净\n- 窗口模式下小组件与快捷指令的全部刷新直接复用窗口里的 SideStore，不再起第二个实例",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11445978,
+      "size": 11452519,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.16",
-          "date": "2026-12-18T21:01:29Z",
-          "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
+          "version": "2.0.0.17",
+          "date": "2026-12-18T21:22:10Z",
+          "localizedDescription": "更新时间：2026-12-19 05:22\n\n新增：\n- SideStore 窗口模式（试验）：SideStore 以全屏窗口打开，打开和关闭不再闪系统桌面；最小化后保持运行，切回不用重启\n- 设置→高级新增「以窗口打开签名应用」开关，关闭可切回经典启动\n\n优化：\n- SideStore 打开与关闭去掉首帧遮罩，经典启动交接更干净\n- 窗口模式下小组件与快捷指令的全部刷新直接复用窗口里的 SideStore，不再起第二个实例",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11445978,
+          "size": 11452519,
           "minOSVersion": "17.0"
         }
       ],
@@ -502,11 +502,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.16",
-              "date": "2026-12-18T21:01:29Z",
-              "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
+              "version": "2.0.0.17",
+              "date": "2026-12-18T21:22:10Z",
+              "localizedDescription": "更新时间：2026-12-19 05:22\n\n新增：\n- SideStore 窗口模式（试验）：SideStore 以全屏窗口打开，打开和关闭不再闪系统桌面；最小化后保持运行，切回不用重启\n- 设置→高级新增「以窗口打开签名应用」开关，关闭可切回经典启动\n\n优化：\n- SideStore 打开与关闭去掉首帧遮罩，经典启动交接更干净\n- 窗口模式下小组件与快捷指令的全部刷新直接复用窗口里的 SideStore，不再起第二个实例",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11445978,
+              "size": 11452519,
               "minOSVersion": "17.0"
             }
           ]
@@ -523,6 +523,15 @@
       "versions": [
         {
           "version": "1.3",
+          "buildVersion": "22",
+          "date": "2026-12-18T21:28:38Z",
+          "localizedDescription": "更新时间：2026-12-19 05:28\n\n更新\n- 精简版 v2：系统镜像极简化，首次下载约 780MB（v1 约 1.1GB）\n- 首次启动可选择精简版或全量版系统镜像；已有镜像的老安装自动沿用，不重复下载\n- 设置中可切换系统镜像，数据保留\n- 32 位（armeabi-v7a）应用照常支持\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-2/Andarium-Lite-1.3-22-slim.ipa",
+          "size": 188660374,
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "1.3",
           "buildVersion": "21",
           "date": "2026-12-18T02:09:19Z",
           "localizedDescription": "更新时间：2026-12-18 10:09\n\n更新\n- 精简版 v1：IPA 不带系统镜像，首次启动自动下载安卓系统镜像并校验，下载完成后重新打开应用即可启动安卓\n- 下载界面与系统镜像文案中文\n\n说明\n- 基于 Andarium 1.3，系统镜像为上游预构建原样文件，未改动\n- 需要 iOS 26 及以上、A14 及以上；首次下载约 1GB",
@@ -532,7 +541,7 @@
         }
       ],
       "version": "1.3",
-      "size": 188642488
+      "size": 188660374
     }
   ],
   "news": []

@@ -249,7 +249,7 @@ struct DownloadsView: View {
             Text(job.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
-            Text("\(Format.bytes(downloads.downloadedBytes(job))) / \(Format.bytes(job.totalBytes > 0 ? job.totalBytes : nil))")
+            Text("\(Format.downloadedBytes(downloads.downloadedBytes(job))) / \(Format.bytes(job.totalBytes > 0 ? job.totalBytes : nil))")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -267,11 +267,16 @@ struct DownloadsView: View {
             Text(job.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
-            Text(job.errorMessage ?? "下载失败")
-                .font(.system(size: 12))
-                .foregroundStyle(.red)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
+            HStack(alignment: .top, spacing: 5) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                Text(job.errorMessage ?? "下载失败")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
             HStack(spacing: 10) {
                 smallButton("重试") { downloads.resume(job) }
                 iconButton("trash") { downloads.cancel(job) }
@@ -330,7 +335,7 @@ struct DownloadsView: View {
                     Text(job.appName)
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(1)
-                    Text("\(Format.bytes(written)) / \(Format.bytes(job.totalBytes > 0 ? job.totalBytes : nil))\(speedText(job))")
+                    Text("\(Format.downloadedBytes(written)) / \(Format.bytes(job.totalBytes > 0 ? job.totalBytes : nil))\(speedText(job))")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }
@@ -359,10 +364,15 @@ struct DownloadsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(job.appName)
                         .font(.system(size: 16, weight: .semibold))
-                    Text(job.errorMessage ?? "下载失败")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.red)
-                        .lineLimit(2)
+                    HStack(alignment: .top, spacing: 5) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.red)
+                        Text(job.errorMessage ?? "下载失败")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.red)
+                            .lineLimit(2)
+                    }
                 }
                 Spacer()
                 Button("重试") { downloads.resume(job) }

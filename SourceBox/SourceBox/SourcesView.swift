@@ -14,13 +14,6 @@ struct SourcesView: View {
     @State private var errorRecord: SourceRecord?
     /// Working order while editing; committed on 完成 (exit saves).
     @State private var draftOrder: [UUID] = []
-    @State private var draggingID: UUID?
-    @State private var dragTranslation: CGFloat = 0
-    @State private var dragStartIndex = 0
-    @State private var dragTargetIndex = 0
-
-    /// Card height (96) + stack spacing (14): one reorder step.
-    private let rowStep: CGFloat = 110
 
     private var displayedRecords: [SourceRecord] {
         guard editMode == .active, !draftOrder.isEmpty else { return store.records }
@@ -33,49 +26,69 @@ struct SourcesView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    TabTopAnchor()
-                    header
-                    if store.records.isEmpty {
-                        EmptyStateView(symbol: "books.vertical", title: "还没有软件源", message: "点左上角 + 添加一个 AltSource 源地址")
-                    }
-                    ForEach(displayedRecords) { record in
-                        SourceCard(
-                            record: record,
-                            editMode: editMode == .active,
-                            onDrag: { value in dragChanged(record, value) },
-                            onDragEnd: { dragEnded() }
-                        ) {
-                            if editMode != .active, record.enabled {
-                                selectedSource = record.id
-                            }
-                        }
-                        .offset(y: dragOffset(for: record))
-                        .scaleEffect(draggingID == record.id ? 1.02 : 1)
-                        .shadow(color: .black.opacity(draggingID == record.id ? 0.25 : 0), radius: 12, y: 6)
-                        .zIndex(draggingID == record.id ? 2 : 0)
-                        .animation(.snappy(duration: 0.2), value: dragTargetIndex)
-                        .modifier(SourceCardMenu(
-                            enabled: editMode != .active,
-                            hasError: record.lastError != nil,
-                            onCopy: { UIPasteboard.general.string = record.urlString },
-                            onEdit: { editRecord = record },
-                            onRefresh: { Task { await store.refreshSource(record.id, force: true) } },
-                            onErrorDetail: { errorRecord = record },
-                            onDelete: { store.deleteSource(record) }
-                        ))
-                    }
-                    Text(editMode == .active
-                         ? "拖动右侧手柄调整顺序 · 点「完成」保存"
-                         : "点按源查看软件 · 开关可暂停使用该源 · 长按更多操作")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 4)
+            // Native List reorder: edit mode shows the system drag
+            // handles and onMove edits draftOrder; 完成 commits via
+            // applySourceOrder. (The hand-rolled drag ghosted and
+            // overlapped neighbours.)
+            List {
+                TabTopAnchor()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                header
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 7, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                if store.records.isEmpty {
+                    EmptyStateView(symbol: "books.vertical", title: "还没有软件源", message: "点左上角 + 添加一个 AltSource 源地址")
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 7, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 110)
+                ForEach(displayedRecords) { record in
+                    SourceCard(record: record, editMode: editMode == .active) {
+                        if editMode != .active, record.enabled {
+                            selectedSource = record.id
+                        }
+                    }
+                    .modifier(SourceCardMenu(
+                        enabled: editMode != .active,
+                        hasError: record.lastError != nil,
+                        onCopy: { UIPasteboard.general.string = record.urlString },
+                        onEdit: { editRecord = record },
+                        onRefresh: { Task { await store.refreshSource(record.id, force: true) } },
+                        onErrorDetail: { errorRecord = record },
+                        onDelete: { store.deleteSource(record) }
+                    ))
+                    .listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+                .onMove { offsets, destination in
+                    var ids = displayedRecords.map { $0.id }
+                    ids.move(fromOffsets: offsets, toOffset: destination)
+                    draftOrder = ids
+                }
+                Text(editMode == .active
+                     ? "拖动右侧手柄调整顺序 · 点「完成」保存"
+                     : "点按源查看软件 · 开关可暂停使用该源 · 长按更多操作")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 0, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                // Bottom clearance for the Dock.
+                Color.clear
+                    .frame(height: 110)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.editMode, $editMode)
+            .environment(\.defaultMinListRowHeight, 1)
             .sheet(item: $unlockRecord) { record in
                 UnlockSheet(record: record)
             }
@@ -144,7 +157,7 @@ struct SourcesView: View {
         .padding(.top, 6)
     }
 
-    // MARK: Drag reorder (edit mode)
+    // MARK: Edit mode (native List reorder)
 
     private func toggleEditMode() {
         withAnimation(.snappy(duration: 0.25)) {
@@ -152,8 +165,6 @@ struct SourcesView: View {
                 // Exit saves the order.
                 store.applySourceOrder(draftOrder)
                 draftOrder = []
-                draggingID = nil
-                dragTranslation = 0
                 editMode = .inactive
             } else {
                 draftOrder = store.records.map { $0.id }
@@ -161,66 +172,12 @@ struct SourcesView: View {
             }
         }
     }
-
-    /// Drag reorder, rebuilt around one rule: the data order never
-    /// changes mid-drag. The dragged card is a single lifted view that
-    /// follows the finger by offset; cards between the start and target
-    /// slots shift one row via animated offset, opening the gap the
-    /// dragged card will land in. The move commits once, on release.
-    /// (The old build mutated draftOrder mid-drag and compensated with a
-    /// remainder offset — layout and offset fought, double-rendering
-    /// the card and overlapping neighbours.)
-    private func dragChanged(_ record: SourceRecord, _ value: DragGesture.Value) {
-        if draggingID == nil {
-            draggingID = record.id
-            dragStartIndex = draftOrder.firstIndex(of: record.id) ?? 0
-            dragTargetIndex = dragStartIndex
-        }
-        guard draggingID == record.id else { return }
-        dragTranslation = value.translation.height
-        let target = min(max(dragStartIndex + Int((dragTranslation / rowStep).rounded()), 0), draftOrder.count - 1)
-        if target != dragTargetIndex {
-            dragTargetIndex = target
-        }
-    }
-
-    private func dragEnded() {
-        guard let draggingID else { return }
-        withAnimation(.snappy(duration: 0.22)) {
-            if dragTargetIndex != dragStartIndex,
-               let current = draftOrder.firstIndex(of: draggingID) {
-                draftOrder.move(
-                    fromOffsets: IndexSet(integer: current),
-                    toOffset: dragTargetIndex > current ? dragTargetIndex + 1 : dragTargetIndex
-                )
-            }
-            self.draggingID = nil
-            dragTranslation = 0
-            dragTargetIndex = dragStartIndex
-        }
-    }
-
-    /// Dragged card: full finger translation. Cards between start and
-    /// target: one row toward the start slot (animated by the
-    /// dragTargetIndex animation on the row). Everyone else: 0.
-    private func dragOffset(for record: SourceRecord) -> CGFloat {
-        guard let draggingID else { return 0 }
-        if record.id == draggingID { return dragTranslation }
-        guard let index = draftOrder.firstIndex(of: record.id) else { return 0 }
-        if dragTargetIndex > dragStartIndex, index > dragStartIndex, index <= dragTargetIndex {
-            return -rowStep
-        }
-        if dragTargetIndex < dragStartIndex, index < dragStartIndex, index >= dragTargetIndex {
-            return rowStep
-        }
-        return 0
-    }
 }
 
 /// Long-press menu for a source card. In edit mode the modifier returns
 /// the card untouched — registering a contextMenu with empty content
-/// still creates a preview interaction, which ghost-rendered the card
-/// during drags.
+/// still creates a preview interaction that fights the List's native
+/// reorder drag.
 private struct SourceCardMenu: ViewModifier {
     var enabled: Bool
     var hasError: Bool
@@ -261,11 +218,8 @@ struct SourceCard: View {
     @EnvironmentObject private var store: SourceStore
     var record: SourceRecord
     var editMode: Bool
-    var onDrag: (DragGesture.Value) -> Void = { _ in }
-    var onDragEnd: () -> Void = {}
     var onTap: () -> Void
 
-    @State private var statusWidth: CGFloat = 0
     @State private var showUpdated = false
 
     private var refreshStatusText: String {
@@ -348,65 +302,52 @@ struct SourceCard: View {
                             .font(.system(size: 13))
                             .foregroundStyle(statusLine.color)
                             .lineLimit(1)
-                            .onGeometryChange(for: CGFloat.self) { proxy in
-                                proxy.size.width
-                            } action: { width in
-                                statusWidth = width
-                            }
-                        // Address line: single line, tail-truncated to the
-                        // status line's width.
+                        // Address line: fixed width (the full text column,
+                        // capped at 340pt) so it doesn't stretch/shrink
+                        // with the status line above it.
                         Text(urlLineText)
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.5))
                             .lineLimit(1)
                             .truncationMode(.tail)
-                            .frame(width: statusWidth > 0 ? statusWidth : nil, alignment: .leading)
+                            .frame(maxWidth: 340, alignment: .leading)
                     }
+                    .layoutPriority(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(editMode)
-            if editMode {
-                // Drag handle (edit mode): drag to reorder, 完成 saves.
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 44, height: 64)
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { onDrag($0) }
-                            .onEnded { _ in onDragEnd() }
-                    )
-            } else {
-            // Right column: app count on top, enable toggle below it.
-            VStack(spacing: 6) {
-                if store.refreshing.contains(record.id), appCount == nil {
-                    ProgressView()
-                        .tint(.white)
-                        .frame(height: 30)
-                } else if let appCount {
-                    Text("\(appCount)")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(minWidth: 34)
-                        .frame(height: 30)
-                        .padding(.horizontal, 4)
-                        .background(Color.white.opacity(0.28), in: Capsule())
-                } else {
-                    Color.clear.frame(height: 30)
+            // Edit mode: the List's native reorder handle takes the
+            // trailing edge, so the count/toggle column steps aside.
+            if !editMode {
+                // Right column: app count on top, enable toggle below it.
+                VStack(spacing: 6) {
+                    if store.refreshing.contains(record.id), appCount == nil {
+                        ProgressView()
+                            .tint(.white)
+                            .frame(height: 30)
+                    } else if let appCount {
+                        Text("\(appCount)")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 34)
+                            .frame(height: 30)
+                            .padding(.horizontal, 4)
+                            .background(Color.white.opacity(0.28), in: Capsule())
+                    } else {
+                        Color.clear.frame(height: 30)
+                    }
+                    Toggle("", isOn: Binding(
+                        get: { record.enabled },
+                        set: { store.setEnabled(record, $0) }
+                    ))
+                    .labelsHidden()
+                    .tint(.green)
+                    .scaleEffect(0.78)
+                    .frame(height: 26)
                 }
-                Toggle("", isOn: Binding(
-                    get: { record.enabled },
-                    set: { store.setEnabled(record, $0) }
-                ))
-                .labelsHidden()
-                .tint(.green)
-                .scaleEffect(0.78)
-                .frame(height: 26)
-            }
             }
         }
         .padding(.horizontal, 18)
@@ -845,14 +786,12 @@ struct SourceAppsView: View {
         .navigationTitle(record.map { store.sourceName(for: $0) } ?? source?.name ?? "软件源")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            // Separate items: one shared item merges the two glass
-            // capsules into a single colliding blob.
+            // One combined capsule; hide the toolbar's shared glass
+            // background so the capsule doesn't nest inside it （套娃）.
             ToolbarItem(placement: .topBarTrailing) {
-                SortToggleButton()
+                SortLayoutCapsule()
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                LayoutToggleButton()
-            }
+            .sharedBackgroundVisibility(.hidden)
         }
         .refreshable {
             await store.refreshSource(sourceID, force: true)

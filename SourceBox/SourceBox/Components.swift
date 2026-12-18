@@ -576,6 +576,62 @@ struct SortToggleButton: View {
     }
 }
 
+/// Combined sort + layout control for the source detail toolbar: one
+/// capsule holding a bare sort Menu and a bare layout button split by
+/// a hairline. The standalone toggles draw their own capsule/circle,
+/// which nested inside the iOS 26 toolbar's shared glass （套娃）; here
+/// only this single capsule draws a background.
+struct SortLayoutCapsule: View {
+    @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
+    @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
+
+    var body: some View {
+        let sort = CatalogSort(rawValue: sortRaw) ?? .defaultOrder
+        let layout = CatalogLayout(rawValue: layoutRaw) ?? .banner
+        HStack(spacing: 0) {
+            Menu {
+                ForEach([CatalogSort.defaultOrder, CatalogSort.newest], id: \.rawValue) { option in
+                    Button {
+                        sortRaw = option.rawValue
+                    } label: {
+                        if option == sort {
+                            Label(option.label, systemImage: "checkmark")
+                        } else {
+                            Text(option.label)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(sort.label)
+                        .font(.system(size: 14, weight: .medium))
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, 10)
+                .frame(height: 42)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Divider()
+                .frame(height: 20)
+            Button {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                    layoutRaw = layout.toggled.rawValue
+                }
+            } label: {
+                Image(systemName: layout.symbol)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 40, height: 42)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+    }
+}
+
 struct BigActionButton: View {
     var title: String
     var enabled: Bool = true

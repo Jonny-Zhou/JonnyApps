@@ -1262,6 +1262,13 @@ enum Format {
         return ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
     }
 
+    /// Downloaded-so-far side of a progress label: 0 reads "0 KB", never
+    /// 未知大小 (that stays for the unknown total side via `bytes`).
+    static func downloadedBytes(_ value: Int64) -> String {
+        guard value > 0 else { return "0 KB" }
+        return ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+    }
+
     static func speed(_ bytesPerSecond: Double) -> String {
         guard bytesPerSecond > 0 else { return "" }
         return ByteCountFormatter.string(fromByteCount: Int64(bytesPerSecond), countStyle: .file) + "/s"

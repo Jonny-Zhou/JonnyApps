@@ -35,7 +35,7 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     /// Index into the mirror candidate list chosen by the speed probe.
     var candidateIndex: Int?
     /// Validators captured at plan time; resume reuses persisted
-    /// slices only while these still match the server file.
+    /// segments only while these still match the server file.
     var etag: String?
     var lastModified: String?
     /// Consecutive segment failures on the current candidate.
@@ -57,8 +57,13 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     /// Catalog artwork for the download card (link jobs fill this
     /// from the IPA after completion when possible).
     var iconURL: String?
+    /// Final URL after the manual redirect walk (GitHub Releases ->
+    /// signed S3). Segment requests go straight here; re-walked when
+    /// a 403 suggests the signed URL expired. Optional for old jobs.
+    var finalURLString: String?
 
     var url: URL? { URL(string: urlString) }
+    var finalURL: URL? { finalURLString.flatMap { URL(string: $0) } }
 
     var selfUpdate: Bool { isSelfUpdate == true || bundleIdentifier == SelfUpdate.bundleID }
 }
@@ -84,15 +89,19 @@ enum SelfUpdate {
 struct SegmentState: Codable, Sendable {
     var start: Int64
     var end: Int64 // inclusive; -1 when unknown (single stream)
+    /// Bytes for [start, start+written) are in the part file AND
+    /// covered by the last fsync before this map was persisted
+    /// (persisted written never exceeds fsync-covered bytes).
     var written: Int64
-    /// A cancel(byProducingResumeData:) blob is on disk for this
-    /// segment: resume continues mid-segment instead of restarting
-    /// it (plain cancel discards the system's temp file, which is
-    /// why pause used to restart from zero).
+    /// Legacy (<= 1.0.8 resume-data blobs). Kept so old segment
+    /// maps still decode; the 1.0.9 engine writes bytes directly
+    /// and migrates part files instead.
     var hasResumeData: Bool? = nil
 
     var length: Int64 { end >= start ? end - start + 1 : 0 }
     var isComplete: Bool { end >= start && written >= length }
+    var remaining: Int64 { max(0, length - written) }
+    var nextByte: Int64 { start + written }
 }
 
 /// Pure resume planning: which byte ranges still need fetching.
@@ -127,19 +136,180 @@ enum ResumePlanner {
         if let plannedModified, let currentModified, plannedModified != currentModified { return false }
         return true
     }
+
+    /// Contiguous covered prefix [0, n) across segments (used when
+    /// falling back to a single stream after a misaligned 206).
+    static func contiguousPrefix(segments: [SegmentState]) -> Int64 {
+        var covered: Int64 = 0
+        for segment in segments.sorted(by: { $0.start < $1.start }) {
+            if segment.start > covered { break }
+            covered = max(covered, segment.start + segment.written)
+        }
+        return covered
+    }
+
+    /// Full coverage check for finalize: segments tile [0, total)
+    /// with no gaps and every segment is complete.
+    static func coversFully(segments: [SegmentState], total: Int64) -> Bool {
+        guard total > 0 else { return false }
+        var covered: Int64 = 0
+        for segment in segments.sorted(by: { $0.start < $1.start }) {
+            guard segment.isComplete, segment.start <= covered else { return false }
+            covered = max(covered, segment.end + 1)
+        }
+        return covered >= total
+    }
 }
 
-/// Segmented background downloader.
+// MARK: - Per-domain connection learning (FluxDown cap/hint, 24h TTL)
+
+struct DomainLearning: Codable {
+    var cap: Int?
+    var capAt: Date?
+    var hint: Int?
+    var hintAt: Date?
+}
+
+@MainActor
+final class DomainLearningStore {
+    private var entries: [String: DomainLearning] = [:]
+    private let file: URL
+    private let ttl: TimeInterval = 24 * 3600
+
+    init(directory: URL) {
+        file = directory.appending(path: "domain-learning.json", directoryHint: .notDirectory)
+        if let data = try? Data(contentsOf: file),
+           let decoded = try? JSONDecoder().decode([String: DomainLearning].self, from: data) {
+            entries = decoded
+        }
+    }
+
+    static func key(for url: URL) -> String {
+        let host = url.host?.lowercased() ?? ""
+        let port = url.port ?? (url.scheme == "https" ? 443 : 80)
+        return "\(host):\(port)"
+    }
+
+    /// Live (unexpired) cap/hint for a host.
+    func lookup(_ key: String) -> (cap: Int?, hint: Int?) {
+        guard let entry = entries[key] else { return (nil, nil) }
+        let now = Date()
+        let cap = (entry.capAt.map { now.timeIntervalSince($0) < ttl } ?? false) ? entry.cap : nil
+        let hint = (entry.hintAt.map { now.timeIntervalSince($0) < ttl } ?? false) ? entry.hint : nil
+        return (cap, hint)
+    }
+
+    /// Penalty evidence (collapse rollback / 403 / 429): remember
+    /// the reduced ceiling, keeping the lower of old/new.
+    func recordCap(_ key: String, cap: Int) {
+        var entry = entries[key] ?? DomainLearning()
+        let now = Date()
+        let liveCap = (entry.capAt.map { now.timeIntervalSince($0) < ttl } ?? false) ? entry.cap : nil
+        entry.cap = min(liveCap ?? cap, cap)
+        entry.capAt = now
+        entries[key] = entry
+        save()
+    }
+
+    /// Clean completion: remember the sustained scale, keeping the
+    /// higher of old/new.
+    func recordHint(_ key: String, hint: Int) {
+        var entry = entries[key] ?? DomainLearning()
+        let now = Date()
+        let liveHint = (entry.hintAt.map { now.timeIntervalSince($0) < ttl } ?? false) ? entry.hint : nil
+        entry.hint = max(liveHint ?? hint, hint)
+        entry.hintAt = now
+        entries[key] = entry
+        save()
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? data.write(to: file, options: [.atomic])
+    }
+}
+
+// MARK: - Multi-session pool (one real TCP connection per worker)
+
+/// URLSession has no force-HTTP/1.1 switch, and HTTP/2 multiplexes
+/// every Range stream onto one TCP connection (the 1.0.8 speed
+/// ceiling: ~1.9 MB/s where FluxDown's 31 h1 connections got
+/// 20.2 MB/s). Each pool session owns an independent connection
+/// pool, so N sessions carrying one data task each yield N real
+/// TCP connections. Sessions are created lazily and reused across
+/// jobs (warm connections survive segment changes).
+@MainActor
+final class SessionPool {
+    static let maxSessions = 32
+
+    private var sessions: [URLSession] = []
+    private var busy: [Bool] = []
+    private weak var delegate: URLSessionDataDelegate?
+
+    init(delegate: URLSessionDataDelegate) {
+        self.delegate = delegate
+    }
+
+    /// Borrows a session index, creating sessions up to the cap.
+    func acquire() -> (index: Int, session: URLSession)? {
+        if let free = busy.firstIndex(of: false) {
+            busy[free] = true
+            return (free, sessions[free])
+        }
+        guard sessions.count < Self.maxSessions else { return nil }
+        let config = URLSessionConfiguration.ephemeral
+        config.httpMaximumConnectionsPerHost = 32
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 6 * 3600
+        config.waitsForConnectivity = false
+        config.httpAdditionalHeaders = ["Accept-Encoding": "identity"]
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        session.sessionDescription = "sourcebox-pool-\(sessions.count)"
+        sessions.append(session)
+        busy.append(true)
+        return (sessions.count - 1, session)
+    }
+
+    func release(_ index: Int) {
+        guard busy.indices.contains(index) else { return }
+        busy[index] = false
+    }
+
+    func poolIndex(of session: URLSession) -> Int? {
+        guard let description = session.sessionDescription,
+              description.hasPrefix("sourcebox-pool-") else { return nil }
+        return Int(description.dropFirst("sourcebox-pool-".count))
+    }
+
+    var busyCount: Int { busy.filter { $0 }.count }
+}
+
+// MARK: - Download engine
+
+/// Multi-connection segmented downloader (1.0.9, FluxDown model).
 ///
-/// - Transfers run as download tasks on a background URLSession, so they
-///   survive backgrounding and termination; on relaunch live tasks are
-///   reattached via taskDescription and unfinished jobs auto-resume.
-/// - Large files split into up to 8 range segments (~8 MB each); segment
-///   state persists on disk and reconciles with part-file sizes, so resume
-///   after a kill or network change continues from the byte offset.
-/// - GitHub-hosted IPAs get a mirror candidate chain; a concurrent HEAD
-///   probe picks the fastest range-capable host, and segment failures
-///   rotate to the next candidate with backoff before giving up.
+/// - Foreground: data tasks on a pool of up to 32 URLSessions
+///   (one worker per session = one real TCP connection each).
+///   Workers pull segments; idle workers split the segment with
+///   the latest expected completion (DEMS rate-balanced split
+///   point). Worker count ramps 4 -> 8 -> 16 -> 32 on 2s
+///   throughput feedback, rolls back on penalty collapse, and
+///   remembers per-domain caps/hints for 24h.
+/// - Bytes land in one preallocated part file at segment offsets.
+///   The segment map persists every 3s and only after fsync, so
+///   persisted offsets never exceed durable bytes; pause/kill/
+///   background resume requests only the missing ranges.
+/// - Background: unfinished ranges hand off to background-session
+///   download tasks (one per segment remainder); completions
+///   merge into the part file and the map. Foreground return
+///   cancels background tasks and restarts the foreground engine
+///   from the map.
+/// - Probing walks redirects manually and probes Range 0-0 on the
+///   FINAL url (concurrent HEAD for validators), so signed-URL
+///   chains (GitHub Releases) segment correctly and HTTP errors
+///   (404 etc.) surface immediately instead of sticking at 0%.
 @MainActor
 final class DownloadEngine: NSObject, ObservableObject {
     @Published private(set) var jobs: [DownloadJob] = []
@@ -152,58 +322,131 @@ final class DownloadEngine: NSObject, ObservableObject {
     static var backgroundCompletionHandler: (() -> Void)?
 
     private let maxConcurrentJobs = 2
-    private var session: URLSession!
-    private var segments: [UUID: [SegmentState]] = [:]
-    private var tasks: [Int: TaskInfo] = [:]
-    private var segmentRetries: [String: Int] = [:]
-    private var speedSamples: [UUID: (bytes: Int64, time: Date)] = [:]
-    private var lastProgressPublish: [UUID: Date] = [:]
-    private var lastSegmentSave: [UUID: Date] = [:]
+    private var pool: SessionPool!
+    private var backgroundSession: URLSession!
+    private var domainLearning: DomainLearningStore!
+    private var runtimes: [UUID: JobRuntime] = [:]
     private var activeJobIDs: Set<UUID> = []
+    private var lastProgressPublish: [UUID: Date] = [:]
 
-    private struct TaskInfo {
+    /// Background handoff tasks by taskIdentifier.
+    private var backgroundTasks: [Int: BackgroundTaskInfo] = [:]
+
+    private struct BackgroundTaskInfo {
         var jobID: UUID
         var segment: Int
-        var baseWritten: Int64
-        var rangeRequested: Bool
-        /// Last totalBytesWritten reported for this task (pause
-        /// accounting: segment written = base + this, clamped).
-        var lastTaskBytes: Int64 = 0
-        var lastTaskExpected: Int64 = -1
-        /// Started from resume data: the finished temp file holds
-        /// the segment's full bytes, not just the remainder.
-        var fromResumeData: Bool = false
+        var from: Int64
+        var to: Int64
     }
 
-    /// Live task objects by taskIdentifier (pause needs them to
-    /// produce resume data instead of discarding partial bytes).
-    private var taskObjects: [Int: URLSessionDownloadTask] = [:]
-    /// Adaptive segment concurrency per job: ramps up while bytes
-    /// flow, backs off when the aggregate stalls.
-    private var segmentCaps: [UUID: Int] = [:]
-    private var lastByteGrowth: [UUID: (bytes: Int64, time: Date)] = [:]
-    private var capRampAt: [UUID: Date] = [:]
+    /// Per-job foreground runtime. All state lives on the main
+    /// actor; data-delegate callbacks hop here in FIFO order, so
+    /// chunk writes for a segment stay sequential.
+    final class JobRuntime {
+        let jobID: UUID
+        var segments: [SegmentState] = []
+        var fileHandle: FileHandle?
+        var workers: [Int: Worker] = [:] // keyed by pool index
+        var finalURL: URL?
+        var rangeSupported = false
+        var singleStream = false
+        var backgrounded = false
+        var tickTask: Task<Void, Never>?
+
+        // Ramp state
+        var workerCap = 4
+        var ceiling = 16
+        var windowBytes: Int64 = 0
+        var windowStart = Date()
+        var baselineThroughput: Double?
+        var expandedPendingEval = false
+        var preExpandCap = 4
+        var preExpandThroughput: Double = 0
+        var expansionWasProbe = false
+        var softFrozen = false
+        var freezeUntil = Date.distantPast
+        var probesUsed = 0
+        var probeBudget = 6
+        var hardFrozen = false
+        var peakThroughput: Double = 0
+        var lowWindows = 0
+        var shrinkPending = 0
+        var preShrinkCap = 0
+        var preShrinkThroughput: Double = 0
+        var shrinkDisabled = false
+        var penaltySeen = false
+        var maxSustainedCap = 4
+        var domainKey = ""
+        var refreshedFinalURL = false
+        var misalignmentCount = 0
+
+        // Speed meter (1s window, EMA 0.4)
+        var speedWindowBytes: Int64 = 0
+        var speedWindowStart = Date()
+        var speedEMA: Double = 0
+        var speedSeeded = false
+
+        // Persistence / retries
+        var dirtySincePersist = false
+        var lastPersistAt = Date.distantPast
+        var segmentAttempts: [Int: Int] = [:]
+        var segmentRequeues: [Int: Int] = [:]
+        var retryReadyAt: [Int: Date] = [:]
+        var connectEWMA: TimeInterval = 0.3
+        var tickCount = 0
+
+        init(jobID: UUID) { self.jobID = jobID }
+
+        var writtenTotal: Int64 { segments.reduce(0) { $0 + $1.written } }
+        var activeWorkerCount: Int { workers.values.filter { $0.task != nil }.count }
+
+        func worker(forSegment index: Int) -> Worker? {
+            workers.values.first { $0.segmentIndex == index && $0.task != nil }
+        }
+    }
+
+    final class Worker {
+        let poolIndex: Int
+        var segmentIndex: Int
+        var task: URLSessionDataTask?
+        var startedAt = Date()
+        var firstByteAt: Date?
+        var lastDataAt = Date()
+        var bytesThisAttempt: Int64 = 0
+        var lastTickBytes: Int64 = 0
+        var rateEWMA: Double = 0
+        var rangeRequested = false
+        var requestedFrom: Int64 = 0
+        /// Set when we cancel the task ourselves (split reached,
+        /// pause, fallback): completion is not a failure.
+        var selfCancelled = false
+        /// Response headers already processed for this attempt.
+        var headersProcessed = false
+
+        init(poolIndex: Int, segmentIndex: Int) {
+            self.poolIndex = poolIndex
+            self.segmentIndex = segmentIndex
+        }
+    }
 
     override init() {
         super.init()
+        pool = SessionPool(delegate: self)
         let config = URLSessionConfiguration.background(withIdentifier: "com.jonny.sourcebox.downloads")
-        config.httpMaximumConnectionsPerHost = 12
+        config.httpMaximumConnectionsPerHost = 8
         config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 3600
         config.sessionSendsLaunchEvents = true
         config.isDiscretionary = false
         config.shouldUseExtendedBackgroundIdleMode = true
-        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        backgroundSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        domainLearning = DomainLearningStore(directory: downloadsRoot)
         loadJobs()
         reattachBackgroundTasks()
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                for jobID in self.segments.keys { self.saveSegments(jobID) }
-                self.saveJobs()
-            }
+            Task { @MainActor in self?.handOffToBackground() }
         }
     }
 
@@ -224,21 +467,25 @@ final class DownloadEngine: NSObject, ObservableObject {
         jobDirectory(job.id).appending(path: "app.ipa", directoryHint: .notDirectory)
     }
 
-    private func partURL(_ jobID: UUID, _ index: Int) -> URL {
+    private func partFileURL(_ jobID: UUID) -> URL {
+        jobDirectory(jobID).appending(path: "app.ipa.part", directoryHint: .notDirectory)
+    }
+
+    /// Legacy (<= 1.0.8) per-segment part file, migration only.
+    private func legacyPartURL(_ jobID: UUID, _ index: Int) -> URL {
         jobDirectory(jobID).appending(path: "part-\(index)", directoryHint: .notDirectory)
     }
 
-    private func partSize(_ jobID: UUID, _ index: Int) -> Int64 {
-        let attrs = try? FileManager.default.attributesOfItem(atPath: partURL(jobID, index).path)
-        return (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-    }
-
-    private func resumeDataURL(_ jobID: UUID, _ index: Int) -> URL {
+    private func legacyResumeDataURL(_ jobID: UUID, _ index: Int) -> URL {
         jobDirectory(jobID).appending(path: "resume-\(index).data", directoryHint: .notDirectory)
     }
 
     private var jobsFile: URL {
         downloadsRoot.appending(path: "jobs.json", directoryHint: .notDirectory)
+    }
+
+    private func segmentsFile(_ jobID: UUID) -> URL {
+        jobDirectory(jobID).appending(path: "segments.json", directoryHint: .notDirectory)
     }
 
     // MARK: Queue API
@@ -428,48 +675,17 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     func pause(_ job: DownloadJob) {
-        // Produce resume data per in-flight segment BEFORE marking
-        // paused: a plain cancel throws away the partial bytes in
-        // the system's temp file, so resume restarted from zero.
         let jobID = job.id
-        let live = tasks.filter { $0.value.jobID == jobID }
-        for (taskID, info) in live {
-            tasks[taskID] = nil
-            guard let task = taskObjects[taskID] else { continue }
-            taskObjects[taskID] = nil
-            task.cancel(byProducingResumeData: { [weak self] data in
-                Task { @MainActor in
-                    guard let self else { return }
-                    if let data, !data.isEmpty {
-                        try? data.write(to: self.resumeDataURL(jobID, info.segment), options: [.atomic])
-                    }
-                    if var segs = self.segments[jobID], segs.indices.contains(info.segment) {
-                        let accounted = Self.accountedWritten(info: info, segment: segs[info.segment])
-                        segs[info.segment].written = max(segs[info.segment].written, accounted)
-                        segs[info.segment].hasResumeData = data?.isEmpty == false
-                        self.segments[jobID] = segs
-                    }
-                    self.saveSegments(jobID)
-                    self.updateProgress(jobID: jobID)
-                }
-            })
+        if let runtime = runtimes[jobID] {
+            stopRuntime(runtime, persist: true)
+            runtimes[jobID] = nil
         }
+        cancelBackgroundTasks(jobID: jobID)
         activeJobIDs.remove(jobID)
+        speeds[jobID] = nil
         update(jobID) { $0.state = .paused }
-        saveSegments(jobID)
         saveJobs()
         pumpQueue()
-    }
-
-    /// Segment bytes accounted by a task's last progress report.
-    /// Resume-data tasks may report either the full segment length
-    /// or just the remainder as expected; both shapes resolve here.
-    private static func accountedWritten(info: TaskInfo, segment: SegmentState) -> Int64 {
-        if info.lastTaskExpected == segment.length, segment.length > 0 {
-            return min(info.lastTaskBytes, segment.length)
-        }
-        let total = info.baseWritten + info.lastTaskBytes
-        return segment.length > 0 ? min(total, segment.length) : total
     }
 
     func resume(_ job: DownloadJob) {
@@ -479,13 +695,16 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     func cancel(_ job: DownloadJob) {
-        cancelTasks(jobID: job.id)
+        if let runtime = runtimes[job.id] {
+            stopRuntime(runtime, persist: false)
+            runtimes[job.id] = nil
+        }
+        cancelBackgroundTasks(jobID: job.id)
         activeJobIDs.remove(job.id)
         try? FileManager.default.removeItem(at: jobDirectory(job.id))
         jobs.removeAll { $0.id == job.id }
         progress[job.id] = nil
         speeds[job.id] = nil
-        segments[job.id] = nil
         saveJobs()
         pumpQueue()
     }
@@ -525,12 +744,15 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         guard !siblings.isEmpty else { return }
         for sibling in siblings {
-            cancelTasks(jobID: sibling.id)
+            if let runtime = runtimes[sibling.id] {
+                stopRuntime(runtime, persist: false)
+                runtimes[sibling.id] = nil
+            }
+            cancelBackgroundTasks(jobID: sibling.id)
             activeJobIDs.remove(sibling.id)
             try? FileManager.default.removeItem(at: jobDirectory(sibling.id))
             progress[sibling.id] = nil
             speeds[sibling.id] = nil
-            segments[sibling.id] = nil
         }
         let ids = Set(siblings.map { $0.id })
         jobs.removeAll { ids.contains($0.id) }
@@ -542,10 +764,11 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     func downloadedBytes(_ job: DownloadJob) -> Int64 {
         if job.state == .completed { return job.totalBytes }
-        return (segments[job.id] ?? loadSegments(job.id)).reduce(0) { $0 + $1.written }
+        if let runtime = runtimes[job.id] { return runtime.writtenTotal }
+        return loadSegments(job.id).reduce(0) { $0 + $1.written }
     }
 
-    // MARK: Mirror candidates + speed probe
+    // MARK: Mirror candidates + probing
 
     /// GitHub-hosted IPAs get mirror fallbacks (CN networks often stall on
     /// the direct route). Non-GitHub URLs have a single candidate.
@@ -564,14 +787,18 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     private struct ProbeResult {
         var index: Int
+        var finalURL: URL
         var length: Int64
         var acceptRanges: Bool
         var elapsed: TimeInterval
         var etag: String?
         var lastModified: String?
+        var status: Int
     }
 
-    /// Concurrent HEAD probe over candidates; range-capable fastest wins.
+    /// Probes every candidate concurrently; fastest range-capable
+    /// wins. Returns the best result, or the most informative HTTP
+    /// error when every candidate failed at HTTP level.
     private func probeCandidates(_ candidates: [URL]) async -> ProbeResult? {
         guard !candidates.isEmpty else { return nil }
         if candidates.count == 1 {
@@ -585,95 +812,141 @@ final class DownloadEngine: NSObject, ObservableObject {
             for await result in group {
                 if let result { results.append(result) }
             }
-            let ranged = results.filter { $0.acceptRanges && $0.length > 0 }
+            let ranged = results.filter { $0.acceptRanges && $0.length > 0 && $0.status < 400 }
             if let best = ranged.min(by: { $0.elapsed < $1.elapsed }) { return best }
-            return results.min(by: { $0.elapsed < $1.elapsed })
+            let ok = results.filter { $0.status < 400 }
+            if let best = ok.min(by: { $0.elapsed < $1.elapsed }) { return best }
+            return results.min(by: { $0.index < $1.index })
         }
     }
 
+    /// One candidate: manual redirect walk with Range 0-0, then a
+    /// concurrent HEAD on the final URL for validators/length.
+    /// The Range response is decisive for range support and total
+    /// length; HEAD only fills gaps (and NAS hosts that 501 HEAD
+    /// still probe correctly through the Range leg).
     private func probeOne(_ url: URL, index: Int) async -> ProbeResult? {
-        var head = URLRequest(url: url)
-        head.httpMethod = "HEAD"
-        head.timeoutInterval = 8
         let started = Date()
-        if let (_, response) = try? await URLSession.shared.data(for: head),
-           let http = response as? HTTPURLResponse, http.statusCode == 200 {
-            let acceptRanges = (http.value(forHTTPHeaderField: "Accept-Ranges") ?? "").lowercased().contains("bytes")
-            if acceptRanges, http.expectedContentLength > 0 {
-                return ProbeResult(
-                    index: index,
-                    length: http.expectedContentLength,
-                    acceptRanges: true,
-                    elapsed: Date().timeIntervalSince(started),
-                    etag: http.value(forHTTPHeaderField: "ETag"),
-                    lastModified: http.value(forHTTPHeaderField: "Last-Modified")
-                )
-            }
-            // HEAD answered but proved nothing about ranges (many
-            // NAS/PHP download endpoints omit Accept-Ranges on HEAD
-            // yet honor Range on GET): fall through to the ranged
-            // GET probe instead of planning a single stream.
-            if let ranged = await probeRangeGET(url, index: index, started: started) {
-                return ranged
-            }
-            return ProbeResult(
-                index: index,
-                length: http.expectedContentLength,
-                acceptRanges: acceptRanges,
-                elapsed: Date().timeIntervalSince(started),
-                etag: http.value(forHTTPHeaderField: "ETag"),
-                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
-            )
-        }
-        // HEAD failed outright (the 聚合 Synology NAS answers HEAD
-        // with 501 Unsupported method): a HEAD-only probe planned
-        // every NAS download as ONE connection, so per-connection
-        // throttling on the phone's path capped it at ~20-30 KB/s.
-        // The ranged GET probe is the ground truth for Range.
-        return await probeRangeGET(url, index: index, started: started)
-    }
-
-    /// Ground-truth range probe: GET with `Range: bytes=0-0`.
-    /// 206 + Content-Range proves range support and total length;
-    /// 200 proves the opposite. The body is cancelled as soon as
-    /// headers arrive, so a range-ignoring server costs no full
-    /// download.
-    private func probeRangeGET(_ url: URL, index: Int, started: Date) async -> ProbeResult? {
-        var request = URLRequest(url: url)
-        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
-        request.timeoutInterval = 12
-        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request),
-              let http = response as? HTTPURLResponse else {
+        // Range walk and HEAD walk run concurrently; the Range
+        // leg is decisive, so HEAD gets only a 1s grace window
+        // after Range answers (FluxDown probe shape).
+        let rangeTask = Task { await self.walkRedirects(url, method: "GET", range: true) }
+        let headTask = Task { await self.walkRedirects(url, method: "HEAD", range: false) }
+        guard let walked = await rangeTask.value else {
+            headTask.cancel()
             return nil
         }
-        bytes.task.cancel()
+        let finalURL = walked.finalURL
+        let rangeResponse = walked.response
+        let headWalked = await withGrace(seconds: 1, headTask)
+        let headResponse = headWalked?.response
         let elapsed = Date().timeIntervalSince(started)
-        if http.statusCode == 206 {
-            var total: Int64 = -1
-            if let range = http.value(forHTTPHeaderField: "Content-Range"),
+        let status = rangeResponse.statusCode
+        var length: Int64 = -1
+        var acceptRanges = false
+        if status == 206 {
+            acceptRanges = true
+            if let range = rangeResponse.value(forHTTPHeaderField: "Content-Range"),
                let slash = range.lastIndex(of: "/") {
-                total = Int64(range[range.index(after: slash)...]) ?? -1
+                length = Int64(range[range.index(after: slash)...]) ?? -1
             }
-            return ProbeResult(
-                index: index,
-                length: total,
-                acceptRanges: true,
-                elapsed: elapsed,
-                etag: http.value(forHTTPHeaderField: "ETag"),
-                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
-            )
+        } else if status == 200 {
+            length = rangeResponse.expectedContentLength
+            acceptRanges = (rangeResponse.value(forHTTPHeaderField: "Accept-Ranges") ?? "")
+                .lowercased().contains("bytes")
         }
-        if http.statusCode == 200 {
-            return ProbeResult(
-                index: index,
-                length: http.expectedContentLength,
-                acceptRanges: false,
-                elapsed: elapsed,
-                etag: http.value(forHTTPHeaderField: "ETag"),
-                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
-            )
+        if length <= 0, let headResponse, headResponse.statusCode == 200 {
+            length = headResponse.expectedContentLength
+            if !acceptRanges {
+                acceptRanges = (headResponse.value(forHTTPHeaderField: "Accept-Ranges") ?? "")
+                    .lowercased().contains("bytes")
+            }
+        }
+        return ProbeResult(
+            index: index,
+            finalURL: finalURL,
+            length: length,
+            acceptRanges: acceptRanges,
+            elapsed: elapsed,
+            etag: rangeResponse.value(forHTTPHeaderField: "ETag") ?? headResponse?.value(forHTTPHeaderField: "ETag"),
+            lastModified: rangeResponse.value(forHTTPHeaderField: "Last-Modified") ?? headResponse?.value(forHTTPHeaderField: "Last-Modified"),
+            status: status
+        )
+    }
+
+    private struct WalkResult: @unchecked Sendable {
+        var finalURL: URL
+        var response: HTTPURLResponse
+    }
+
+    /// Follows redirects hop by hop (stopping at each redirect
+    /// response) up to 10 hops. Returns the final URL and its
+    /// response headers.
+    private func walkRedirects(_ url: URL, method: String, range: Bool) async -> WalkResult? {
+        var current = url
+        for _ in 0..<10 {
+            guard let response = await fetchHeaders(current, method: method, range: range, timeout: 15) else {
+                return nil
+            }
+            if (300..<400).contains(response.statusCode),
+               let location = response.value(forHTTPHeaderField: "Location"),
+               let next = URL(string: location, relativeTo: current)?.absoluteURL {
+                current = next
+                continue
+            }
+            return WalkResult(finalURL: current, response: response)
         }
         return nil
+    }
+
+    /// Header-only fetch: the delegate captures the response and
+    /// cancels before the body streams, and refuses redirect
+    /// following so the caller can walk hops itself.
+    private func fetchHeaders(_ url: URL, method: String, range: Bool, timeout: TimeInterval) async -> HTTPURLResponse? {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        if range { request.setValue("bytes=0-0", forHTTPHeaderField: "Range") }
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        request.timeoutInterval = timeout
+        let probe = HeaderProbe()
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = timeout
+        let session = URLSession(configuration: config, delegate: probe, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        return await withCheckedContinuation { continuation in
+            probe.continuation = continuation
+            let task = session.dataTask(with: request)
+            probe.task = task
+            task.resume()
+        }
+    }
+
+    /// Awaits a probe walk with a grace deadline; nil on overrun.
+    private func withGrace(seconds: Double, _ task: Task<WalkResult?, Never>) async -> WalkResult? {
+        await withTaskGroup(of: WalkResult?.self) { group in
+            group.addTask { await task.value }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(seconds))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// User-facing HTTP error text with the status code.
+    private static func httpErrorMessage(_ status: Int) -> String {
+        switch status {
+        case 404, 410: return "HTTP \(status)：文件不存在或已被删除"
+        case 401, 403: return "HTTP \(status)：服务器拒绝访问（可能需要解锁或链接已过期）"
+        case 429: return "HTTP 429：服务器限流，请稍后再试"
+        case 416: return "HTTP 416：文件范围无效"
+        case 500...599: return "HTTP \(status)：服务器错误，请稍后再试"
+        default: return "HTTP \(status)：下载失败"
+        }
     }
 
     // MARK: Scheduling
@@ -692,316 +965,767 @@ final class DownloadEngine: NSObject, ObservableObject {
             fail(jobID, message: "下载地址无效")
             return
         }
-        if segments[jobID] == nil {
-            segments[jobID] = loadSegments(jobID)
-        }
-        // Reconcile written counts with part files (kill-safe resume).
-        // Segments holding resume data keep their accounted written:
-        // their bytes live in the resume blob, not the part file.
-        if var segs = segments[jobID], !segs.isEmpty {
-            for index in segs.indices where segs[index].hasResumeData != true {
-                segs[index].written = min(partSize(jobID, index), segs[index].length > 0 ? segs[index].length : partSize(jobID, index))
-            }
-            segments[jobID] = segs
-        }
-        // Reuse persisted slices only while the server file is the
-        // same file (length + ETag/Last-Modified). A changed file
-        // restarts clean instead of splicing two versions together.
-        if let segs = segments[jobID], !segs.isEmpty, segs.contains(where: { $0.written > 0 }) {
+        let runtime = JobRuntime(jobID: jobID)
+        runtimes[jobID] = runtime
+        runtime.segments = loadSegments(jobID)
+        migrateLegacyParts(runtime: runtime)
+        // Reuse persisted segments only while the server file is
+        // the same file (length + ETag/Last-Modified). A changed
+        // file restarts clean instead of splicing two versions.
+        let hasProgress = runtime.segments.contains { $0.written > 0 }
+        var probe: ProbeResult?
+        if hasProgress {
             let candidates = candidateURLs(for: url)
-            let candidateIndex = min(job.candidateIndex ?? 0, candidates.count - 1)
-            if let probe = await probeOne(candidates[max(0, candidateIndex)], index: candidateIndex),
+            let candidateIndex = min(max(0, job.candidateIndex ?? 0), candidates.count - 1)
+            probe = await probeOne(candidates[candidateIndex], index: candidateIndex)
+            if let probe, probe.status < 400,
                !ResumePlanner.canReuse(
                    plannedLength: job.totalBytes, plannedETag: job.etag, plannedModified: job.lastModified,
                    currentLength: probe.length, currentETag: probe.etag, currentModified: probe.lastModified
                ) {
-                for index in segs.indices {
-                    try? FileManager.default.removeItem(at: partURL(jobID, index))
-                    try? FileManager.default.removeItem(at: resumeDataURL(jobID, index))
-                }
-                segments[jobID] = []
+                wipePartFile(jobID: jobID)
+                runtime.segments = []
             }
         }
-        if (segments[jobID] ?? []).isEmpty {
+        if runtime.segments.isEmpty {
             let planned = await planSegments(job: job, url: url)
-            segments[jobID] = planned.segments
+            guard let planned else {
+                runtimes[jobID] = nil
+                activeJobIDs.remove(jobID)
+                pumpQueue()
+                return
+            }
+            runtime.segments = planned.segments
+            runtime.finalURL = planned.finalURL
+            runtime.rangeSupported = planned.rangeSupported
+            runtime.singleStream = planned.singleStream
             update(jobID) {
                 if planned.total > 0 { $0.totalBytes = planned.total }
                 $0.candidateIndex = planned.candidateIndex
                 $0.etag = planned.etag
                 $0.lastModified = planned.lastModified
                 $0.candidateFailStreak = 0
+                $0.finalURLString = planned.finalURL.absoluteString
             }
-            saveSegments(jobID)
+            preparePartFile(runtime: runtime, total: planned.total)
+            persistSegments(runtime: runtime, fsync: true)
             saveJobs()
+        } else {
+            // Resuming: refresh the final URL (signed URLs expire)
+            // and range support from the probe when available.
+            if let probe, probe.status < 400 {
+                runtime.finalURL = probe.finalURL
+                runtime.rangeSupported = probe.acceptRanges
+                runtime.singleStream = !probe.acceptRanges || runtime.segments.count == 1
+                update(jobID) { $0.finalURLString = probe.finalURL.absoluteString }
+            } else {
+                runtime.finalURL = job.finalURL ?? url
+                runtime.rangeSupported = runtime.segments.count > 1
+                runtime.singleStream = runtime.segments.count == 1
+            }
+            if !FileManager.default.fileExists(atPath: partFileURL(jobID).path) {
+                // Segment map survived but the bytes did not: restart
+                // the ranges from zero rather than trusting the map.
+                for index in runtime.segments.indices { runtime.segments[index].written = 0 }
+                preparePartFile(runtime: runtime, total: job.totalBytes)
+                persistSegments(runtime: runtime, fsync: true)
+            }
         }
-        guard let segs = segments[jobID] else {
-            fail(jobID, message: "下载计划生成失败")
+        guard let current = jobs.first(where: { $0.id == jobID }), current.state == .downloading,
+              runtimes[jobID] === runtime else { return }
+        if runtime.segments.allSatisfy({ $0.isComplete }), !runtime.segments.isEmpty {
+            finalize(runtime: runtime)
             return
         }
-        if segs.allSatisfy({ $0.isComplete }) {
-            finalize(jobID: jobID)
-            return
-        }
-        // Start at 4 slices: a 2-start ramp left ~17% completion
-        // time on the table in slow-source simulation, while 4 is
-        // still gentle on flood-sensitive hosts.
-        segmentCaps[jobID] = min(4, segs.count)
-        capRampAt[jobID] = Date()
-        lastByteGrowth[jobID] = (segs.reduce(0) { $0 + $1.written }, Date())
-        fillSegmentSlots(jobID: jobID)
+        configureRamp(runtime: runtime, total: current.totalBytes)
+        openPartFile(runtime: runtime)
+        runtime.windowStart = Date()
+        runtime.speedWindowStart = Date()
+        startTickLoop(runtime: runtime)
+        assignWork(runtime: runtime)
+        updateProgress(runtime: runtime)
     }
 
-    private func planSegments(job: DownloadJob, url: URL) async -> (segments: [SegmentState], total: Int64, candidateIndex: Int, etag: String?, lastModified: String?) {
+    private struct Plan {
+        var segments: [SegmentState]
+        var total: Int64
+        var candidateIndex: Int
+        var etag: String?
+        var lastModified: String?
+        var finalURL: URL
+        var rangeSupported: Bool
+        var singleStream: Bool
+    }
+
+    /// Plans segments from the probe. HTTP errors fail the job
+    /// immediately with the status code (never a stuck 0%).
+    /// Returns nil when the job was failed here.
+    private func planSegments(job: DownloadJob, url: URL) async -> Plan? {
         let candidates = candidateURLs(for: url)
-        if let probe = await probeCandidates(candidates) {
-            let length = probe.length
-            if length > 8 * 1024 * 1024, probe.acceptRanges {
-                // Single-host sources (NAS stores: no mirrors) get
-                // smaller slices and more of them: per-connection
-                // throttling on the phone's path is multiplied by
-                // parallelism, and the adaptive cap still starts at
-                // 2 and only ramps while bytes flow. Mirror-capable
-                // hosts keep 8 MB slices.
-                let slowHost = candidates.count == 1
-                let sliceBytes: Int64 = slowHost ? 4 * 1024 * 1024 : 8 * 1024 * 1024
-                let maxCount = slowHost ? 12 : 8
-                let count = min(maxCount, max(2, Int(length / sliceBytes)))
-                var segs: [SegmentState] = []
-                let chunk = length / Int64(count)
-                for i in 0..<count {
-                    let start = Int64(i) * chunk
-                    let end = i == count - 1 ? length - 1 : start + chunk - 1
-                    segs.append(SegmentState(start: start, end: end, written: 0))
-                }
-                return (segs, length, probe.index, probe.etag, probe.lastModified)
-            }
-            if length > 0 {
-                return ([SegmentState(start: 0, end: length - 1, written: 0)], length, probe.index, probe.etag, probe.lastModified)
-            }
+        guard let probe = await probeCandidates(candidates) else {
+            fail(job.id, message: "无法连接下载服务器，请检查网络后重试")
+            return nil
         }
-        // Probe failed everywhere: single stream on the direct URL, size
-        // from source metadata when known.
+        if probe.status >= 400 {
+            fail(job.id, message: Self.httpErrorMessage(probe.status))
+            return nil
+        }
+        let length = probe.length
+        if length > 2 * 1024 * 1024, probe.acceptRanges {
+            // Initial segment table: uniform split into the
+            // starting ceiling (min(size/1MB, 16)); workers and
+            // segments are decoupled — splits add segments later.
+            let count = min(16, max(2, Int(length / (1024 * 1024))))
+            var segs: [SegmentState] = []
+            let chunk = length / Int64(count)
+            for i in 0..<count {
+                let start = Int64(i) * chunk
+                let end = i == count - 1 ? length - 1 : start + chunk - 1
+                segs.append(SegmentState(start: start, end: end, written: 0))
+            }
+            return Plan(segments: segs, total: length, candidateIndex: probe.index,
+                        etag: probe.etag, lastModified: probe.lastModified,
+                        finalURL: probe.finalURL, rangeSupported: true, singleStream: false)
+        }
+        if length > 0 {
+            return Plan(segments: [SegmentState(start: 0, end: length - 1, written: 0)],
+                        total: length, candidateIndex: probe.index,
+                        etag: probe.etag, lastModified: probe.lastModified,
+                        finalURL: probe.finalURL, rangeSupported: probe.acceptRanges, singleStream: true)
+        }
+        // Unknown size: plain GET learning — the first response's
+        // headers decide total/range support and may convert to
+        // segmented mid-stream (see handleResponseHeaders).
         let end: Int64 = job.totalBytes > 0 ? job.totalBytes - 1 : -1
-        return ([SegmentState(start: 0, end: end, written: 0)], job.totalBytes, 0, nil, nil)
+        return Plan(segments: [SegmentState(start: 0, end: end, written: 0)],
+                    total: job.totalBytes, candidateIndex: probe.index,
+                    etag: probe.etag, lastModified: probe.lastModified,
+                    finalURL: probe.finalURL, rangeSupported: false, singleStream: true)
     }
 
-    /// Starts pending segments up to the job's adaptive cap.
-    /// The cap ramps 2 → max while bytes flow and backs off on
-    /// stalls (see updateProgress), so slow hosts are not flooded
-    /// into collapse and fast hosts still parallelize.
-    private func fillSegmentSlots(jobID: UUID) {
-        guard let job = jobs.first(where: { $0.id == jobID }), job.state == .downloading,
-              let segs = segments[jobID] else { return }
-        let cap = segmentCaps[jobID] ?? 2
-        var active = tasks.values.filter { $0.jobID == jobID }.count
-        for (index, segment) in segs.enumerated() where !segment.isComplete {
-            if active >= cap { break }
-            if tasks.values.contains(where: { $0.jobID == jobID && $0.segment == index }) { continue }
-            startSegment(jobID: jobID, index: index)
-            active += 1
+    /// Ramp starting point from domain learning: hint starts at
+    /// the remembered scale (ceiling hint x2, cap 32), cap clamps
+    /// the ceiling, otherwise 4 workers under a 16 ceiling.
+    private func configureRamp(runtime: JobRuntime, total: Int64) {
+        guard let finalURL = runtime.finalURL else { return }
+        let key = DomainLearningStore.key(for: finalURL)
+        runtime.domainKey = key
+        let learned = domainLearning.lookup(key)
+        var ceiling = 16
+        var start = 4
+        if let hint = learned.hint {
+            ceiling = min(32, max(ceiling, hint * 2))
+            start = hint
+        }
+        if let cap = learned.cap {
+            ceiling = min(ceiling, cap)
+            start = min(start, cap)
+        }
+        if runtime.singleStream {
+            ceiling = 1
+            start = 1
+        }
+        runtime.ceiling = max(1, ceiling)
+        runtime.workerCap = min(max(1, start), runtime.ceiling)
+        runtime.maxSustainedCap = runtime.workerCap
+        runtime.preExpandCap = runtime.workerCap
+    }
+
+    // MARK: Part file
+
+    private func preparePartFile(runtime: JobRuntime, total: Int64) {
+        let url = partFileURL(runtime.jobID)
+        try? FileManager.default.removeItem(at: url)
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        if total > 0, let handle = try? FileHandle(forWritingTo: url) {
+            // Sparse preallocation: segment writes land at offsets.
+            try? handle.truncate(atOffset: UInt64(total))
+            try? handle.close()
         }
     }
 
-    private func startSegment(jobID: UUID, index: Int) {
-        guard let job = jobs.first(where: { $0.id == jobID }), let baseURL = job.url,
-              var segs = segments[jobID], segs.indices.contains(index) else { return }
-        let segment = segs[index]
-        let candidates = candidateURLs(for: baseURL)
-        let candidateIndex = min(job.candidateIndex ?? 0, candidates.count - 1)
-        let url = candidates[max(0, candidateIndex)]
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 120
-        let segmented = segs.count > 1
-        var rangeRequested = false
-        if segmented || segment.written > 0 {
-            let from = segment.start + segment.written
-            if segment.end >= from {
-                request.setValue("bytes=\(from)-\(segment.end)", forHTTPHeaderField: "Range")
-                rangeRequested = true
+    private func wipePartFile(jobID: UUID) {
+        try? FileManager.default.removeItem(at: partFileURL(jobID))
+    }
+
+    private func openPartFile(runtime: JobRuntime) {
+        let url = partFileURL(runtime.jobID)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        runtime.fileHandle = try? FileHandle(forWritingTo: url)
+    }
+
+    /// Migrates <= 1.0.8 per-segment part files into the single
+    /// offset-addressed part file. Resume-blob segments lose
+    /// their in-blob bytes (opaque to us) and restart their range.
+    private func migrateLegacyParts(runtime: JobRuntime) {
+        let jobID = runtime.jobID
+        guard !runtime.segments.isEmpty,
+              !FileManager.default.fileExists(atPath: partFileURL(jobID).path),
+              FileManager.default.fileExists(atPath: legacyPartURL(jobID, 0).path) else { return }
+        let total = runtime.segments.map { $0.end + 1 }.max() ?? 0
+        preparePartFile(runtime: runtime, total: total)
+        guard let out = try? FileHandle(forWritingTo: partFileURL(jobID)) else { return }
+        for index in runtime.segments.indices {
+            if runtime.segments[index].hasResumeData == true {
+                runtime.segments[index].written = 0
+                runtime.segments[index].hasResumeData = false
+                continue
+            }
+            let part = legacyPartURL(jobID, index)
+            guard let input = try? FileHandle(forReadingFrom: part) else {
+                runtime.segments[index].written = 0
+                continue
+            }
+            var copied: Int64 = 0
+            try? out.seek(toOffset: UInt64(runtime.segments[index].start))
+            while let chunk = try? input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+                try? out.write(contentsOf: chunk)
+                copied += Int64(chunk.count)
+            }
+            try? input.close()
+            runtime.segments[index].written = runtime.segments[index].end >= 0
+                ? min(copied, runtime.segments[index].length) : copied
+        }
+        try? out.synchronize()
+        try? out.close()
+        for index in runtime.segments.indices {
+            try? FileManager.default.removeItem(at: legacyPartURL(jobID, index))
+            try? FileManager.default.removeItem(at: legacyResumeDataURL(jobID, index))
+        }
+        persistSegments(runtime: runtime, fsync: false)
+    }
+
+    // MARK: Worker assignment + splitting
+
+    /// Gives work to idle capacity: pending segments first, then
+    /// work-stealing splits of the latest-ETA active segment,
+    /// then tail micro-splits. Respects the ramp worker cap and
+    /// the shared 32-session pool.
+    private func assignWork(runtime: JobRuntime) {
+        guard let job = jobs.first(where: { $0.id == runtime.jobID }),
+              job.state == .downloading, !runtime.backgrounded, runtime.finalURL != nil else { return }
+        while runtime.activeWorkerCount < runtime.workerCap {
+            guard let segmentIndex = nextWorkSegment(runtime: runtime) else { return }
+            guard let borrowed = pool.acquire() else { return }
+            let worker = Worker(poolIndex: borrowed.index, segmentIndex: segmentIndex)
+            runtime.workers[borrowed.index] = worker
+            if !startWorkerTask(runtime: runtime, worker: worker, session: borrowed.session) { return }
+        }
+    }
+
+    private func nextWorkSegment(runtime: JobRuntime) -> Int? {
+        let now = Date()
+        // 1. Pending segments (not assigned, retry time reached).
+        for (index, segment) in runtime.segments.enumerated() where !segment.isComplete {
+            if runtime.worker(forSegment: index) != nil { continue }
+            if let ready = runtime.retryReadyAt[index], ready > now { continue }
+            return index
+        }
+        if runtime.singleStream { return nil }
+        // 2. Split the active segment with the latest expected
+        // completion (remaining / rate), DEMS-balanced.
+        let threshold = splitThreshold(runtime: runtime)
+        var best: (index: Int, eta: Double)?
+        for (index, segment) in runtime.segments.enumerated() where !segment.isComplete {
+            guard let worker = runtime.worker(forSegment: index) else { continue }
+            let rate = worker.rateEWMA > 0 ? worker.rateEWMA : 1
+            let eta = Double(segment.remaining) / rate
+            if best == nil || eta > best!.eta { best = (index, eta) }
+        }
+        if let best, runtime.segments[best.index].remaining > threshold,
+           let newIndex = splitSegment(runtime: runtime, index: best.index, minKeep: 64 * 1024) {
+            return newIndex
+        }
+        // 3. Tail micro-split: only when the largest remainder is
+        // at least 128KB (prevents tail split cascades).
+        if let best, runtime.segments[best.index].remaining >= 128 * 1024,
+           let newIndex = splitSegment(runtime: runtime, index: best.index, minKeep: 64 * 1024) {
+            return newIndex
+        }
+        return nil
+    }
+
+    private func splitThreshold(runtime: JobRuntime) -> Int64 {
+        let throughput = currentThroughput(runtime: runtime)
+        if throughput < 1024 * 1024 { return 512 * 1024 }
+        if throughput <= 10 * 1024 * 1024 { return 1024 * 1024 }
+        return 2 * 1024 * 1024
+    }
+
+    private func currentThroughput(runtime: JobRuntime) -> Double {
+        let elapsed = Date().timeIntervalSince(runtime.windowStart)
+        guard elapsed > 0.5 else { return runtime.peakThroughput }
+        return Double(runtime.windowBytes) / elapsed
+    }
+
+    /// DEMS split: the holder keeps keep = h*(setup*g + R)/(h+g)
+    /// bytes so both sides finish together, accounting for the
+    /// helper's connection setup time. No split when the holder
+    /// alone finishes before the helper could even connect.
+    private func splitSegment(runtime: JobRuntime, index: Int, minKeep: Int64) -> Int? {
+        var segment = runtime.segments[index]
+        let remaining = segment.remaining
+        guard remaining > minKeep * 2 else { return nil }
+        let holder = runtime.worker(forSegment: index)
+        let h = max(holder?.rateEWMA ?? 0, 1)
+        let rates = runtime.workers.values.filter { $0.task != nil && $0.rateEWMA > 0 }.map { $0.rateEWMA }
+        let g = rates.isEmpty ? h : rates.sorted()[rates.count / 2]
+        let setup = runtime.connectEWMA
+        if Double(remaining) / h <= setup { return nil }
+        var keep = Int64(h * (setup * g + Double(remaining)) / (h + g))
+        keep = min(max(keep, minKeep), remaining - minKeep)
+        let splitAbs = segment.nextByte + keep
+        let newSegment = SegmentState(start: splitAbs, end: segment.end, written: 0)
+        segment.end = splitAbs - 1
+        runtime.segments[index] = segment
+        runtime.segments.append(newSegment)
+        persistSegments(runtime: runtime, fsync: true)
+        return runtime.segments.count - 1
+    }
+
+    /// Proactive split (2s tick): pre-splits a pending segment so
+    /// a finishing worker never waits on split bookkeeping.
+    private func proactiveSplit(runtime: JobRuntime) {
+        guard !runtime.singleStream else { return }
+        let pending = runtime.segments.enumerated().filter {
+            !$0.element.isComplete && runtime.worker(forSegment: $0.offset) == nil
+        }
+        guard pending.count < runtime.workerCap,
+              let largest = pending.max(by: { $0.element.remaining < $1.element.remaining }),
+              largest.element.remaining > splitThreshold(runtime: runtime) * 2 else { return }
+        let segment = largest.element
+        let mid = segment.nextByte + segment.remaining / 2
+        runtime.segments[largest.offset].end = mid - 1
+        runtime.segments.append(SegmentState(start: mid, end: segment.end, written: 0))
+        persistSegments(runtime: runtime, fsync: true)
+    }
+
+    private func startWorkerTask(runtime: JobRuntime, worker: Worker, session: URLSession) -> Bool {
+        guard let finalURL = runtime.finalURL,
+              runtime.segments.indices.contains(worker.segmentIndex) else {
+            releaseWorker(runtime: runtime, worker: worker)
+            return false
+        }
+        let segment = runtime.segments[worker.segmentIndex]
+        var request = URLRequest(url: finalURL)
+        request.timeoutInterval = 60
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        let from = segment.nextByte
+        worker.requestedFrom = from
+        worker.rangeRequested = false
+        if segment.end >= from, runtime.rangeSupported || segment.written > 0 || runtime.segments.count > 1 {
+            request.setValue("bytes=\(from)-\(segment.end)", forHTTPHeaderField: "Range")
+            worker.rangeRequested = true
+        } else if segment.end < 0, segment.written > 0 {
+            // Unknown-size stream resume: open-ended range from
+            // the persisted offset (a plain GET would restart at
+            // byte 0 and corrupt the offset writes).
+            request.setValue("bytes=\(from)-", forHTTPHeaderField: "Range")
+            worker.rangeRequested = true
+        }
+        if let etag = jobs.first(where: { $0.id == runtime.jobID })?.etag {
+            request.setValue(etag, forHTTPHeaderField: "If-Range")
+        }
+        worker.startedAt = Date()
+        worker.lastDataAt = Date()
+        worker.firstByteAt = nil
+        worker.bytesThisAttempt = 0
+        worker.lastTickBytes = 0
+        worker.selfCancelled = false
+        worker.headersProcessed = false
+        let task = session.dataTask(with: request)
+        worker.task = task
+        task.resume()
+        return true
+    }
+
+    private func releaseWorker(runtime: JobRuntime, worker: Worker) {
+        worker.task = nil
+        runtime.workers[worker.poolIndex] = nil
+        pool.release(worker.poolIndex)
+    }
+
+    private func stopRuntime(_ runtime: JobRuntime, persist: Bool) {
+        runtime.tickTask?.cancel()
+        runtime.tickTask = nil
+        for worker in runtime.workers.values {
+            worker.selfCancelled = true
+            worker.task?.cancel()
+            pool.release(worker.poolIndex)
+        }
+        runtime.workers = [:]
+        if persist {
+            persistSegments(runtime: runtime, fsync: true)
+        }
+        try? runtime.fileHandle?.close()
+        runtime.fileHandle = nil
+    }
+
+    // MARK: Tick loop (speed, stall, ramp, persist)
+
+    private func startTickLoop(runtime: JobRuntime) {
+        runtime.tickTask?.cancel()
+        runtime.tickTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, self.runtimes[runtime.jobID] === runtime, !runtime.backgrounded else { return }
+                self.tick(runtime: runtime)
             }
         }
-        // Resume data first: it continues the exact byte offset the
-        // pause captured (with If-Range validation by URLSession).
-        // Only missing ranges are ever requested.
-        if segment.hasResumeData == true,
-           let blob = try? Data(contentsOf: resumeDataURL(jobID, index)), !blob.isEmpty {
-            let task = session.downloadTask(withResumeData: blob)
-            task.taskDescription = "\(jobID.uuidString)|\(index)|\(segment.written)|1"
-            tasks[task.taskIdentifier] = TaskInfo(
-                jobID: jobID, segment: index, baseWritten: segment.written,
-                rangeRequested: true, fromResumeData: true
-            )
-            taskObjects[task.taskIdentifier] = task
-            task.resume()
-            return
-        }
-        let task = session.downloadTask(with: request)
-        task.taskDescription = "\(jobID.uuidString)|\(index)|\(segment.written)|\(rangeRequested ? 1 : 0)"
-        tasks[task.taskIdentifier] = TaskInfo(jobID: jobID, segment: index, baseWritten: segment.written, rangeRequested: rangeRequested)
-        taskObjects[task.taskIdentifier] = task
-        task.resume()
     }
 
-    /// Segment failure handling: backoff + rotate to the next mirror
-    /// candidate; give up after 3 retries.
-    private func retrySegment(jobID: UUID, index: Int, error: Error) {
-        guard let job = jobs.first(where: { $0.id == jobID }), job.state == .downloading else { return }
-        let key = "\(jobID.uuidString)-\(index)"
-        let retries = (segmentRetries[key] ?? 0) + 1
-        segmentRetries[key] = retries
-        guard retries <= 3 else {
-            fail(jobID, message: error.localizedDescription)
+    private func tick(runtime: JobRuntime) {
+        runtime.tickCount += 1
+        let now = Date()
+        // Speed meter: 300ms seed window, then fixed 1s windows,
+        // EMA alpha 0.4, zero-byte windows decay x0.5, <1KB/s -> 0.
+        let speedElapsed = now.timeIntervalSince(runtime.speedWindowStart)
+        if !runtime.speedSeeded {
+            if speedElapsed >= 0.3 {
+                runtime.speedEMA = Double(runtime.speedWindowBytes) / speedElapsed
+                runtime.speedSeeded = true
+                runtime.speedWindowBytes = 0
+                runtime.speedWindowStart = now
+            }
+        } else if speedElapsed >= 1.0 {
+            let instant = Double(runtime.speedWindowBytes) / speedElapsed
+            if runtime.speedWindowBytes == 0 {
+                runtime.speedEMA *= 0.5
+            } else {
+                runtime.speedEMA = runtime.speedEMA * 0.6 + instant * 0.4
+            }
+            if runtime.speedEMA < 1024 { runtime.speedEMA = 0 }
+            runtime.speedWindowBytes = 0
+            runtime.speedWindowStart = now
+        }
+        speeds[runtime.jobID] = runtime.speedEMA > 0 ? runtime.speedEMA : nil
+        // Worker rates (first window skipped: TCP slow start).
+        // Snapshot: failAttempt releases workers mid-loop.
+        for worker in Array(runtime.workers.values) where worker.task != nil {
+            let delta = worker.bytesThisAttempt - worker.lastTickBytes
+            worker.lastTickBytes = worker.bytesThisAttempt
+            if let first = worker.firstByteAt, now.timeIntervalSince(first) > 1 {
+                let instant = Double(max(0, delta))
+                worker.rateEWMA = worker.rateEWMA == 0 ? instant : worker.rateEWMA * 0.5 + instant * 0.5
+            }
+            // Stall: 15s to first byte, then 5s without data.
+            if worker.firstByteAt == nil {
+                if now.timeIntervalSince(worker.startedAt) > 15 {
+                    failAttempt(runtime: runtime, worker: worker, error: URLError(.timedOut))
+                }
+            } else if now.timeIntervalSince(worker.lastDataAt) > 5 {
+                failAttempt(runtime: runtime, worker: worker, error: URLError(.timedOut))
+            }
+        }
+        // A stall failure may have failed the whole job above.
+        guard runtimes[runtime.jobID] === runtime else { return }
+        // 2s cadence: ramp evaluation + proactive split.
+        if runtime.tickCount % 2 == 0 {
+            rampEval(runtime: runtime)
+            proactiveSplit(runtime: runtime)
+        }
+        // Segment map persists every 3s, after fsync.
+        if runtime.dirtySincePersist, now.timeIntervalSince(runtime.lastPersistAt) >= 3 {
+            persistSegments(runtime: runtime, fsync: true)
+        }
+        assignWork(runtime: runtime)
+        updateProgress(runtime: runtime)
+    }
+
+    // MARK: Ramp (FluxDown: 4 -> x2 on >1.05 gain, rollback <0.5)
+
+    private func rampEval(runtime: JobRuntime) {
+        let now = Date()
+        let elapsed = max(0.1, now.timeIntervalSince(runtime.windowStart))
+        let throughput = Double(runtime.windowBytes) / elapsed
+        runtime.windowBytes = 0
+        runtime.windowStart = now
+        runtime.peakThroughput = max(runtime.peakThroughput * 0.99, throughput)
+        let total = jobs.first(where: { $0.id == runtime.jobID })?.totalBytes ?? 0
+        let remaining = total > 0 ? total - runtime.writtenTotal : Int64.max
+        // Tail: freeze ramp/shrink/learning so end-of-file speed
+        // does not collapse from worker retirement.
+        let isTail = total > 0 && remaining < Int64(runtime.workerCap) * 2 * 1024 * 1024 && remaining < total / 50
+        if isTail || runtime.singleStream { return }
+        if runtime.baselineThroughput == nil {
+            if throughput > 0 {
+                runtime.baselineThroughput = throughput
+                expandRamp(runtime: runtime, throughput: throughput)
+            }
             return
         }
-        // Sticky mirror: rotate hosts only on a sustained failure
-        // streak (>= 2 consecutive segment failures with no success
-        // between). Rotating on every retry flapped between hosts
-        // and made throughput swing 400KB/s → 20KB/s.
+        if runtime.expandedPendingEval {
+            runtime.expandedPendingEval = false
+            let pre = runtime.preExpandThroughput
+            let gain = pre > 0 ? throughput / pre : (throughput > 0 ? 2 : 0)
+            if gain > 1.05 {
+                runtime.maxSustainedCap = max(runtime.maxSustainedCap, runtime.workerCap)
+                runtime.probesUsed = 0
+                if runtime.workerCap >= runtime.ceiling {
+                    // Uncap: near-linear gain at the ceiling doubles
+                    // it (mobile cap 32) when enough bytes remain.
+                    let connRatio = Double(runtime.workerCap) / Double(max(1, runtime.preExpandCap))
+                    if gain >= connRatio * 0.8, runtime.ceiling < 32,
+                       remaining >= Int64(runtime.ceiling * 2) * 2 * 1024 * 1024 {
+                        runtime.ceiling = min(32, runtime.ceiling * 2)
+                        expandRamp(runtime: runtime, throughput: throughput)
+                    } else {
+                        runtime.hardFrozen = true
+                    }
+                } else {
+                    expandRamp(runtime: runtime, throughput: throughput)
+                }
+            } else if gain < 0.5 {
+                // Penalty collapse: roll back to the pre-expansion
+                // scale and remember the domain cap. Probe failures
+                // never write the domain cache. Excess connections
+                // close immediately (bytes already written persist):
+                // penalty servers count live connections, so natural
+                // retirement would keep the penalty triggered.
+                runtime.workerCap = runtime.preExpandCap
+                runtime.ceiling = min(runtime.ceiling, runtime.workerCap)
+                retireExcessWorkers(runtime: runtime)
+                if !runtime.expansionWasProbe {
+                    runtime.penaltySeen = true
+                    domainLearning.recordCap(runtime.domainKey, cap: runtime.workerCap)
+                }
+                runtime.hardFrozen = true
+                runtime.softFrozen = false
+            } else {
+                softFreeze(runtime: runtime)
+            }
+            return
+        }
+        if runtime.softFrozen {
+            if now >= runtime.freezeUntil, runtime.probesUsed < 2, runtime.probeBudget > 0,
+               runtime.workerCap < runtime.ceiling {
+                runtime.probesUsed += 1
+                runtime.probeBudget -= 1
+                runtime.preExpandCap = runtime.workerCap
+                runtime.preExpandThroughput = throughput
+                runtime.expansionWasProbe = true
+                runtime.workerCap = min(runtime.ceiling, runtime.workerCap + 1)
+                runtime.expandedPendingEval = true
+                runtime.softFrozen = false
+                return
+            }
+            shrinkCheck(runtime: runtime, throughput: throughput)
+            return
+        }
+        shrinkCheck(runtime: runtime, throughput: throughput)
+    }
+
+    private func expandRamp(runtime: JobRuntime, throughput: Double) {
+        runtime.preExpandCap = runtime.workerCap
+        runtime.preExpandThroughput = throughput
+        runtime.expansionWasProbe = false
+        runtime.workerCap = min(runtime.ceiling, runtime.workerCap * 2)
+        if runtime.workerCap == runtime.preExpandCap {
+            runtime.hardFrozen = true
+        } else {
+            runtime.expandedPendingEval = true
+        }
+    }
+
+    private func softFreeze(runtime: JobRuntime) {
+        if runtime.probesUsed >= 2 || runtime.probeBudget <= 0 {
+            runtime.hardFrozen = true
+            runtime.softFrozen = false
+            return
+        }
+        runtime.softFrozen = true
+        runtime.freezeUntil = Date().addingTimeInterval(30)
+    }
+
+    /// Sustained degradation shrink: 2 windows under peak x0.5
+    /// halves the cap; if throughput does not recover x1.05 in
+    /// the next 2 windows it was link noise — revert and disable.
+    private func shrinkCheck(runtime: JobRuntime, throughput: Double) {
+        guard !runtime.shrinkDisabled, runtime.workerCap > 1 else { return }
+        if runtime.shrinkPending > 0 {
+            runtime.shrinkPending -= 1
+            if runtime.shrinkPending == 0, throughput <= runtime.preShrinkThroughput * 1.05 {
+                runtime.workerCap = runtime.preShrinkCap
+                runtime.shrinkDisabled = true
+            }
+            return
+        }
+        if runtime.peakThroughput > 0, throughput < runtime.peakThroughput * 0.5 {
+            runtime.lowWindows += 1
+        } else {
+            runtime.lowWindows = 0
+        }
+        if runtime.lowWindows >= 2 {
+            runtime.preShrinkCap = runtime.workerCap
+            runtime.preShrinkThroughput = throughput
+            runtime.workerCap = max(1, runtime.workerCap / 2)
+            runtime.shrinkPending = 2
+            runtime.lowWindows = 0
+            retireExcessWorkers(runtime: runtime)
+        }
+    }
+
+    /// Cancels the slowest workers beyond the cap so their TCP
+    /// connections actually close; segment bytes already written
+    /// stay in the map and the ranges re-queue from their offsets.
+    private func retireExcessWorkers(runtime: JobRuntime) {
+        let active = runtime.workers.values.filter { $0.task != nil }
+        guard active.count > runtime.workerCap else { return }
+        let excess = active.sorted { $0.rateEWMA < $1.rateEWMA }.prefix(active.count - runtime.workerCap)
+        for worker in excess {
+            worker.selfCancelled = true
+            worker.task?.cancel()
+            releaseWorker(runtime: runtime, worker: worker)
+        }
+        persistSegments(runtime: runtime, fsync: true)
+    }
+
+    // MARK: Segment lifecycle
+
+    private func completeSegment(runtime: JobRuntime, worker: Worker) {
+        runtime.segmentAttempts[worker.segmentIndex] = 0
+        runtime.retryReadyAt[worker.segmentIndex] = nil
+        releaseWorker(runtime: runtime, worker: worker)
+        update(runtime.jobID) { $0.candidateFailStreak = 0 }
+        updateProgress(runtime: runtime)
+        if runtime.segments.allSatisfy({ $0.isComplete }) {
+            finalize(runtime: runtime)
+        } else {
+            assignWork(runtime: runtime)
+        }
+    }
+
+    private func failAttempt(runtime: JobRuntime, worker: Worker, error: Error, httpStatus: Int? = nil) {
+        let segmentIndex = worker.segmentIndex
+        let bytesThisAttempt = worker.bytesThisAttempt
+        releaseWorker(runtime: runtime, worker: worker)
+        guard let job = jobs.first(where: { $0.id == runtime.jobID }), job.state == .downloading else { return }
+        // An attempt that landed >= 256KB resets the retry budget.
+        if bytesThisAttempt >= 256 * 1024 { runtime.segmentAttempts[segmentIndex] = 0 }
+        let attempts = (runtime.segmentAttempts[segmentIndex] ?? 0) + 1
+        runtime.segmentAttempts[segmentIndex] = attempts
+        // Sticky mirror: rotate hosts only on a sustained streak.
         let streak = (job.candidateFailStreak ?? 0) + 1
-        update(jobID) { $0.candidateFailStreak = streak }
+        update(runtime.jobID) { $0.candidateFailStreak = streak }
         if streak >= 2, let url = job.url {
             let candidates = candidateURLs(for: url)
             if candidates.count > 1 {
                 let next = ((job.candidateIndex ?? 0) + 1) % candidates.count
-                update(jobID) { $0.candidateIndex = next; $0.candidateFailStreak = 0 }
+                update(runtime.jobID) { $0.candidateIndex = next; $0.candidateFailStreak = 0; $0.etag = nil }
+                Task { [weak self] in
+                    guard let self, let probe = await self.probeOne(candidates[next], index: next),
+                          probe.status < 400, self.runtimes[runtime.jobID] === runtime else { return }
+                    runtime.finalURL = probe.finalURL
+                    self.update(runtime.jobID) { $0.finalURLString = probe.finalURL.absoluteString }
+                    self.saveJobs()
+                    self.assignWork(runtime: runtime)
+                }
             }
         }
         saveJobs()
-        // Reconcile with the part file before restarting the segment
-        // (resume-data segments keep their accounted bytes).
-        if var segs = segments[jobID], segs.indices.contains(index), segs[index].hasResumeData != true {
-            segs[index].written = partSize(jobID, index)
-            segments[jobID] = segs
-            saveSegments(jobID)
-        }
-        let delay = [2.0, 5.0, 10.0][retries - 1]
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(delay))
-            guard let current = self.jobs.first(where: { $0.id == jobID }), current.state == .downloading else { return }
-            self.fillSegmentSlots(jobID: jobID)
-        }
-    }
-
-    private func cancelTasks(jobID: UUID) {
-        let ids = tasks.filter { $0.value.jobID == jobID }.map { $0.key }
-        for id in ids { tasks[id] = nil; taskObjects[id] = nil }
-        session.getAllTasks { all in
-            for task in all where ids.contains(task.taskIdentifier) {
-                task.cancel()
-            }
-        }
-    }
-
-    /// Foreground return: background-session transfers may have
-    /// finished, stalled, or been reclaimed while suspended (as a
-    /// container guest the host's suspension can pause them).
-    /// Reconcile live tasks and restart any missing segments from
-    /// their persisted offsets.
-    func resumeAfterForeground() {
-        session.getAllTasks { [weak self] all in
-            Task { @MainActor in
-                guard let self else { return }
-                var live: Set<Int> = []
-                for task in all {
-                    guard let download = task as? URLSessionDownloadTask,
-                          let description = download.taskDescription,
-                          let info = Self.parseTaskDescription(description) else { continue }
-                    live.insert(download.taskIdentifier)
-                    if self.tasks[download.taskIdentifier] == nil,
-                       self.jobs.contains(where: { $0.id == info.jobID }) {
-                        if self.segments[info.jobID] == nil {
-                            self.segments[info.jobID] = self.loadSegments(info.jobID)
-                        }
-                        self.tasks[download.taskIdentifier] = info
-                        self.taskObjects[download.taskIdentifier] = download
-                    }
-                }
-                for job in self.jobs where job.state == .downloading {
-                    self.activeJobIDs.insert(job.id)
-                    if self.segments[job.id] == nil {
-                        self.segments[job.id] = self.loadSegments(job.id)
-                    }
-                    self.fillSegmentSlots(jobID: job.id)
-                }
-                self.pumpQueue()
-            }
-        }
-    }
-
-    /// Reattaches download tasks that survived termination and auto-resumes
-    /// jobs whose tasks are gone.
-    private func reattachBackgroundTasks() {
-        session.getAllTasks { [weak self] all in
-            Task { @MainActor in
-                guard let self else { return }
-                var liveJobs: Set<UUID> = []
-                for task in all {
-                    guard let download = task as? URLSessionDownloadTask,
-                          let description = download.taskDescription,
-                          let info = Self.parseTaskDescription(description) else { continue }
-                    guard self.jobs.contains(where: { $0.id == info.jobID }) else {
-                        download.cancel()
-                        continue
-                    }
-                    if self.segments[info.jobID] == nil {
-                        self.segments[info.jobID] = self.loadSegments(info.jobID)
-                    }
-                    self.tasks[download.taskIdentifier] = info
-                    liveJobs.insert(info.jobID)
-                }
-                for job in self.jobs where job.state == .downloading {
-                    if liveJobs.contains(job.id) {
-                        self.activeJobIDs.insert(job.id)
-                    } else {
-                        self.update(job.id) { $0.state = .queued }
-                    }
-                }
-                self.saveJobs()
-                self.pumpQueue()
-            }
-        }
-    }
-
-    private static func parseTaskDescription(_ description: String) -> TaskInfo? {
-        let parts = description.split(separator: "|")
-        guard parts.count == 4, let jobID = UUID(uuidString: String(parts[0])),
-              let segment = Int(parts[1]), let base = Int64(parts[2]) else { return nil }
-        return TaskInfo(jobID: jobID, segment: segment, baseWritten: base, rangeRequested: parts[3] == "1")
-    }
-
-    private func finalize(jobID: UUID) {
-        guard let job = jobs.first(where: { $0.id == jobID }), let segs = segments[jobID] else { return }
-        let final = finalFileURL(job)
-        let fm = FileManager.default
-        try? fm.removeItem(at: final)
-        fm.createFile(atPath: final.path, contents: nil)
-        guard let out = try? FileHandle(forWritingTo: final) else {
-            fail(jobID, message: "无法合并下载文件")
-            return
-        }
-        var total: Int64 = 0
-        for index in segs.indices {
-            let part = partURL(jobID, index)
-            guard let input = try? FileHandle(forReadingFrom: part) else {
-                try? out.close()
-                fail(jobID, message: "下载分片缺失")
+        if attempts > 5 {
+            let requeues = (runtime.segmentRequeues[segmentIndex] ?? 0) + 1
+            runtime.segmentRequeues[segmentIndex] = requeues
+            if requeues > 3 {
+                let message = httpStatus.map { Self.httpErrorMessage($0) } ?? "下载失败：\(error.localizedDescription)"
+                fail(runtime.jobID, message: message)
                 return
             }
-            while let chunk = try? input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
-                try? out.write(contentsOf: chunk)
-                total += Int64(chunk.count)
-            }
-            try? input.close()
+            runtime.segmentAttempts[segmentIndex] = 0
+            runtime.retryReadyAt[segmentIndex] = Date().addingTimeInterval(Double(5 * requeues))
+        } else {
+            let backoff: [TimeInterval] = [2, 4, 8, 16, 16]
+            runtime.retryReadyAt[segmentIndex] = Date().addingTimeInterval(backoff[attempts - 1])
         }
-        try? out.close()
-        if job.totalBytes > 0, total != job.totalBytes {
-            fail(jobID, message: "文件大小校验失败（\(total)/\(job.totalBytes)）")
+        assignWork(runtime: runtime)
+    }
+
+    /// 403/429 penalty: halve the cap, freeze expansion, remember
+    /// the domain cap. (Expired signed URLs re-walk first — see
+    /// handleResponseHeaders.)
+    private func applyDomainPenalty(runtime: JobRuntime) {
+        runtime.penaltySeen = true
+        runtime.workerCap = max(1, runtime.workerCap / 2)
+        runtime.ceiling = min(runtime.ceiling, runtime.workerCap)
+        runtime.hardFrozen = true
+        runtime.expandedPendingEval = false
+        domainLearning.recordCap(runtime.domainKey, cap: runtime.workerCap)
+        retireExcessWorkers(runtime: runtime)
+    }
+
+    /// Misaligned 206 twice: the server's ranges cannot be
+    /// trusted — fall back to one stream from the covered prefix.
+    private func singleStreamFallback(runtime: JobRuntime) {
+        for worker in runtime.workers.values {
+            worker.selfCancelled = true
+            worker.task?.cancel()
+            pool.release(worker.poolIndex)
+        }
+        runtime.workers = [:]
+        let total = jobs.first(where: { $0.id == runtime.jobID })?.totalBytes ?? 0
+        let prefix = ResumePlanner.contiguousPrefix(segments: runtime.segments)
+        runtime.segments = [SegmentState(start: 0, end: total > 0 ? total - 1 : -1, written: prefix)]
+        runtime.singleStream = true
+        runtime.rangeSupported = false
+        runtime.workerCap = 1
+        runtime.ceiling = 1
+        persistSegments(runtime: runtime, fsync: true)
+        assignWork(runtime: runtime)
+    }
+
+    /// Server file changed mid-download (ETag flip): restart the
+    /// job clean instead of splicing two versions together.
+    private func fileChangedRestart(runtime: JobRuntime) {
+        let jobID = runtime.jobID
+        stopRuntime(runtime, persist: false)
+        runtimes[jobID] = nil
+        wipePartFile(jobID: jobID)
+        try? FileManager.default.removeItem(at: segmentsFile(jobID))
+        update(jobID) {
+            $0.state = .queued
+            $0.etag = nil
+            $0.lastModified = nil
+            $0.totalBytes = 0
+            $0.finalURLString = nil
+            $0.candidateFailStreak = 0
+        }
+        activeJobIDs.remove(jobID)
+        saveJobs()
+        pumpQueue()
+    }
+
+    private func finalize(runtime: JobRuntime) {
+        let jobID = runtime.jobID
+        guard let job = jobs.first(where: { $0.id == jobID }) else { return }
+        var total = job.totalBytes
+        if total <= 0 { total = runtime.writtenTotal }
+        guard ResumePlanner.coversFully(segments: runtime.segments, total: total) else {
+            fail(jobID, message: "文件完整性校验失败")
             return
         }
-        for index in segs.indices {
-            try? fm.removeItem(at: partURL(jobID, index))
+        persistSegments(runtime: runtime, fsync: true)
+        try? runtime.fileHandle?.close()
+        runtime.fileHandle = nil
+        let final = finalFileURL(job)
+        try? FileManager.default.removeItem(at: final)
+        do {
+            try FileManager.default.moveItem(at: partFileURL(jobID), to: final)
+        } catch {
+            fail(jobID, message: "无法合并下载文件：\(error.localizedDescription)")
+            return
         }
+        let size = (try? FileManager.default.attributesOfItem(atPath: final.path))?[.size] as? NSNumber
+        if let size, size.int64Value != total {
+            fail(jobID, message: "文件大小校验失败（\(size.int64Value)/\(total)）")
+            return
+        }
+        if !runtime.penaltySeen, !runtime.domainKey.isEmpty {
+            domainLearning.recordHint(runtime.domainKey, hint: runtime.maxSustainedCap)
+        }
+        stopRuntime(runtime, persist: false)
+        runtimes[jobID] = nil
         activeJobIDs.remove(jobID)
         update(jobID) {
             $0.state = .completed
@@ -1022,59 +1746,351 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     private func fail(_ jobID: UUID, message: String) {
-        cancelTasks(jobID: jobID)
+        if let runtime = runtimes[jobID] {
+            stopRuntime(runtime, persist: true)
+            runtimes[jobID] = nil
+        }
+        cancelBackgroundTasks(jobID: jobID)
         activeJobIDs.remove(jobID)
+        speeds[jobID] = nil
         update(jobID) { $0.state = .failed; $0.errorMessage = message }
-        saveSegments(jobID)
         saveJobs()
         pumpQueue()
     }
 
-    private func updateProgress(jobID: UUID) {
-        guard let job = jobs.first(where: { $0.id == jobID }), let segs = segments[jobID] else { return }
-        let written = segs.reduce(0) { $0 + $1.written }
-        let total = job.totalBytes > 0 ? job.totalBytes : segs.reduce(0) { $0 + $1.length }
+    private func updateProgress(runtime: JobRuntime) {
+        guard let job = jobs.first(where: { $0.id == runtime.jobID }) else { return }
+        let written = runtime.writtenTotal
+        let total = job.totalBytes > 0 ? job.totalBytes : runtime.segments.reduce(0) { $0 + $1.length }
         let now = Date()
-        if total > 0, now.timeIntervalSince(lastProgressPublish[jobID] ?? .distantPast) >= 0.25 {
-            progress[jobID] = min(1, Double(written) / Double(total))
-            lastProgressPublish[jobID] = now
+        if total > 0, now.timeIntervalSince(lastProgressPublish[runtime.jobID] ?? .distantPast) >= 0.25 {
+            progress[runtime.jobID] = min(1, Double(written) / Double(total))
+            lastProgressPublish[runtime.jobID] = now
         }
-        if let sample = speedSamples[jobID] {
-            let dt = now.timeIntervalSince(sample.time)
-            if dt >= 1.0 {
-                // EMA-smoothed display speed: raw per-sample rates
-                // swung 400KB/s → 20KB/s between segment completions.
-                let instant = max(0, Double(written - sample.bytes) / dt)
-                let previous = speeds[jobID] ?? instant
-                speeds[jobID] = previous * 0.65 + instant * 0.35
-                speedSamples[jobID] = (written, now)
-            }
-        } else {
-            speedSamples[jobID] = (written, now)
+    }
+
+    private func persistSegments(runtime: JobRuntime, fsync: Bool) {
+        if fsync { try? runtime.fileHandle?.synchronize() }
+        guard let data = try? JSONEncoder().encode(runtime.segments) else { return }
+        try? data.write(to: segmentsFile(runtime.jobID), options: [.atomic])
+        runtime.dirtySincePersist = false
+        runtime.lastPersistAt = Date()
+    }
+
+    // MARK: Response handling
+
+    /// Validates response headers before any body bytes land.
+    /// Returns whether the body may stream (.allow) or the task
+    /// must die (.cancel) — errors route through failAttempt /
+    /// fallbacks here so a 404 never sits at 0%.
+    private func handleResponseHeaders(runtime: JobRuntime, worker: Worker, response: HTTPURLResponse) -> URLSession.ResponseDisposition {
+        let status = response.statusCode
+        let job = jobs.first(where: { $0.id == runtime.jobID })
+        // File changed under us: restart clean.
+        if let etag = response.value(forHTTPHeaderField: "ETag"),
+           let planned = job?.etag, etag != planned, status == 206 || status == 200 {
+            worker.selfCancelled = true
+            fileChangedRestart(runtime: runtime)
+            return .cancel
         }
-        // Adaptive segment concurrency: ramp up every 2s while bytes
-        // flow; back off when the aggregate stalls for 8s.
-        if let growth = lastByteGrowth[jobID] {
-            if written > growth.bytes {
-                lastByteGrowth[jobID] = (written, now)
-                let maxCap = min(12, (segments[jobID] ?? []).count)
-                if now.timeIntervalSince(capRampAt[jobID] ?? .distantPast) >= 2,
-                   (segmentCaps[jobID] ?? 2) < maxCap {
-                    segmentCaps[jobID] = (segmentCaps[jobID] ?? 2) + 1
-                    capRampAt[jobID] = now
-                    fillSegmentSlots(jobID: jobID)
+        switch status {
+        case 206:
+            var rangeStart: Int64 = -1
+            if let range = response.value(forHTTPHeaderField: "Content-Range") {
+                // bytes <start>-<end>/<total>
+                let afterBytes = range.replacingOccurrences(of: "bytes ", with: "")
+                if let dash = afterBytes.firstIndex(of: "-") {
+                    rangeStart = Int64(afterBytes[..<dash]) ?? -1
                 }
-            } else if now.timeIntervalSince(growth.time) > 8, (segmentCaps[jobID] ?? 2) > 2 {
-                segmentCaps[jobID] = max(2, (segmentCaps[jobID] ?? 2) - 1)
-                lastByteGrowth[jobID] = (written, now)
-                capRampAt[jobID] = now
             }
-        } else {
-            lastByteGrowth[jobID] = (written, now)
+            if rangeStart != worker.requestedFrom {
+                worker.selfCancelled = true
+                runtime.misalignmentCount += 1
+                if runtime.misalignmentCount >= 2 {
+                    singleStreamFallback(runtime: runtime)
+                } else {
+                    failAttempt(runtime: runtime, worker: worker, error: URLError(.badServerResponse), httpStatus: status)
+                }
+                return .cancel
+            }
+            return .allow
+        case 200:
+            if worker.rangeRequested {
+                // Server ignored Range: this body is the whole
+                // file. Convert to a single stream on this worker.
+                for other in Array(runtime.workers.values) where other.poolIndex != worker.poolIndex {
+                    other.selfCancelled = true
+                    other.task?.cancel()
+                    pool.release(other.poolIndex)
+                    runtime.workers[other.poolIndex] = nil
+                }
+                let total = response.expectedContentLength > 0 ? response.expectedContentLength : (job?.totalBytes ?? 0)
+                runtime.segments = [SegmentState(start: 0, end: total > 0 ? total - 1 : -1, written: 0)]
+                runtime.singleStream = true
+                runtime.rangeSupported = false
+                runtime.workerCap = 1
+                runtime.ceiling = 1
+                worker.segmentIndex = 0
+                worker.requestedFrom = 0
+                worker.rangeRequested = false
+                if total > 0 { update(runtime.jobID) { $0.totalBytes = total } }
+                preparePartFile(runtime: runtime, total: total)
+                openPartFile(runtime: runtime)
+                persistSegments(runtime: runtime, fsync: true)
+                return .allow
+            }
+            // Plain GET learning (unknown size/ranges at plan).
+            let total = response.expectedContentLength
+            let acceptRanges = (response.value(forHTTPHeaderField: "Accept-Ranges") ?? "")
+                .lowercased().contains("bytes")
+            if total > 2 * 1024 * 1024, acceptRanges {
+                // Convert to segmented: this worker keeps segment
+                // 0 and stops at its end; the rest become pending.
+                update(runtime.jobID) { $0.totalBytes = total }
+                runtime.rangeSupported = true
+                runtime.singleStream = false
+                let count = min(16, max(2, Int(total / (1024 * 1024))))
+                var segs: [SegmentState] = []
+                let chunk = total / Int64(count)
+                for i in 0..<count {
+                    let start = Int64(i) * chunk
+                    let end = i == count - 1 ? total - 1 : start + chunk - 1
+                    segs.append(SegmentState(start: start, end: end, written: 0))
+                }
+                runtime.segments = segs
+                worker.segmentIndex = 0
+                preparePartFile(runtime: runtime, total: total)
+                openPartFile(runtime: runtime)
+                configureRamp(runtime: runtime, total: total)
+                persistSegments(runtime: runtime, fsync: true)
+                assignWork(runtime: runtime)
+                return .allow
+            }
+            if total > 0 {
+                update(runtime.jobID) { $0.totalBytes = total }
+                if runtime.segments.indices.contains(worker.segmentIndex) {
+                    runtime.segments[worker.segmentIndex].end = total - 1
+                }
+                preparePartFile(runtime: runtime, total: total)
+                openPartFile(runtime: runtime)
+                persistSegments(runtime: runtime, fsync: true)
+            }
+            return .allow
+        case 416:
+            worker.selfCancelled = true
+            let total = job?.totalBytes ?? 0
+            if total > 0, worker.requestedFrom >= total,
+               runtime.segments.indices.contains(worker.segmentIndex) {
+                runtime.segments[worker.segmentIndex].written = runtime.segments[worker.segmentIndex].length
+                completeSegment(runtime: runtime, worker: worker)
+            } else {
+                fail(runtime.jobID, message: Self.httpErrorMessage(416))
+            }
+            return .cancel
+        case 403, 429:
+            worker.selfCancelled = true
+            if !runtime.refreshedFinalURL {
+                // Signed URLs expire into 403: re-walk once before
+                // treating it as a penalty signal.
+                runtime.refreshedFinalURL = true
+                let segmentIndex = worker.segmentIndex
+                releaseWorker(runtime: runtime, worker: worker)
+                runtime.retryReadyAt[segmentIndex] = Date().addingTimeInterval(1)
+                Task { [weak self] in
+                    guard let self, let job = self.jobs.first(where: { $0.id == runtime.jobID }), let url = job.url else { return }
+                    let candidates = self.candidateURLs(for: url)
+                    let index = min(max(0, job.candidateIndex ?? 0), candidates.count - 1)
+                    if let probe = await self.probeOne(candidates[index], index: index), probe.status < 400,
+                       self.runtimes[runtime.jobID] === runtime {
+                        runtime.finalURL = probe.finalURL
+                        self.update(runtime.jobID) { $0.finalURLString = probe.finalURL.absoluteString }
+                        self.saveJobs()
+                    }
+                    if self.runtimes[runtime.jobID] === runtime { self.assignWork(runtime: runtime) }
+                }
+            } else {
+                applyDomainPenalty(runtime: runtime)
+                failAttempt(runtime: runtime, worker: worker, error: URLError(.badServerResponse), httpStatus: status)
+            }
+            return .cancel
+        case 404, 410:
+            worker.selfCancelled = true
+            fail(runtime.jobID, message: Self.httpErrorMessage(status))
+            return .cancel
+        case 400...599:
+            worker.selfCancelled = true
+            failAttempt(runtime: runtime, worker: worker, error: URLError(.badServerResponse), httpStatus: status)
+            return .cancel
+        default:
+            return .allow
         }
-        if now.timeIntervalSince(lastSegmentSave[jobID] ?? .distantPast) >= 2 {
-            lastSegmentSave[jobID] = now
-            saveSegments(jobID)
+    }
+
+    // MARK: Background handoff
+
+    /// App backgrounded: foreground data tasks stop, the segment
+    /// map persists, and each unfinished segment remainder hands
+    /// off to a background download task (system-scheduled, runs
+    /// while suspended/terminated). At most 8 ranges per job;
+    /// the rest resume on foreground return.
+    private func handOffToBackground() {
+        for runtime in runtimes.values {
+            guard let job = jobs.first(where: { $0.id == runtime.jobID }), job.state == .downloading else { continue }
+            runtime.backgrounded = true
+            runtime.tickTask?.cancel()
+            runtime.tickTask = nil
+            for worker in runtime.workers.values {
+                worker.selfCancelled = true
+                worker.task?.cancel()
+                pool.release(worker.poolIndex)
+            }
+            runtime.workers = [:]
+            persistSegments(runtime: runtime, fsync: true)
+            try? runtime.fileHandle?.close()
+            runtime.fileHandle = nil
+            guard let finalURL = runtime.finalURL else { continue }
+            let missing = ResumePlanner.missingRanges(segments: runtime.segments)
+            for range in missing.prefix(8) {
+                var request = URLRequest(url: finalURL)
+                request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+                if range.to >= range.from {
+                    request.setValue("bytes=\(range.from)-\(range.to)", forHTTPHeaderField: "Range")
+                } else {
+                    request.setValue("bytes=\(range.from)-", forHTTPHeaderField: "Range")
+                }
+                let task = backgroundSession.downloadTask(with: request)
+                task.taskDescription = "\(runtime.jobID.uuidString)|\(range.segment)|\(range.from)|\(range.to)"
+                backgroundTasks[task.taskIdentifier] = BackgroundTaskInfo(
+                    jobID: runtime.jobID, segment: range.segment, from: range.from, to: range.to
+                )
+                task.resume()
+            }
+        }
+        saveJobs()
+    }
+
+    private func cancelBackgroundTasks(jobID: UUID) {
+        let ids = backgroundTasks.filter { $0.value.jobID == jobID }.map { $0.key }
+        guard !ids.isEmpty else { return }
+        for id in ids { backgroundTasks[id] = nil }
+        backgroundSession.getAllTasks { all in
+            for task in all where ids.contains(task.taskIdentifier) {
+                task.cancel()
+            }
+        }
+    }
+
+    /// Foreground return: background tasks stop (their merged
+    /// bytes are already in the map), foreground runtimes restart
+    /// from the persisted segment map.
+    func resumeAfterForeground() {
+        backgroundSession.getAllTasks { [weak self] all in
+            Task { @MainActor in
+                guard let self else { return }
+                for task in all where self.backgroundTasks[task.taskIdentifier] != nil {
+                    task.cancel()
+                }
+                self.backgroundTasks = [:]
+                for job in self.jobs where job.state == .downloading {
+                    if let runtime = self.runtimes[job.id] {
+                        if runtime.backgrounded {
+                            self.runtimes[job.id] = nil
+                            self.activeJobIDs.insert(job.id)
+                            Task { await self.start(jobID: job.id) }
+                        } else {
+                            self.assignWork(runtime: runtime)
+                        }
+                    } else {
+                        self.activeJobIDs.insert(job.id)
+                        Task { await self.start(jobID: job.id) }
+                    }
+                }
+                self.pumpQueue()
+            }
+        }
+    }
+
+    /// Reattaches background tasks that survived termination;
+    /// jobs without live tasks requeue for foreground resume.
+    private func reattachBackgroundTasks() {
+        backgroundSession.getAllTasks { [weak self] all in
+            Task { @MainActor in
+                guard let self else { return }
+                var liveJobs: Set<UUID> = []
+                for task in all {
+                    guard let download = task as? URLSessionDownloadTask,
+                          let description = download.taskDescription,
+                          let info = Self.parseBackgroundDescription(description) else { continue }
+                    guard self.jobs.contains(where: { $0.id == info.jobID }) else {
+                        download.cancel()
+                        continue
+                    }
+                    self.backgroundTasks[download.taskIdentifier] = info
+                    liveJobs.insert(info.jobID)
+                }
+                for job in self.jobs where job.state == .downloading {
+                    if liveJobs.contains(job.id) {
+                        self.activeJobIDs.insert(job.id)
+                    } else {
+                        self.update(job.id) { $0.state = .queued }
+                    }
+                }
+                self.saveJobs()
+                self.pumpQueue()
+            }
+        }
+    }
+
+    private static func parseBackgroundDescription(_ description: String) -> BackgroundTaskInfo? {
+        let parts = description.split(separator: "|")
+        guard parts.count == 4, let jobID = UUID(uuidString: String(parts[0])),
+              let segment = Int(parts[1]), let from = Int64(parts[2]), let to = Int64(parts[3]) else { return nil }
+        return BackgroundTaskInfo(jobID: jobID, segment: segment, from: from, to: to)
+    }
+
+    /// Merges a finished background range into the part file and
+    /// segment map (idempotent: same bytes at the same offset).
+    private func mergeBackgroundRange(info: BackgroundTaskInfo, data: Data) {
+        guard let job = jobs.first(where: { $0.id == info.jobID }), job.state == .downloading else { return }
+        var segments = runtimes[info.jobID]?.segments ?? loadSegments(info.jobID)
+        guard segments.indices.contains(info.segment) else { return }
+        let partURL = partFileURL(info.jobID)
+        if !FileManager.default.fileExists(atPath: partURL.path) {
+            FileManager.default.createFile(atPath: partURL.path, contents: nil)
+            if job.totalBytes > 0, let handle = try? FileHandle(forWritingTo: partURL) {
+                try? handle.truncate(atOffset: UInt64(job.totalBytes))
+                try? handle.close()
+            }
+        }
+        guard let handle = try? FileHandle(forWritingTo: partURL) else { return }
+        try? handle.seek(toOffset: UInt64(info.from))
+        try? handle.write(contentsOf: data)
+        try? handle.synchronize()
+        try? handle.close()
+        var segment = segments[info.segment]
+        let covered = (info.from - segment.start) + Int64(data.count)
+        segment.written = max(segment.written, segment.length > 0 ? min(covered, segment.length) : covered)
+        if segment.end < 0 {
+            segment.end = info.from + Int64(data.count) - 1
+            update(info.jobID) { $0.totalBytes = segment.end + 1 }
+        }
+        segments[info.segment] = segment
+        if let runtime = runtimes[info.jobID] {
+            runtime.segments = segments
+            persistSegments(runtime: runtime, fsync: false)
+            updateProgress(runtime: runtime)
+        } else if let encoded = try? JSONEncoder().encode(segments) {
+            try? encoded.write(to: segmentsFile(info.jobID), options: [.atomic])
+            let written = segments.reduce(0) { $0 + $1.written }
+            if job.totalBytes > 0 { progress[info.jobID] = min(1, Double(written) / Double(job.totalBytes)) }
+        }
+        if segments.allSatisfy({ $0.isComplete }) {
+            let runtime = runtimes[info.jobID] ?? JobRuntime(jobID: info.jobID)
+            runtime.segments = segments
+            runtime.finalURL = job.finalURL
+            runtimes[info.jobID] = runtime
+            openPartFile(runtime: runtime)
+            finalize(runtime: runtime)
         }
     }
 
@@ -1137,168 +2153,149 @@ final class DownloadEngine: NSObject, ObservableObject {
         if jobs.count != decoded.count { saveJobs() }
     }
 
-    private func segmentsFile(_ jobID: UUID) -> URL {
-        jobDirectory(jobID).appending(path: "segments.json", directoryHint: .notDirectory)
-    }
-
-    private func saveSegments(_ jobID: UUID) {
-        guard let segs = segments[jobID], let data = try? JSONEncoder().encode(segs) else { return }
-        try? data.write(to: segmentsFile(jobID), options: [.atomic])
-    }
-
     private func loadSegments(_ jobID: UUID) -> [SegmentState] {
         guard let data = try? Data(contentsOf: segmentsFile(jobID)),
               let segs = try? JSONDecoder().decode([SegmentState].self, from: data) else { return [] }
-        // Reconcile with actual part sizes. Segments holding resume
-        // data keep their accounted written: those bytes live in
-        // the resume blob, not the part file, and clobbering them
-        // here restarted paused downloads from zero.
-        return segs.enumerated().map { index, seg in
+        // Persisted written is fsync-covered by construction; clamp
+        // defensively to the segment length.
+        return segs.map { seg in
             var seg = seg
-            if seg.hasResumeData != true {
-                seg.written = partSize(jobID, index)
-            }
+            if seg.length > 0 { seg.written = min(seg.written, seg.length) }
             return seg
         }
     }
 }
 
-extension DownloadEngine: URLSessionDownloadDelegate {
-    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                                didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        let taskID = downloadTask.taskIdentifier
+// MARK: - Foreground data-task delegate
+
+extension DownloadEngine: URLSessionDataDelegate {
+    nonisolated func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+                                didReceive response: URLResponse,
+                                completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse else {
+            completionHandler(.allow)
+            return
+        }
         Task { @MainActor in
-            guard var info = self.tasks[taskID], var segs = self.segments[info.jobID],
-                  segs.indices.contains(info.segment) else { return }
-            info.lastTaskBytes = totalBytesWritten
-            info.lastTaskExpected = totalBytesExpectedToWrite
-            self.tasks[taskID] = info
-            segs[info.segment].written = Self.accountedWritten(info: info, segment: segs[info.segment])
-            self.segments[info.jobID] = segs
-            self.updateProgress(jobID: info.jobID)
+            guard let poolIndex = self.pool.poolIndex(of: session),
+                  let runtime = self.runtimes.values.first(where: { $0.workers[poolIndex]?.task === dataTask }),
+                  let worker = runtime.workers[poolIndex] else {
+                completionHandler(.cancel)
+                return
+            }
+            worker.headersProcessed = true
+            completionHandler(self.handleResponseHeaders(runtime: runtime, worker: worker, response: http))
         }
     }
 
-    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        let taskID = downloadTask.taskIdentifier
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
-        // Move the temp file out before this callback returns.
-        let moved = FileManager.default.temporaryDirectory.appending(path: "sourcebox-seg-\(UUID().uuidString)")
-        let movedOK = (try? FileManager.default.moveItem(at: location, to: moved)) != nil
+    nonisolated func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         Task { @MainActor in
-            guard let info = self.tasks[taskID] else {
-                if movedOK { try? FileManager.default.removeItem(at: moved) }
-                return
+            guard let poolIndex = self.pool.poolIndex(of: session),
+                  let runtime = self.runtimes.values.first(where: { $0.workers[poolIndex]?.task === dataTask }),
+                  let worker = runtime.workers[poolIndex],
+                  runtime.segments.indices.contains(worker.segmentIndex),
+                  let handle = runtime.fileHandle else { return }
+            let now = Date()
+            if worker.firstByteAt == nil {
+                worker.firstByteAt = now
+                let connect = now.timeIntervalSince(worker.startedAt)
+                runtime.connectEWMA = runtime.connectEWMA * 0.5 + connect * 0.5
             }
-            self.tasks[taskID] = nil
-            self.taskObjects[taskID] = nil
-            guard let job = self.jobs.first(where: { $0.id == info.jobID }), job.state == .downloading else {
-                if movedOK { try? FileManager.default.removeItem(at: moved) }
-                return
+            worker.lastDataAt = now
+            worker.bytesThisAttempt += Int64(data.count)
+            runtime.windowBytes += Int64(data.count)
+            runtime.speedWindowBytes += Int64(data.count)
+            var segment = runtime.segments[worker.segmentIndex]
+            let allowed = segment.end >= 0 ? segment.remaining : Int64.max
+            let writeCount = min(Int64(data.count), allowed)
+            if writeCount > 0 {
+                try? handle.seek(toOffset: UInt64(segment.nextByte))
+                try? handle.write(contentsOf: data.prefix(Int(writeCount)))
+                segment.written += writeCount
+                runtime.segments[worker.segmentIndex] = segment
+                runtime.dirtySincePersist = true
             }
-            guard movedOK else {
-                self.retrySegment(jobID: info.jobID, index: info.segment, error: URLError(.cannotCreateFile))
-                return
-            }
-            if status >= 400 {
-                try? FileManager.default.removeItem(at: moved)
-                self.retrySegment(jobID: info.jobID, index: info.segment, error: URLError(.badServerResponse))
-                return
-            }
-            guard var segs = self.segments[info.jobID], segs.indices.contains(info.segment) else {
-                try? FileManager.default.removeItem(at: moved)
-                return
-            }
-            // Server ignored Range on a multi-segment job: this temp file is
-            // the whole file. Take over as a single segment.
-            if status == 200, info.rangeRequested, segs.count > 1 {
-                self.cancelTasks(jobID: info.jobID)
-                let part = self.partURL(info.jobID, 0)
-                try? FileManager.default.removeItem(at: part)
-                try? FileManager.default.moveItem(at: moved, to: part)
-                let size = self.partSize(info.jobID, 0)
-                self.segments[info.jobID] = [SegmentState(start: 0, end: size - 1, written: size)]
-                self.update(info.jobID) { $0.totalBytes = size }
-                self.saveSegments(info.jobID)
-                self.finalize(jobID: info.jobID)
-                return
-            }
-            // Append the downloaded remainder to the part file.
-            // A resume-data task's temp file already holds the
-            // segment's full bytes (prefix + remainder), so it
-            // replaces the part instead of appending.
-            let part = self.partURL(info.jobID, info.segment)
-            if info.baseWritten == 0 || info.fromResumeData {
-                try? FileManager.default.removeItem(at: part)
-                try? FileManager.default.moveItem(at: moved, to: part)
-                try? FileManager.default.removeItem(at: self.resumeDataURL(info.jobID, info.segment))
-                segs[info.segment].hasResumeData = false
+            if segment.isComplete {
+                worker.selfCancelled = true
+                worker.task?.cancel()
+                self.completeSegment(runtime: runtime, worker: worker)
             } else {
-                if let out = try? FileHandle(forWritingTo: part),
-                   let input = try? FileHandle(forReadingFrom: moved) {
-                    _ = try? out.seekToEnd()
-                    while let chunk = try? input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
-                        try? out.write(contentsOf: chunk)
-                    }
-                    try? input.close()
-                    try? out.close()
-                }
-                try? FileManager.default.removeItem(at: moved)
-            }
-            segs[info.segment].written = self.partSize(info.jobID, info.segment)
-            if segs[info.segment].end < 0 {
-                segs[info.segment].end = segs[info.segment].start + segs[info.segment].written - 1
-                self.update(info.jobID) { $0.totalBytes = segs[info.segment].written }
-            }
-            self.segments[info.jobID] = segs
-            self.saveSegments(info.jobID)
-            self.updateProgress(jobID: info.jobID)
-            // A success clears the candidate failure streak (sticky
-            // mirror: only sustained failure rotates hosts).
-            self.update(info.jobID) { $0.candidateFailStreak = 0 }
-            if segs.allSatisfy({ $0.isComplete }) {
-                self.finalize(jobID: info.jobID)
-            } else {
-                self.fillSegmentSlots(jobID: info.jobID)
+                self.updateProgress(runtime: runtime)
             }
         }
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        let taskID = task.taskIdentifier
+        if session.configuration.identifier == "com.jonny.sourcebox.downloads" {
+            Task { @MainActor in
+                self.backgroundTasks[task.taskIdentifier] = nil
+            }
+            return
+        }
         Task { @MainActor in
-            guard let info = self.tasks[taskID] else { return }
-            self.tasks[taskID] = nil
-            self.taskObjects[taskID] = nil
-            guard let job = self.jobs.first(where: { $0.id == info.jobID }), job.state == .downloading else { return }
-            if let error {
-                let nsError = error as NSError
-                if nsError.code == NSURLErrorCancelled { return }
-                // Resume data rejected (file changed / server lost
-                // the range): drop the blob, reconcile from the part
-                // file, and retry as a plain Range request.
-                if info.fromResumeData {
-                    try? FileManager.default.removeItem(at: self.resumeDataURL(info.jobID, info.segment))
-                    if var segs = self.segments[info.jobID], segs.indices.contains(info.segment) {
-                        segs[info.segment].hasResumeData = false
-                        segs[info.segment].written = self.partSize(info.jobID, info.segment)
-                        self.segments[info.jobID] = segs
-                        self.saveSegments(info.jobID)
-                    }
+            guard let poolIndex = self.pool.poolIndex(of: session),
+                  let runtime = self.runtimes.values.first(where: { $0.workers[poolIndex]?.task === task }),
+                  let worker = runtime.workers[poolIndex] else { return }
+            if worker.selfCancelled || (error as NSError?)?.code == NSURLErrorCancelled {
+                // Our own cancel (split reached, pause, fallback).
+                // Segment completion was handled at cancel time.
+                if runtime.segments.indices.contains(worker.segmentIndex),
+                   runtime.segments[worker.segmentIndex].isComplete {
+                    self.completeSegment(runtime: runtime, worker: worker)
+                } else {
+                    self.releaseWorker(runtime: runtime, worker: worker)
+                    self.assignWork(runtime: runtime)
                 }
-                self.retrySegment(jobID: info.jobID, index: info.segment, error: error)
                 return
             }
-            // Completed without a finish callback (shouldn't happen for
-            // download tasks); reconcile from disk.
-            if var segs = self.segments[info.jobID], segs.indices.contains(info.segment) {
-                segs[info.segment].written = self.partSize(info.jobID, info.segment)
-                self.segments[info.jobID] = segs
-                self.saveSegments(info.jobID)
-                if segs.allSatisfy({ $0.isComplete }) {
-                    self.finalize(jobID: info.jobID)
-                }
+            if let error {
+                self.failAttempt(runtime: runtime, worker: worker, error: error)
+                return
             }
+            // Clean finish: segment complete, unknown-size stream
+            // ended, or a short read.
+            guard runtime.segments.indices.contains(worker.segmentIndex) else {
+                self.releaseWorker(runtime: runtime, worker: worker)
+                return
+            }
+            var segment = runtime.segments[worker.segmentIndex]
+            if segment.isComplete {
+                self.completeSegment(runtime: runtime, worker: worker)
+            } else if segment.end < 0 {
+                segment.end = segment.nextByte - 1
+                runtime.segments[worker.segmentIndex] = segment
+                self.update(runtime.jobID) { $0.totalBytes = segment.written }
+                self.persistSegments(runtime: runtime, fsync: true)
+                self.completeSegment(runtime: runtime, worker: worker)
+            } else {
+                self.failAttempt(runtime: runtime, worker: worker, error: URLError(.networkConnectionLost))
+            }
+        }
+    }
+}
+
+// MARK: - Background download-task delegate
+
+extension DownloadEngine: URLSessionDownloadDelegate {
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                didFinishDownloadingTo location: URL) {
+        let taskID = downloadTask.taskIdentifier
+        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
+        // Move the temp file out before this callback returns.
+        let moved = FileManager.default.temporaryDirectory.appending(path: "sourcebox-bg-\(UUID().uuidString)")
+        let movedOK = (try? FileManager.default.moveItem(at: location, to: moved)) != nil
+        Task { @MainActor in
+            guard let info = self.backgroundTasks[taskID] else {
+                if movedOK { try? FileManager.default.removeItem(at: moved) }
+                return
+            }
+            self.backgroundTasks[taskID] = nil
+            guard movedOK, status < 400, let data = try? Data(contentsOf: moved) else {
+                if movedOK { try? FileManager.default.removeItem(at: moved) }
+                return
+            }
+            try? FileManager.default.removeItem(at: moved)
+            self.mergeBackgroundRange(info: info, data: data)
         }
     }
 
@@ -1307,5 +2304,44 @@ extension DownloadEngine: URLSessionDownloadDelegate {
             Self.backgroundCompletionHandler?()
             Self.backgroundCompletionHandler = nil
         }
+    }
+}
+
+// MARK: - Header probe (redirect-refusing)
+
+/// Captures response headers and cancels before the body streams;
+/// refuses automatic redirect following so the engine can walk
+/// hops manually and segment on the final URL.
+final class HeaderProbe: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate {
+    var continuation: CheckedContinuation<HTTPURLResponse?, Never>?
+    var task: URLSessionDataTask?
+    private var resumed = false
+    private let lock = NSLock()
+
+    private func finish(_ response: HTTPURLResponse?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !resumed else { return }
+        resumed = true
+        continuation?.resume(returning: response)
+        continuation = nil
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        finish(response)
+        completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+                    didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        finish(response as? HTTPURLResponse)
+        completionHandler(.cancel)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        finish(nil)
     }
 }

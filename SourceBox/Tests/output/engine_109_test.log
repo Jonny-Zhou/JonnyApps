@@ -1,0 +1,41 @@
+Range server on 127.0.0.1:43875  throttle=524288 B/s/conn  penalty: >8 conns -> 32768 B/s/conn
+
+=== TEST 1 throughput 1.0.8 vs 1.0.9 ===
+  1.0.8: 80.286s  0.498 MiB/s  max_concurrent_sending=1  sha_ok=True
+  1.0.9: 8.161s  4.901 MiB/s  max_concurrent_sending=27  sha_ok=True
+  speedup: 9.84x   worker levels seen: [4, 8, 16, 32]
+  ramp trace: [(2.207, 'ramp_probe_double', 8), (4.258, 'ramp_double', 16), (6.576, 'ramp_double', 32)]
+  splits: 93  retries: 0
+  -> PASS (89.662s) assertions={'109_at_least_6x_faster': True, 'ramp_reached_32_workers': True, 'ramp_trace_4_8_16_32': True, '108_single_effective_connection': True, '109_many_real_connections': True, 'both_hashes_match': True}
+
+=== TEST 2 penalty rollback ===
+  elapsed=11.731s overall=2.728 MiB/s max_concurrent_sending=16
+  collapse events: [{'t': 6.301, 'gain': 0.178, 'from_workers': 16, 'to_workers': 8, 'window_throughput_mib_s': 0.684, 'prev_window_throughput_mib_s': 3.843, 'bytes_done': 13828096}]
+  post-rollback overall: 3.465 MiB/s (ratio 0.866); steady window [rb+1s, rb+3s]: 4.094 MiB/s (8-conn optimum 4.0 MiB/s, ratio 1.023)
+  domain caps: {'127.0.0.1': {'cap': 8, 'ttl_seconds': 86400}}  final workers=8
+  -> PASS (12.452s) assertions={'probed_into_penalty_zone': True, 'collapse_detected_gain_below_0_5': True, 'rolled_back_to_8': True, 'domain_cap_8_learned': True, 'finish_throughput_at_least_0_7x_optimum': True, 'post_rollback_overall_at_least_0_5x_optimum': True, 'final_workers_at_cap': True, 'hash_match': True}
+
+=== TEST 3 resume byte-exactness ===
+  paused at 31.2% fsynced=2621440 missing=5767168 active_segments=4 max_unfsynced_tail=16384B
+  resume: requests=16 union_bytes=5767168 server_bytes=5767168 disjoint_from_fsynced=True union_equals_missing=True first_start_exact=True
+  final sha ok=True
+  -> PASS (3.878s) assertions={'paused_near_30_percent': True, 'no_fsynced_byte_rerequested': True, 'resumed_union_equals_missing_exactly': True, 'first_resume_start_equals_fsynced_offset': True, 'unfsynced_tail_below_one_chunk_per_segment': True, 'final_hash_match': True, 'no_restart_on_resume': True}
+
+=== TEST 4 ETag flip clean restart ===
+  restart_reason=etag_mismatch phase2_union=[(0, 6291455)] server_bytes=6291456
+  hash==new: True  hash==old: False
+  -> PASS (3.679s) assertions={'etag_mismatch_detected': True, 'full_redownload_union': True, 'final_hash_is_new_content': True, 'no_splice_old_hash_absent': True}
+
+=== TEST 5 redirect chain ===
+  final_path=/final/file 206s=4 redirect_hits=1 sha_ok=True
+  -> PASS (2.198s) assertions={'hash_match': True, 'resolved_to_final': True, 'range_served_only_on_final': True, 'redirect_endpoint_only_302': True}
+
+=== TEST 6 HTTP 404 surfaces fast ===
+  404 surfaced: status=404 in 0.072s
+  -> PASS (0.079s) assertions={'http_404_raised': True, 'surfaced_within_5s': True}
+
+=== SUMMARY: 6/6 passed, failed=[] total=112.377s ===
+throughput: 1.0.8 0.498 MiB/s vs 1.0.9 4.901 MiB/s (9.838x), ramp levels [4, 8, 16, 32]
+penalty: post-rollback 3.465 MiB/s vs optimum 4.0 MiB/s (ratio 0.866), overall 2.728 MiB/s (ratio 0.682)
+JSON written to /home/hatch/workspace/SourceBox/Tests/output/engine_109_test.json
+Log written to /home/hatch/workspace/SourceBox/Tests/output/engine_109_test.log

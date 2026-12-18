@@ -254,6 +254,17 @@ struct DownloadsView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0)
+            if let note = downloads.statusNotes[job.id] {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 11))
+                    Text(note)
+                        .font(.system(size: 12))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+                .foregroundStyle(.orange)
+            }
             downloadControls(job)
         }
         .frame(maxWidth: .infinity)
@@ -343,6 +354,15 @@ struct DownloadsView: View {
                 downloadControls(job)
             }
             progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0, height: 24)
+            if let note = downloads.statusNotes[job.id] {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 11))
+                    Text(note)
+                        .font(.caption)
+                }
+                .foregroundStyle(.orange)
+            }
             if job.state == .queued {
                 Text("等待中")
                     .font(.caption)

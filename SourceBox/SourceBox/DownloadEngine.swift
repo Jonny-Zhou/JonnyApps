@@ -315,6 +315,10 @@ final class DownloadEngine: NSObject, ObservableObject {
     @Published private(set) var jobs: [DownloadJob] = []
     @Published private(set) var progress: [UUID: Double] = [:]
     @Published private(set) var speeds: [UUID: Double] = [:]
+    /// Transient in-progress status shown on the download card
+    /// (watchdog fallback, mirror rotation) so a stuck-looking
+    /// 0% always explains itself.
+    @Published private(set) var statusNotes: [UUID: String] = [:]
 
     var onJobCompleted: ((DownloadJob) -> Void)?
 
@@ -379,6 +383,18 @@ final class DownloadEngine: NSObject, ObservableObject {
         var domainKey = ""
         var refreshedFinalURL = false
         var misalignmentCount = 0
+
+        // Zero-byte watchdog (1.0.10): segmented mode that lands
+        // no bytes at all must not sit at 0% silently retrying.
+        // startedAt anchors the 10s zero-byte deadline; on fire
+        // the job drops to a plain single stream on the ORIGINAL
+        // url (system redirect following) and the card says so.
+        var startedAt = Date()
+        var watchdogFired = false
+        var watchdogAt = Date.distantPast
+        var plainStreamOnly = false
+        var zeroByteStreak = 0
+        var viableCandidates: [Int] = []
 
         // Speed meter (1s window, EMA 0.4)
         var speedWindowBytes: Int64 = 0
@@ -684,6 +700,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         cancelBackgroundTasks(jobID: jobID)
         activeJobIDs.remove(jobID)
         speeds[jobID] = nil
+        statusNotes[jobID] = nil
         update(jobID) { $0.state = .paused }
         saveJobs()
         pumpQueue()
@@ -706,6 +723,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         jobs.removeAll { $0.id == job.id }
         progress[job.id] = nil
         speeds[job.id] = nil
+        statusNotes[job.id] = nil
         saveJobs()
         pumpQueue()
     }
@@ -769,6 +787,35 @@ final class DownloadEngine: NSObject, ObservableObject {
         return loadSegments(job.id).reduce(0) { $0 + $1.written }
     }
 
+    // MARK: Engine log (diagnosis: Downloads/engine.log)
+
+    private var engineLogFile: URL {
+        downloadsRoot.appending(path: "engine.log", directoryHint: .notDirectory)
+    }
+
+    /// Append-only diagnostic log, capped by tail-truncation.
+    /// Probe winner, first byte, stalls, watchdog and failures
+    /// land here so a stuck download is explainable after the
+    /// fact instead of guesswork.
+    private func log(_ jobID: UUID?, _ message: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let tag = jobID.map { String($0.uuidString.prefix(8)) } ?? "engine"
+        let line = "\(stamp) [\(tag)] \(message)\n"
+        let file = engineLogFile
+        if let handle = try? FileHandle(forWritingTo: file) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(line.utf8))
+        } else {
+            try? Data(line.utf8).write(to: file, options: [.atomic])
+        }
+        if let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber,
+           size.intValue > 512 * 1024,
+           let data = try? Data(contentsOf: file) {
+            try? data.suffix(256 * 1024).write(to: file, options: [.atomic])
+        }
+    }
+
     // MARK: Mirror candidates + probing
 
     /// GitHub-hosted IPAs get mirror fallbacks (CN networks often stall on
@@ -797,13 +844,27 @@ final class DownloadEngine: NSObject, ObservableObject {
         var status: Int
     }
 
-    /// Probes every candidate concurrently; fastest range-capable
-    /// wins. Returns the best result, or the most informative HTTP
-    /// error when every candidate failed at HTTP level.
-    private func probeCandidates(_ candidates: [URL]) async -> ProbeResult? {
-        guard !candidates.isEmpty else { return nil }
+    private struct ProbeOutcome {
+        var best: ProbeResult?
+        /// Candidate indices that answered with a usable
+        /// response (status < 400). Mirror rotation only ever
+        /// targets these — rotating onto a dead mirror was one
+        /// of the 1.0.9 zero-byte stall loops.
+        var viable: [Int]
+    }
+
+    /// Probes every candidate concurrently. The direct route
+    /// wins unless a mirror is at least 2x faster: mirrors are
+    /// a fallback for broken direct routes, not the default —
+    /// a mirror that answers a 1-byte probe can still stall
+    /// real segments. Returns the best result plus every
+    /// viable candidate, or the most informative HTTP error
+    /// when every candidate failed at HTTP level.
+    private func probeCandidates(_ candidates: [URL]) async -> ProbeOutcome {
+        guard !candidates.isEmpty else { return ProbeOutcome(best: nil, viable: []) }
         if candidates.count == 1 {
-            return await probeOne(candidates[0], index: 0)
+            let result = await probeOne(candidates[0], index: 0)
+            return ProbeOutcome(best: result, viable: result.map { $0.status < 400 ? [0] : [] } ?? [])
         }
         return await withTaskGroup(of: ProbeResult?.self) { group in
             for (index, candidate) in candidates.enumerated() {
@@ -813,11 +874,22 @@ final class DownloadEngine: NSObject, ObservableObject {
             for await result in group {
                 if let result { results.append(result) }
             }
+            let viable = results.filter { $0.status < 400 }.map { $0.index }.sorted()
             let ranged = results.filter { $0.acceptRanges && $0.length > 0 && $0.status < 400 }
-            if let best = ranged.min(by: { $0.elapsed < $1.elapsed }) { return best }
+            if let direct = ranged.first(where: { $0.index == 0 }) {
+                let contenders = ranged.filter { $0.index == 0 || $0.elapsed < direct.elapsed * 0.5 }
+                if let best = contenders.min(by: { $0.elapsed < $1.elapsed }) {
+                    return ProbeOutcome(best: best, viable: viable)
+                }
+            }
+            if let best = ranged.min(by: { $0.elapsed < $1.elapsed }) {
+                return ProbeOutcome(best: best, viable: viable)
+            }
             let ok = results.filter { $0.status < 400 }
-            if let best = ok.min(by: { $0.elapsed < $1.elapsed }) { return best }
-            return results.min(by: { $0.index < $1.index })
+            if let best = ok.min(by: { $0.elapsed < $1.elapsed }) {
+                return ProbeOutcome(best: best, viable: viable)
+            }
+            return ProbeOutcome(best: results.min(by: { $0.index < $1.index }), viable: viable)
         }
     }
 
@@ -1000,6 +1072,7 @@ final class DownloadEngine: NSObject, ObservableObject {
             runtime.finalURL = planned.finalURL
             runtime.rangeSupported = planned.rangeSupported
             runtime.singleStream = planned.singleStream
+            runtime.viableCandidates = planned.viableCandidates
             update(jobID) {
                 if planned.total > 0 { $0.totalBytes = planned.total }
                 $0.candidateIndex = planned.candidateIndex
@@ -1040,8 +1113,11 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         configureRamp(runtime: runtime, total: current.totalBytes)
         openPartFile(runtime: runtime)
+        runtime.startedAt = Date()
         runtime.windowStart = Date()
         runtime.speedWindowStart = Date()
+        statusNotes[jobID] = nil
+        log(jobID, "workers starting segments=\(runtime.segments.count) cap=\(runtime.workerCap) single=\(runtime.singleStream) written=\(runtime.writtenTotal)")
         startTickLoop(runtime: runtime)
         assignWork(runtime: runtime)
         updateProgress(runtime: runtime)
@@ -1051,6 +1127,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         var segments: [SegmentState]
         var total: Int64
         var candidateIndex: Int
+        var viableCandidates: [Int]
         var etag: String?
         var lastModified: String?
         var finalURL: URL
@@ -1063,10 +1140,13 @@ final class DownloadEngine: NSObject, ObservableObject {
     /// Returns nil when the job was failed here.
     private func planSegments(job: DownloadJob, url: URL) async -> Plan? {
         let candidates = candidateURLs(for: url)
-        guard let probe = await probeCandidates(candidates) else {
+        let outcome = await probeCandidates(candidates)
+        guard let probe = outcome.best else {
+            log(job.id, "probe failed: no candidate answered")
             fail(job.id, message: "无法连接下载服务器，请检查网络后重试")
             return nil
         }
+        log(job.id, "probe winner candidate=\(probe.index) status=\(probe.status) length=\(probe.length) ranges=\(probe.acceptRanges) viable=\(outcome.viable) final=\(probe.finalURL.host ?? "?")")
         if probe.status >= 400 {
             fail(job.id, message: Self.httpErrorMessage(probe.status))
             return nil
@@ -1085,12 +1165,14 @@ final class DownloadEngine: NSObject, ObservableObject {
                 segs.append(SegmentState(start: start, end: end, written: 0))
             }
             return Plan(segments: segs, total: length, candidateIndex: probe.index,
+                        viableCandidates: outcome.viable,
                         etag: probe.etag, lastModified: probe.lastModified,
                         finalURL: probe.finalURL, rangeSupported: true, singleStream: false)
         }
         if length > 0 {
             return Plan(segments: [SegmentState(start: 0, end: length - 1, written: 0)],
                         total: length, candidateIndex: probe.index,
+                        viableCandidates: outcome.viable,
                         etag: probe.etag, lastModified: probe.lastModified,
                         finalURL: probe.finalURL, rangeSupported: probe.acceptRanges, singleStream: true)
         }
@@ -1100,6 +1182,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         let end: Int64 = job.totalBytes > 0 ? job.totalBytes - 1 : -1
         return Plan(segments: [SegmentState(start: 0, end: end, written: 0)],
                     total: job.totalBytes, candidateIndex: probe.index,
+                    viableCandidates: outcome.viable,
                     etag: probe.etag, lastModified: probe.lastModified,
                     finalURL: probe.finalURL, rangeSupported: false, singleStream: true)
     }
@@ -1316,7 +1399,15 @@ final class DownloadEngine: NSObject, ObservableObject {
         let from = segment.nextByte
         worker.requestedFrom = from
         worker.rangeRequested = false
-        if segment.end >= from, runtime.rangeSupported || segment.written > 0 || runtime.segments.count > 1 {
+        if runtime.plainStreamOnly {
+            // Watchdog stream: plain GET (redirects followed by
+            // URLSession); resume uses an open-ended range so
+            // offset writes stay aligned.
+            if segment.written > 0 {
+                request.setValue("bytes=\(from)-", forHTTPHeaderField: "Range")
+                worker.rangeRequested = true
+            }
+        } else if segment.end >= from, runtime.rangeSupported || segment.written > 0 || runtime.segments.count > 1 {
             request.setValue("bytes=\(from)-\(segment.end)", forHTTPHeaderField: "Range")
             worker.rangeRequested = true
         } else if segment.end < 0, segment.written > 0 {
@@ -1411,17 +1502,35 @@ final class DownloadEngine: NSObject, ObservableObject {
                 let instant = Double(max(0, delta))
                 worker.rateEWMA = worker.rateEWMA == 0 ? instant : worker.rateEWMA * 0.5 + instant * 0.5
             }
-            // Stall: 15s to first byte, then 5s without data.
+            // Stall: 10s to first byte, then 5s without data.
             if worker.firstByteAt == nil {
-                if now.timeIntervalSince(worker.startedAt) > 15 {
+                if now.timeIntervalSince(worker.startedAt) > 10 {
+                    log(runtime.jobID, "stall: segment \(worker.segmentIndex) no first byte in 10s")
                     failAttempt(runtime: runtime, worker: worker, error: URLError(.timedOut))
                 }
             } else if now.timeIntervalSince(worker.lastDataAt) > 5 {
+                log(runtime.jobID, "stall: segment \(worker.segmentIndex) no data in 5s at \(worker.bytesThisAttempt) bytes")
                 failAttempt(runtime: runtime, worker: worker, error: URLError(.timedOut))
             }
         }
         // A stall failure may have failed the whole job above.
         guard runtimes[runtime.jobID] === runtime else { return }
+        // Zero-byte watchdog: no bytes at all 10s after workers
+        // started means the segmented path is wedged (dead
+        // mirror, penalty hang, broken range handling) — drop
+        // to a plain single stream on the original URL and say
+        // so on the card. If even that lands nothing in 15s,
+        // fail loudly instead of sitting at 0% forever.
+        if runtime.writtenTotal == 0 {
+            if !runtime.watchdogFired, now.timeIntervalSince(runtime.startedAt) > 10 {
+                fireZeroByteWatchdog(runtime: runtime)
+                guard runtimes[runtime.jobID] === runtime else { return }
+            } else if runtime.watchdogFired, now.timeIntervalSince(runtime.watchdogAt) > 15 {
+                log(runtime.jobID, "watchdog: single-stream fallback also landed 0 bytes, failing")
+                fail(runtime.jobID, message: "服务器无响应（一直 0 字节），请检查网络或换源后重试")
+                return
+            }
+        }
         // 2s cadence: ramp evaluation + proactive split.
         if runtime.tickCount % 2 == 0 {
             rampEval(runtime: runtime)
@@ -1603,25 +1712,58 @@ final class DownloadEngine: NSObject, ObservableObject {
         let bytesThisAttempt = worker.bytesThisAttempt
         releaseWorker(runtime: runtime, worker: worker)
         guard let job = jobs.first(where: { $0.id == runtime.jobID }), job.state == .downloading else { return }
+        log(runtime.jobID, "attempt failed segment=\(segmentIndex) bytes=\(bytesThisAttempt) status=\(httpStatus.map(String.init) ?? "-") error=\(error.localizedDescription)")
+        // Three consecutive zero-byte attempts with nothing
+        // landed at all: the segmented path is wedged — fire
+        // the watchdog now instead of burning the full retry
+        // ladder at 0%.
+        if bytesThisAttempt == 0, runtime.writtenTotal == 0 {
+            runtime.zeroByteStreak += 1
+            if runtime.zeroByteStreak >= 3, !runtime.watchdogFired {
+                fireZeroByteWatchdog(runtime: runtime)
+                return
+            }
+        } else if bytesThisAttempt > 0 {
+            runtime.zeroByteStreak = 0
+        }
         // An attempt that landed >= 256KB resets the retry budget.
         if bytesThisAttempt >= 256 * 1024 { runtime.segmentAttempts[segmentIndex] = 0 }
         let attempts = (runtime.segmentAttempts[segmentIndex] ?? 0) + 1
         runtime.segmentAttempts[segmentIndex] = attempts
-        // Sticky mirror: rotate hosts only on a sustained streak.
+        // Sticky mirror: rotate hosts only on a sustained streak,
+        // and only onto candidates that probed viable for this
+        // job. Rotating onto a dead mirror (and never calling
+        // assignWork when its probe failed) wedged 1.0.9 at 0%.
         let streak = (job.candidateFailStreak ?? 0) + 1
         update(runtime.jobID) { $0.candidateFailStreak = streak }
-        if streak >= 2, let url = job.url {
+        if streak >= 2, let url = job.url, !runtime.plainStreamOnly {
             let candidates = candidateURLs(for: url)
-            if candidates.count > 1 {
-                let next = ((job.candidateIndex ?? 0) + 1) % candidates.count
-                update(runtime.jobID) { $0.candidateIndex = next; $0.candidateFailStreak = 0; $0.etag = nil }
+            let viable = runtime.viableCandidates.isEmpty
+                ? Array(candidates.indices) : runtime.viableCandidates
+            let targets = viable.filter { $0 != (job.candidateIndex ?? 0) }
+            if !targets.isEmpty {
+                update(runtime.jobID) { $0.candidateFailStreak = 0; $0.etag = nil }
+                statusNotes[runtime.jobID] = "当前线路无响应，正在切换线路"
                 Task { [weak self] in
-                    guard let self, let probe = await self.probeOne(candidates[next], index: next),
-                          probe.status < 400, self.runtimes[runtime.jobID] === runtime else { return }
-                    runtime.finalURL = probe.finalURL
-                    self.update(runtime.jobID) { $0.finalURLString = probe.finalURL.absoluteString }
-                    self.saveJobs()
-                    self.assignWork(runtime: runtime)
+                    guard let self else { return }
+                    for next in targets {
+                        guard self.runtimes[runtime.jobID] === runtime else { return }
+                        if let probe = await self.probeOne(candidates[next], index: next),
+                           probe.status < 400, self.runtimes[runtime.jobID] === runtime {
+                            runtime.finalURL = probe.finalURL
+                            self.update(runtime.jobID) {
+                                $0.candidateIndex = next
+                                $0.finalURLString = probe.finalURL.absoluteString
+                                $0.etag = probe.etag
+                            }
+                            self.log(runtime.jobID, "rotated to candidate \(next)")
+                            self.saveJobs()
+                            break
+                        }
+                    }
+                    if self.runtimes[runtime.jobID] === runtime {
+                        self.assignWork(runtime: runtime)
+                    }
                 }
             }
         }
@@ -1672,6 +1814,39 @@ final class DownloadEngine: NSObject, ObservableObject {
         runtime.rangeSupported = false
         runtime.workerCap = 1
         runtime.ceiling = 1
+        persistSegments(runtime: runtime, fsync: true)
+        assignWork(runtime: runtime)
+    }
+
+    /// Zero-byte watchdog fallback: abandon the segmented plan
+    /// and stream the ORIGINAL url plainly (URLSession follows
+    /// the redirect chain itself). This is the path that always
+    /// worked pre-1.0.9; segmented cleverness must never be
+    /// able to wedge a download at 0% with no explanation.
+    private func fireZeroByteWatchdog(runtime: JobRuntime) {
+        guard let job = jobs.first(where: { $0.id == runtime.jobID }), let url = job.url else { return }
+        runtime.watchdogFired = true
+        runtime.watchdogAt = Date()
+        log(runtime.jobID, "watchdog: 0 bytes after 10s, falling back to plain single stream on original URL")
+        for worker in runtime.workers.values {
+            worker.selfCancelled = true
+            worker.task?.cancel()
+            pool.release(worker.poolIndex)
+        }
+        runtime.workers = [:]
+        runtime.segmentAttempts = [:]
+        runtime.retryReadyAt = [:]
+        let total = job.totalBytes
+        runtime.segments = [SegmentState(start: 0, end: total > 0 ? total - 1 : -1, written: 0)]
+        runtime.singleStream = true
+        runtime.plainStreamOnly = true
+        runtime.rangeSupported = false
+        runtime.workerCap = 1
+        runtime.ceiling = 1
+        runtime.finalURL = url
+        statusNotes[runtime.jobID] = "连接无响应，已切换单流重试"
+        preparePartFile(runtime: runtime, total: total)
+        openPartFile(runtime: runtime)
         persistSegments(runtime: runtime, fsync: true)
         assignWork(runtime: runtime)
     }
@@ -1747,6 +1922,8 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     private func fail(_ jobID: UUID, message: String) {
+        log(jobID, "job failed: \(message)")
+        statusNotes[jobID] = nil
         if let runtime = runtimes[jobID] {
             stopRuntime(runtime, persist: true)
             runtimes[jobID] = nil
@@ -1787,12 +1964,31 @@ final class DownloadEngine: NSObject, ObservableObject {
     private func handleResponseHeaders(runtime: JobRuntime, worker: Worker, response: HTTPURLResponse) -> URLSession.ResponseDisposition {
         let status = response.statusCode
         let job = jobs.first(where: { $0.id == runtime.jobID })
-        // File changed under us: restart clean.
+        // File changed under us: restart clean. ETag alone is
+        // not proof — mirrors/CDN edges wobble ETags (weak
+        // prefixes, regenerated validators) while serving the
+        // same bytes, and restarting on every wobble loops the
+        // job at 0% forever. Length is the splice guard: only
+        // an ETag change WITH a length change restarts.
         if let etag = response.value(forHTTPHeaderField: "ETag"),
            let planned = job?.etag, etag != planned, status == 206 || status == 200 {
-            worker.selfCancelled = true
-            fileChangedRestart(runtime: runtime)
-            return .cancel
+            let plannedTotal = job?.totalBytes ?? 0
+            var responseTotal: Int64 = -1
+            if status == 206, let range = response.value(forHTTPHeaderField: "Content-Range"),
+               let slash = range.lastIndex(of: "/") {
+                responseTotal = Int64(range[range.index(after: slash)...]) ?? -1
+            } else if status == 200 {
+                responseTotal = response.expectedContentLength
+            }
+            if plannedTotal > 0, responseTotal > 0, responseTotal != plannedTotal {
+                log(runtime.jobID, "etag flip with length change \(plannedTotal)->\(responseTotal), restarting clean")
+                worker.selfCancelled = true
+                fileChangedRestart(runtime: runtime)
+                return .cancel
+            }
+            log(runtime.jobID, "etag wobble ignored (length unchanged), adopting new etag")
+            update(runtime.jobID) { $0.etag = etag }
+            saveJobs()
         }
         switch status {
         case 206:
@@ -1844,6 +2040,19 @@ final class DownloadEngine: NSObject, ObservableObject {
             let total = response.expectedContentLength
             let acceptRanges = (response.value(forHTTPHeaderField: "Accept-Ranges") ?? "")
                 .lowercased().contains("bytes")
+            if runtime.plainStreamOnly {
+                // Watchdog stream stays plain: never re-segment.
+                if total > 0 {
+                    update(runtime.jobID) { $0.totalBytes = total }
+                    if runtime.segments.indices.contains(worker.segmentIndex) {
+                        runtime.segments[worker.segmentIndex].end = total - 1
+                    }
+                    preparePartFile(runtime: runtime, total: total)
+                    openPartFile(runtime: runtime)
+                    persistSegments(runtime: runtime, fsync: true)
+                }
+                return .allow
+            }
             if total > 2 * 1024 * 1024, acceptRanges {
                 // Convert to segmented: this worker keeps segment
                 // 0 and stops at its end; the rest become pending.
@@ -2321,6 +2530,9 @@ extension DownloadEngine: URLSessionDataDelegate {
                 worker.firstByteAt = now
                 let connect = now.timeIntervalSince(worker.startedAt)
                 runtime.connectEWMA = runtime.connectEWMA * 0.5 + connect * 0.5
+                self.log(runtime.jobID, "first byte segment=\(worker.segmentIndex) connect=\(String(format: "%.2f", connect))s")
+                self.statusNotes[runtime.jobID] = nil
+                runtime.zeroByteStreak = 0
             }
             worker.lastDataAt = now
             worker.bytesThisAttempt += Int64(data.count)

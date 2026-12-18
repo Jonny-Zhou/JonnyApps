@@ -92,7 +92,7 @@ final class ContainerBridge {
     ///    after a confirmed install (host list may lag), or 24h
     ///    when no live source answers at all. Older records
     ///    never resurrect an app.
-    func scanInstalledApps(records: [String: DispatchRecord]) -> InstalledScan {
+    nonisolated func scanInstalledApps(records: [String: DispatchRecord]) -> InstalledScan {
         let guest = guestScan()
         let zeus = zeusInstalledApps()
         var result: [String: InstalledApp] = [:]
@@ -167,7 +167,7 @@ final class ContainerBridge {
     /// One line per scan in ApplicationSupport/Downloads/scan.log
     /// (next to engine.log), so a stale-state report can name
     /// which source answered. Bounded: rotates past 256KB.
-    private func logScan(guest: GuestScan?, zeus: ZeusApps?, dropped: [String], resurrected: [String], contradicted: [String], total: Int) {
+    nonisolated private func logScan(guest: GuestScan?, zeus: ZeusApps?, dropped: [String], resurrected: [String], contradicted: [String], total: Int) {
         let stamp = ISO8601DateFormatter().string(from: Date())
         let guestText = guest.map { "guest=\($0.apps.count)/\($0.folderNames.count)bundles" } ?? "guest=nil"
         let zeusText = zeus.map { "zeus=\($0.apps.count)+\($0.withheldBundleIdentifiers.count)withheld" } ?? "zeus=nil"
@@ -204,7 +204,7 @@ final class ContainerBridge {
     /// Nil when the manifest is unreadable/undecodable (no
     /// authoritative answer); a decoded manifest is authoritative
     /// even when its app list is empty.
-    private func zeusInstalledApps() -> ZeusApps? {
+    nonisolated private func zeusInstalledApps() -> ZeusApps? {
         guard let root = zeusGroupRoot() else { return nil }
         let manifestURL = root
             .appending(path: "zContainer", directoryHint: .isDirectory)
@@ -239,7 +239,7 @@ final class ContainerBridge {
     /// an Applications directory of .app bundles. Bounded and fail-closed.
     /// Nil when no readable Applications folder with bundles was found
     /// (no authoritative answer).
-    private func guestScan() -> GuestScan? {
+    nonisolated private func guestScan() -> GuestScan? {
         let fm = FileManager.default
         guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
         var candidates: [URL] = []
@@ -279,7 +279,7 @@ final class ContainerBridge {
         return nil
     }
 
-    func guestScannedApps() -> [InstalledApp]? {
+    nonisolated func guestScannedApps() -> [InstalledApp]? {
         guestScan()?.apps
     }
 
@@ -289,10 +289,11 @@ final class ContainerBridge {
 
     // MARK: Zeus group
 
-    private var cachedZeusGroupRoot: URL??
+    // Accessed only under zeusRootLock from the nonisolated scan path.
+    nonisolated(unsafe) private var cachedZeusGroupRoot: URL??
     private let zeusRootLock = NSLock()
 
-    func zeusGroupRoot() -> URL? {
+    nonisolated func zeusGroupRoot() -> URL? {
         // Resolved once per process: container lookups + manifest
         // existence checks ran on every installed scan (tab switch,
         // foreground, refresh), all on the caller's thread.
@@ -309,7 +310,7 @@ final class ContainerBridge {
         return resolved
     }
 
-    private func resolveZeusGroupRoot() -> URL? {
+    nonisolated private func resolveZeusGroupRoot() -> URL? {
         let fm = FileManager.default
         var firstContainer: URL?
         for candidate in zeusGroupCandidates() {
@@ -329,7 +330,7 @@ final class ContainerBridge {
         return firstContainer
     }
 
-    private func zeusGroupCandidates() -> [String] {
+    nonisolated private func zeusGroupCandidates() -> [String] {
         let base = "group.app.reiko.zeus"
         var candidates: [String] = []
         if let team = teamIdentifier() {
@@ -342,7 +343,7 @@ final class ContainerBridge {
     /// The signing team, read from the keychain access-group seed (the same
     /// fallback LiveContainer uses). Installers append the team to the
     /// requested app-group name, so the shared group is base + "." + team.
-    private func teamIdentifier() -> String? {
+    nonisolated private func teamIdentifier() -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: "sourcebox-bundle-seed",

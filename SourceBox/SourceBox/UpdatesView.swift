@@ -164,6 +164,17 @@ struct UpdatesView: View {
                 EntryActionButton(entry: entry)
                 ignoreMenu(entry)
             }
+            if let message = store.installState(for: entry, downloads: downloads).failureMessage {
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                    Text(message)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                }
+            }
             if let notes = best.latest?.localizedDescription, !notes.isEmpty {
                 Text(notes)
                     .font(.system(size: 13))
@@ -191,6 +202,13 @@ struct UpdatesView: View {
                 Text(Format.bytes(best.latest?.size))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                if let message = store.installState(for: entry, downloads: downloads).failureMessage {
+                    Text(message)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
             }
             HStack(spacing: 8) {
                 EntryActionButton(entry: entry)

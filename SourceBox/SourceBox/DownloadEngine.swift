@@ -862,6 +862,26 @@ final class DownloadEngine: NSObject, ObservableObject {
         return best
     }
 
+    /// The most recent download that failed outright (state .failed,
+    /// e.g. HTTP 404). Catalog capsules key off this so a failure
+    /// shows on 软件/更新 too, not only on the 下载 page. Exact
+    /// version wins; without a version the newest failure returns.
+    func failedDownloadJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
+        if let version, let exact = jobs.first(where: {
+            $0.bundleIdentifier == bundleID && $0.version == version && $0.state == .failed
+        }) {
+            return exact
+        }
+        var best: DownloadJob?
+        for job in jobs where job.bundleIdentifier == bundleID && job.state == .failed {
+            if let current = best, current.createdAt >= job.createdAt {
+                continue
+            }
+            best = job
+        }
+        return best
+    }
+
     func downloadedBytes(_ job: DownloadJob) -> Int64 {
         if job.state == .completed { return job.totalBytes }
         if let runtime = runtimes[job.id] { return runtime.writtenTotal }

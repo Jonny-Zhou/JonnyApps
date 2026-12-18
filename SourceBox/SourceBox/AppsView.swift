@@ -203,6 +203,11 @@ struct EntryActionButton: View {
             }
             if entry.groupLocked {
                 showUnlock = true
+            } else if case .downloadFailed = store.installState(for: entry, downloads: downloads),
+                      let job = failedDownloadJob {
+                // Retry: resume the failed job (keeps downloaded
+                // segments), same as the 下载 page's 重试.
+                downloads.resume(job)
             } else if case .installFailed = store.installState(for: entry, downloads: downloads),
                       let job = failedJob {
                 // Retry: re-send the already-downloaded IPA to the
@@ -226,6 +231,16 @@ struct EntryActionButton: View {
         for member in entry.groupMembers {
             guard let latest = member.latest,
                   let job = downloads.failedInstallJob(forBundleID: member.app.bundleIdentifier, version: latest.version),
+                  job.version == latest.version else { continue }
+            return job
+        }
+        return nil
+    }
+
+    private var failedDownloadJob: DownloadJob? {
+        for member in entry.groupMembers {
+            guard let latest = member.latest,
+                  let job = downloads.failedDownloadJob(forBundleID: member.app.bundleIdentifier, version: latest.version),
                   job.version == latest.version else { continue }
             return job
         }
@@ -259,7 +274,7 @@ struct CatalogRow: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                if case .installFailed(let message) = store.installState(for: entry, downloads: downloads) {
+                if let message = store.installState(for: entry, downloads: downloads).failureMessage {
                     Text(message)
                         .font(.system(size: 11))
                         .foregroundStyle(.red)
@@ -306,7 +321,7 @@ struct CatalogGridCell: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                if case .installFailed(let message) = store.installState(for: entry, downloads: downloads) {
+                if let message = store.installState(for: entry, downloads: downloads).failureMessage {
                     Text(message)
                         .font(.system(size: 10))
                         .foregroundStyle(.red)
@@ -359,6 +374,19 @@ struct AppDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if let message = store.installState(for: selected, downloads: downloads).failureMessage {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.red)
+                            Text(message)
+                                .font(.subheadline)
+                                .foregroundStyle(.red)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
                     if entry.groupLocked {
                         lockedBanner
                     }

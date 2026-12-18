@@ -436,16 +436,9 @@ struct StatePillButton: View {
                 } else if case .installing(let since) = state {
                     installingCapsule(since: since)
                 } else if case .installFailed = state {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(state.buttonTitle)
-                    }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.red)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(Color.red.opacity(0.14), in: Capsule())
+                    failedCapsule
+                } else if case .downloadFailed = state {
+                    failedCapsule
                 } else if case .locked = state {
                     HStack(spacing: 4) {
                         Image(systemName: "lock.fill")
@@ -478,6 +471,21 @@ struct StatePillButton: View {
                 }
             }
         }
+    }
+
+    /// Red failure capsule shared by download and install failures;
+    /// tap retries (resume / re-send install).
+    private var failedCapsule: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+            Text(state.buttonTitle)
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(Color.red)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(Color.red.opacity(0.14), in: Capsule())
     }
 
     /// Probing capsule: shown the instant 更新/安装 is tapped, while

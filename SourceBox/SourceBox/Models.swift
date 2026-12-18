@@ -1194,6 +1194,10 @@ enum AppInstallState: Equatable {
     /// Install finished with an error: stays visible with the reason
     /// until the user retries (tap re-sends the install).
     case installFailed(message: String)
+    /// Download itself failed (e.g. HTTP 404): must surface on every
+    /// page, not just 下载 — the capsule used to fall back to
+    /// 安装/更新 silently. Tap resumes the failed job.
+    case downloadFailed(message: String)
     case locked
 
     var buttonTitle: String {
@@ -1207,14 +1211,24 @@ enum AppInstallState: Equatable {
         case .queued: return "等待中"
         case .installing: return "安装中…"
         case .installFailed: return "安装失败"
+        case .downloadFailed: return "失败 · 重试"
         case .locked: return "需解锁"
         }
     }
 
     var isActionable: Bool {
         switch self {
-        case .notInstalled, .updateAvailable, .locked, .preparing, .downloading, .paused, .queued, .installFailed: return true
+        case .notInstalled, .updateAvailable, .locked, .preparing, .downloading, .paused, .queued, .installFailed, .downloadFailed: return true
         default: return false
+        }
+    }
+
+    /// Visible failure reason for rows/cells/detail, whichever phase
+    /// failed (download or install).
+    var failureMessage: String? {
+        switch self {
+        case .installFailed(let message), .downloadFailed(let message): return message
+        default: return nil
         }
     }
 }

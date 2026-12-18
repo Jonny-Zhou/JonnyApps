@@ -1062,6 +1062,15 @@ final class SourceStore: ObservableObject {
             return record.version == latest.version
         }
         if !installedAtLatest {
+            // Download failures surface everywhere, not just on the
+            // 下载 page: the capsule must not silently revert to
+            // 安装/更新 after e.g. an HTTP 404.
+            for member in members {
+                guard let latest = member.latest,
+                      let job = downloads.failedDownloadJob(forBundleID: member.app.bundleIdentifier, version: latest.version),
+                      job.version == latest.version else { continue }
+                return .downloadFailed(message: job.errorMessage ?? "下载失败，可点按重试")
+            }
             for member in members {
                 guard let latest = member.latest,
                       let job = downloads.failedInstallJob(forBundleID: member.app.bundleIdentifier, version: latest.version),

@@ -412,25 +412,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.10",
-      "versionDate": "2026-12-18T16:35:33Z",
-      "versionDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
+      "version": "2.0.0.11",
+      "versionDate": "2026-12-18T17:24:38Z",
+      "versionDescription": "更新时间：2026-12-19 01:24\n\n修复：\n- SideStore 变身闪退：点 SideStore 图标后闪退回桌面的问题已修复，SideStore 可正常打开续签\n- 汉化模块异常时自动跳过，不再挡住 SideStore 打开\n- 桌面编辑模式：状态栏不再压住「编辑 / 完成」按钮\n\n更新：\n- 设置图标长按菜单新增：编辑壁纸、导入互动壁纸、通过 IPA 文件安装、通过链接安装\n- SideStore 汉化模块更新到 1.3.0，可在模块更新里更新",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
+      "localizedDescription": "更新时间：2026-12-19 01:24\n\n修复：\n- SideStore 变身闪退：点 SideStore 图标后闪退回桌面的问题已修复，SideStore 可正常打开续签\n- 汉化模块异常时自动跳过，不再挡住 SideStore 打开\n- 桌面编辑模式：状态栏不再压住「编辑 / 完成」按钮\n\n更新：\n- 设置图标长按菜单新增：编辑壁纸、导入互动壁纸、通过 IPA 文件安装、通过链接安装\n- SideStore 汉化模块更新到 1.3.0，可在模块更新里更新",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11272102,
+      "size": 11285294,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.10",
-          "date": "2026-12-18T16:35:33Z",
-          "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
+          "version": "2.0.0.11",
+          "date": "2026-12-18T17:24:38Z",
+          "localizedDescription": "更新时间：2026-12-19 01:24\n\n修复：\n- SideStore 变身闪退：点 SideStore 图标后闪退回桌面的问题已修复，SideStore 可正常打开续签\n- 汉化模块异常时自动跳过，不再挡住 SideStore 打开\n- 桌面编辑模式：状态栏不再压住「编辑 / 完成」按钮\n\n更新：\n- 设置图标长按菜单新增：编辑壁纸、导入互动壁纸、通过 IPA 文件安装、通过链接安装\n- SideStore 汉化模块更新到 1.3.0，可在模块更新里更新",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11272102,
+          "size": 11285294,
           "minOSVersion": "17.0"
         }
       ],
@@ -439,11 +439,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.10",
-              "date": "2026-12-18T16:35:33Z",
-              "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
+              "version": "2.0.0.11",
+              "date": "2026-12-18T17:24:38Z",
+              "localizedDescription": "更新时间：2026-12-19 01:24\n\n修复：\n- SideStore 变身闪退：点 SideStore 图标后闪退回桌面的问题已修复，SideStore 可正常打开续签\n- 汉化模块异常时自动跳过，不再挡住 SideStore 打开\n- 桌面编辑模式：状态栏不再压住「编辑 / 完成」按钮\n\n更新：\n- 设置图标长按菜单新增：编辑壁纸、导入互动壁纸、通过 IPA 文件安装、通过链接安装\n- SideStore 汉化模块更新到 1.3.0，可在模块更新里更新",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11272102,
+              "size": 11285294,
               "minOSVersion": "17.0"
             }
           ]

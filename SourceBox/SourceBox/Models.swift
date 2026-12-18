@@ -121,6 +121,141 @@ private func normalizedDate(_ raw: String?) -> String? {
     return raw
 }
 
+// MARK: - Store name cleaning (91Sign / 聚合 style UDID stores)
+//
+// UDID self-sign stores decorate names: source names carry marketing tails
+// ("91Sign官方源-解锁更多好玩的app", "聚合自签源") and app names carry
+// version/date tails ("红果短剧｜🆕7.4.9", "我想成为影之强者｜🆕5.2.0（日本版）").
+// The version and date already live in their own fields, so the tails only
+// clutter lists. Cleaning is store-only and conservative: only trailing
+// 丨/｜/|-separated version or date segments are stripped, and a region
+// parenthesis （日本版） is kept because it distinguishes variants.
+
+enum StoreNameCleaner {
+    /// "91Sign官方源-解锁更多好玩的app" → "91Sign"; "聚合自签源" → "聚合".
+    static func sourceName(_ raw: String) -> String {
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        if let idx = name.firstIndex(where: { "-—–|｜丨".contains($0) }) {
+            let head = String(name[..<idx]).trimmingCharacters(in: .whitespaces)
+            if head.count >= 2 { name = head }
+        }
+        let suffixes = ["官方源", "自签源", "签名源", "官方", "自签", "源"]
+        var changed = true
+        while changed {
+            changed = false
+            for suffix in suffixes where name.hasSuffix(suffix) && name.count > suffix.count {
+                name = String(name.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+                changed = true
+                break
+            }
+        }
+        return name.isEmpty ? raw : name
+    }
+
+    /// Strips trailing version/date segments from a store app name, returning
+    /// the display name plus any version/date recovered from the tail (used
+    /// only to fill fields the source left empty).
+    static func appName(_ raw: String) -> (name: String, version: String?, date: String?) {
+        var head = raw.trimmingCharacters(in: .whitespaces)
+        var version: String?
+        var date: String?
+        var keptParen = ""
+        while let sep = head.lastIndex(where: { $0 == "｜" || $0 == "丨" || $0 == "|" }) {
+            let tail = String(head[head.index(after: sep)...])
+            let newHead = String(head[..<sep]).trimmingCharacters(in: .whitespaces)
+            guard !newHead.isEmpty else { break }
+            switch classify(tail) {
+            case .version(let v):
+                if version == nil { version = v }
+                head = newHead
+            case .date(let d):
+                if date == nil { date = d }
+                head = newHead
+            case .versionRegion(let v, let paren):
+                if version == nil { version = v }
+                keptParen = paren + keptParen
+                head = newHead
+            case .none:
+                return (head + keptParen, version, date)
+            }
+        }
+        return (head + keptParen, version, date)
+    }
+
+    private enum Segment {
+        case version(String)
+        case date(String)
+        case versionRegion(String, String)
+        case none
+    }
+
+    private static func classify(_ segment: String) -> Segment {
+        var s = segment.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("🆕") {
+            s = String(s.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        guard !s.isEmpty else { return .none }
+        // Region parenthesis: "5.2.0（日本版）" → version + kept parenthesis.
+        if (s.hasSuffix("）") || s.hasSuffix(")")),
+           let open = s.lastIndex(where: { $0 == "（" || $0 == "(" }) {
+            let core = String(s[..<open]).trimmingCharacters(in: .whitespaces)
+            let paren = String(s[open...])
+            if let v = versionValue(core) { return .versionRegion(v, paren) }
+            return .none
+        }
+        if let d = dateValue(s) { return .date(d) }
+        if let v = versionValue(s) { return .version(v) }
+        return .none
+    }
+
+    /// "2026-12-01" / "2026/12/1" / "2026.12.01" / "20261201" → "2026-12-01".
+    /// Month/day ranges are validated so version-like tails ("2026.5.0")
+    /// are not mistaken for dates.
+    private static func dateValue(_ s: String) -> String? {
+        func valid(_ y: Int, _ m: Int, _ d: Int) -> String? {
+            guard (2000...2099).contains(y), (1...12).contains(m), (1...31).contains(d) else { return nil }
+            return String(format: "%04d-%02d-%02d", y, m, d)
+        }
+        if s.count == 8, s.allSatisfy({ $0.isNumber }) {
+            let y = Int(s.prefix(4)) ?? 0
+            let m = Int(s.dropFirst(4).prefix(2)) ?? 0
+            let d = Int(s.suffix(2)) ?? 0
+            return valid(y, m, d)
+        }
+        let parts = s.split(whereSeparator: { $0 == "-" || $0 == "/" || $0 == "." })
+        guard parts.count == 3, parts[0].count == 4,
+              parts.allSatisfy({ $0.allSatisfy({ $0.isNumber }) }),
+              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]) else {
+            return nil
+        }
+        return valid(y, m, d)
+    }
+
+    /// "7.4.9" / "v1.2" / "459" / "1.2.3-beta" / "1.0.1." → version string.
+    private static func versionValue(_ s: String) -> String? {
+        var t = s
+        if (t.hasPrefix("v") || t.hasPrefix("V")), t.dropFirst().first?.isNumber == true {
+            t = String(t.dropFirst())
+        }
+        if t.hasSuffix(".") { t = String(t.dropLast()) }
+        guard let first = t.first, first.isNumber, t.count <= 32 else { return nil }
+        var sawLetter = false
+        for ch in t {
+            if ch.isNumber || ch == "." || ch == "_" || ch == "-" || ch == "+" { continue }
+            if ch.isLetter, ch.isASCII { sawLetter = true; continue }
+            return nil
+        }
+        // Letters only make sense after a separator ("1.2.3-beta"); a tail
+        // like "1209Push" is a variant note, not a version.
+        if sawLetter {
+            guard let sepIdx = t.firstIndex(where: { $0 == "." || $0 == "_" || $0 == "-" || $0 == "+" }),
+                  let letterIdx = t.firstIndex(where: { $0.isLetter }),
+                  letterIdx > sepIdx else { return nil }
+        }
+        return t
+    }
+}
+
 struct AltSource: Decodable, Sendable {
     var name: String
     var identifier: String?
@@ -183,6 +318,9 @@ struct AltSource: Decodable, Sendable {
         } else {
             apps = []
             skippedApps = 0
+        }
+        if isStore {
+            name = StoreNameCleaner.sourceName(name)
         }
     }
 
@@ -322,6 +460,30 @@ struct AltApp: Decodable, Sendable, Identifiable {
             }
         }
         versions = decodedVersions
+
+        if isStoreApp, let appName {
+            // Display name without the store's version/date tail. The
+            // synthesized ID above intentionally keeps the raw name so IDs
+            // stay stable across the cleaning change.
+            let cleaned = StoreNameCleaner.appName(appName)
+            name = cleaned.name
+            if !versions.isEmpty {
+                if versions[0].date == nil, let recovered = cleaned.date {
+                    versions[0].date = recovered
+                }
+            } else if locked, let recovered = cleaned.version {
+                versions = [AltVersion(
+                    version: recovered,
+                    buildVersion: nil,
+                    date: cleaned.date,
+                    downloadURL: "",
+                    size: c.flexibleInt64(forKey: .size),
+                    localizedDescription: nil,
+                    minOSVersion: nil,
+                    locked: true
+                )]
+            }
+        }
 
         screenshotURLs = Self.decodeScreenshots(c, key: .screenshotURLs)
             ?? Self.decodeScreenshots(c, key: .screenshots)

@@ -676,59 +676,30 @@ struct SortToggleButton: View {
     }
 }
 
-/// Combined sort + layout control for the source detail toolbar: one
-/// capsule holding a bare sort Menu and a bare layout button split by
-/// a hairline. The standalone toggles draw their own capsule/circle,
-/// which nested inside the iOS 26 toolbar's shared glass （套娃）; here
-/// only this single capsule draws a background.
-struct SortLayoutCapsule: View {
-    @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
-    @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
+/// Two-row page header shared by the tab roots （软件 / 更新 / 下载）:
+/// a trailing button row on the navigation-toolbar line, then the
+/// 38pt title on the large-title line. The offsets are measured
+/// against the source detail page (system nav bar + large title) so
+/// switching pages does not stagger: button row center ≈ safeTop+22,
+/// title glyph top ≈ safeTop+69, first content block ≈ safeTop+120.
+/// The -12 top padding cancels the TabTopAnchor (1pt) + stack
+/// spacing (12) that precede the header in each page's VStack.
+struct PageHeader<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        let sort = CatalogSort(rawValue: sortRaw) ?? .defaultOrder
-        let layout = CatalogLayout(rawValue: layoutRaw) ?? .banner
-        HStack(spacing: 0) {
-            Menu {
-                ForEach([CatalogSort.defaultOrder, CatalogSort.newest], id: \.rawValue) { option in
-                    Button {
-                        sortRaw = option.rawValue
-                    } label: {
-                        if option == sort {
-                            Label(option.label, systemImage: "checkmark")
-                        } else {
-                            Text(option.label)
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 13, weight: .medium))
-                    Text(sort.label)
-                        .font(.system(size: 14, weight: .medium))
-                }
-                .padding(.leading, 12)
-                .padding(.trailing, 10)
-                .frame(height: 42)
-                .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Spacer()
+                trailing()
             }
-            .buttonStyle(.plain)
-            Divider()
-                .frame(height: 20)
-            Button {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                    layoutRaw = layout.toggled.rawValue
-                }
-            } label: {
-                Image(systemName: layout.symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 40, height: 42)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            .frame(height: 42)
+            Text(title)
+                .font(.system(size: 38, weight: .bold))
+                .padding(.top, 7)
         }
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .padding(.top, -12)
     }
 }
 

@@ -48,10 +48,7 @@ struct AppsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TabTopAnchor()
-                    HStack(spacing: 10) {
-                        Text("软件")
-                            .font(.system(size: 38, weight: .bold))
-                        Spacer()
+                    PageHeader(title: "软件") {
                         if store.catalogUpdating || filtering {
                             ProgressView()
                                 .controlSize(.small)
@@ -59,7 +56,6 @@ struct AppsView: View {
                         SortToggleButton()
                         LayoutToggleButton()
                     }
-                    .padding(.top, 6)
                     if !store.refreshing.isEmpty {
                         HStack(spacing: 8) {
                             ProgressView()

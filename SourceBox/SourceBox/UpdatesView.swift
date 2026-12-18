@@ -16,13 +16,9 @@ struct UpdatesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TabTopAnchor()
-                    HStack {
-                        Text("更新")
-                            .font(.system(size: 38, weight: .bold))
-                        Spacer()
+                    PageHeader(title: "更新") {
                         LayoutToggleButton()
                     }
-                    .padding(.top, 6)
                     if store.updates.isEmpty {
                         EmptyStateView(symbol: "checkmark.circle", title: "已是最新", message: "容器里已安装的软件没有可用更新")
                     } else {

@@ -150,11 +150,13 @@ struct SourcesView: View {
             Text("SourceBox")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color(red: 0.0, green: 0.48, blue: 0.52))
-                .padding(.top, 10)
+                .padding(.top, 4)
             Text("软件源")
                 .font(.system(size: 38, weight: .bold))
         }
-        .padding(.top, 6)
+        // Button row sits on the same line as the detail page's
+        // back-button row (safeTop…safeTop+43).
+        .padding(.top, 0)
     }
 
     // MARK: Edit mode (native List reorder)
@@ -589,7 +591,9 @@ struct SourceAppsView: View {
         let source = store.payloads[sourceID]
         let record = store.records.first { $0.id == sourceID }
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            // Spacing 10 matches the 软件 page (stack + banner rows)
+            // and pulls the first grid row up to the 软件 baseline.
+            LazyVStack(alignment: .leading, spacing: 10) {
                 TabTopAnchor()
                 if let source {
                     if store.refreshing.contains(sourceID) {
@@ -678,6 +682,7 @@ struct SourceAppsView: View {
                     if let description = source.description, !description.isEmpty {
                         Text(description)
                             .font(.subheadline)
+                            .lineSpacing(-1)
                             .foregroundStyle(.secondary)
                     }
                     if let record, store.filteredCount(for: record) > 0 {
@@ -693,7 +698,7 @@ struct SourceAppsView: View {
                                 .fixedSize()
                         }
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 5)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     // Precomputed off-main by the store (grouped + both
@@ -786,10 +791,14 @@ struct SourceAppsView: View {
         .navigationTitle(record.map { store.sourceName(for: $0) } ?? source?.name ?? "软件源")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            // One combined capsule; hide the toolbar's shared glass
-            // background so the capsule doesn't nest inside it （套娃）.
+            // Same two separate pills as the 软件 page header (sort
+            // capsule + circular layout button); hide the toolbar's
+            // shared glass background so they don't nest inside it.
             ToolbarItem(placement: .topBarTrailing) {
-                SortLayoutCapsule()
+                HStack(spacing: 10) {
+                    SortToggleButton()
+                    LayoutToggleButton()
+                }
             }
             .sharedBackgroundVisibility(.hidden)
         }

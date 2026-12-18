@@ -34,13 +34,9 @@ struct DownloadsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TabTopAnchor()
-                    HStack {
-                        Text("下载")
-                            .font(.system(size: 38, weight: .bold))
-                        Spacer()
+                    PageHeader(title: "下载") {
                         LayoutToggleButton()
                     }
-                    .padding(.top, 6)
 
                     HStack(spacing: 10) {
                         Button {

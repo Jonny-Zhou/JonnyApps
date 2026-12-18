@@ -443,6 +443,33 @@
       ],
       "version": "1.3",
       "size": 188642488
+    },
+    {
+      "bundleIdentifier": "com.jonny.sourcebox",
+      "developerName": "Jonny",
+      "localizedDescription": "给 LiveContainer / zContainer 用的软件管理：软件源、更新检查、分段下载，下载完成直接派发到容器安装，不碰签名。",
+      "tintColor": "#0E7C86",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-18T07:56:38Z",
+          "localizedDescription": "更新时间：2026-12-18 15:54\n\n更新：\n- 软件源管理：添加、停用、刷新 AltSource 源，预置 Jonny's Apps\n- 软件列表：跨源聚合、搜索、详情与版本历史\n- 更新检查：对比容器已安装版本，支持全部更新\n- 下载：分段下载、暂停续传，完成后自动派发到 zContainer / LiveContainer 安装\n\n说明：\n- 需要 iOS 26 或更高版本\n- 不处理签名，安装由容器完成",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 346339,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "name": "SourceBox",
+      "subtitle": "容器软件源管理",
+      "version": "1.0.0",
+      "versionDate": "2026-12-18T07:56:38Z",
+      "versionDescription": "更新时间：2026-12-18 15:54\n\n更新：\n- 软件源管理：添加、停用、刷新 AltSource 源，预置 Jonny's Apps\n- 软件列表：跨源聚合、搜索、详情与版本历史\n- 更新检查：对比容器已安装版本，支持全部更新\n- 下载：分段下载、暂停续传，完成后自动派发到 zContainer / LiveContainer 安装\n\n说明：\n- 需要 iOS 26 或更高版本\n- 不处理签名，安装由容器完成",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+      "size": 346339,
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     }
   ],
   "news": []

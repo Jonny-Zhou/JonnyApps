@@ -129,11 +129,24 @@ struct AltSource: Decodable, Sendable {
     var iconURL: String?
     var tintColor: String?
     var apps: [AltApp]
-    /// App entries skipped because they were unusable (no bundle identifier).
+    /// App entries skipped because they were unusable.
     var skippedApps: Int = 0
+    /// UDID self-sign store fields (91Sign / 聚合 style sources).
+    var message: String?
+    var unlockURL: String?
+    var payURL: String?
+
+    /// True for UDID self-sign stores: apps carry a `lock` flag and download
+    /// URLs only appear after the device UDID is unlocked on the store site.
+    var isStore: Bool {
+        unlockURL != nil || payURL != nil || apps.contains { $0.isStoreApp }
+    }
+
+    var lockedCount: Int { apps.filter { $0.locked }.count }
 
     init(name: String, identifier: String? = nil, subtitle: String? = nil, description: String? = nil,
-         iconURL: String? = nil, tintColor: String? = nil, apps: [AltApp], skippedApps: Int = 0) {
+         iconURL: String? = nil, tintColor: String? = nil, apps: [AltApp], skippedApps: Int = 0,
+         message: String? = nil, unlockURL: String? = nil, payURL: String? = nil) {
         self.name = name
         self.identifier = identifier
         self.subtitle = subtitle
@@ -142,10 +155,14 @@ struct AltSource: Decodable, Sendable {
         self.tintColor = tintColor
         self.apps = apps
         self.skippedApps = skippedApps
+        self.message = message
+        self.unlockURL = unlockURL
+        self.payURL = payURL
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, identifier, subtitle, description, iconURL, iconUrl, tintColor, apps
+        case name, identifier, subtitle, description, iconURL, iconUrl, sourceicon, tintColor, apps
+        case message, unlockURL, payURL
     }
 
     init(from decoder: Decoder) throws {
@@ -155,14 +172,36 @@ struct AltSource: Decodable, Sendable {
         subtitle = c.flexibleString(forKey: .subtitle)
         description = c.flexibleString(forKey: .description)
         iconURL = c.flexibleString(forKey: .iconURL) ?? c.flexibleString(forKey: .iconUrl)
+            ?? c.flexibleString(forKey: .sourceicon)
         tintColor = normalizedTint(c.flexibleString(forKey: .tintColor))
+        message = c.flexibleString(forKey: .message)
+        unlockURL = c.flexibleString(forKey: .unlockURL)
+        payURL = c.flexibleString(forKey: .payURL)
         if let lossy = try? c.decodeIfPresent(LossyArray<AltApp>.self, forKey: .apps) {
-            apps = lossy.elements
+            apps = Self.deduplicated(lossy.elements)
             skippedApps = lossy.skipped
         } else {
             apps = []
             skippedApps = 0
         }
+    }
+
+    /// Guarantees unique app IDs within a source (SwiftUI lists key on them;
+    /// store sources can carry true duplicate entries). First occurrence
+    /// keeps the ID, later ones get a numeric suffix.
+    static func deduplicated(_ apps: [AltApp]) -> [AltApp] {
+        var seen: [String: Int] = [:]
+        var out: [AltApp] = []
+        out.reserveCapacity(apps.count)
+        for var app in apps {
+            let count = seen[app.bundleIdentifier, default: 0]
+            seen[app.bundleIdentifier] = count + 1
+            if count > 0 {
+                app.bundleIdentifier += ".\(count + 1)"
+            }
+            out.append(app)
+        }
+        return out
     }
 }
 
@@ -177,9 +216,27 @@ struct AltApp: Decodable, Sendable, Identifiable {
     var category: String?
     var versions: [AltVersion]
     var screenshotURLs: [String]
+    /// UDID-store app whose download URL is withheld until unlock.
+    var locked: Bool = false
+    /// True when the source carried no bundle identifier (UDID store format);
+    /// bundleIdentifier is then a stable synthesized ID.
+    var isStoreApp: Bool = false
 
     var id: String { bundleIdentifier }
     var latest: AltVersion? { versions.first }
+
+    /// Stable synthesized bundle ID for store apps without one. Derived from
+    /// name + icon + version + size so same-name variants in one store keep
+    /// distinct IDs, while the same entry keeps its ID across refreshes.
+    static func synthesizedID(name: String, iconURL: String?, version: String?, size: Int64?) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        let seed = name + "|" + (iconURL ?? "") + "|" + (version ?? "") + "|" + String(size ?? 0)
+        for byte in seed.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 0x100000001b3
+        }
+        return "sb.store." + String(hash, radix: 16)
+    }
 
     private enum CodingKeys: String, CodingKey {
         case name, bundleIdentifier, bundleID, bundleId
@@ -188,17 +245,37 @@ struct AltApp: Decodable, Sendable, Identifiable {
         case versions, screenshotURLs, screenshots
         // Legacy flat-format fields (pre-versions-array AltSources).
         case version, buildVersion, versionDate, date, downloadURL, downloadUrl, size, minOSVersion
+        // UDID self-sign store fields.
+        case lock
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard let bundleID = c.flexibleString(forKey: .bundleIdentifier)
+        let rawBundleID = c.flexibleString(forKey: .bundleIdentifier)
             ?? c.flexibleString(forKey: .bundleID)
-            ?? c.flexibleString(forKey: .bundleId) else {
+            ?? c.flexibleString(forKey: .bundleId)
+        let appName = c.flexibleString(forKey: .name)
+        let appIcon = c.flexibleString(forKey: .iconURL) ?? c.flexibleString(forKey: .iconUrl)
+        let lockValue = c.flexibleString(forKey: .lock)
+        let isLocked = lockValue == "1" || lockValue?.lowercased() == "true"
+        if let rawBundleID {
+            bundleIdentifier = rawBundleID
+            isStoreApp = lockValue != nil
+        } else if let appName {
+            // UDID store format: no bundle identifier at all. Synthesize a
+            // stable ID instead of dropping the whole source.
+            bundleIdentifier = Self.synthesizedID(
+                name: appName,
+                iconURL: appIcon,
+                version: c.flexibleString(forKey: .version),
+                size: c.flexibleInt64(forKey: .size)
+            )
+            isStoreApp = true
+        } else {
             throw SkipEntry.unusable
         }
-        bundleIdentifier = bundleID
-        name = c.flexibleString(forKey: .name) ?? bundleID
+        locked = isLocked
+        name = appName ?? bundleIdentifier
         developerName = c.flexibleString(forKey: .developerName)
         subtitle = c.flexibleString(forKey: .subtitle)
         localizedDescription = c.flexibleString(forKey: .localizedDescription)
@@ -215,17 +292,34 @@ struct AltApp: Decodable, Sendable, Identifiable {
             decodedVersions = [single]
         }
         if decodedVersions.isEmpty,
-           let legacyVersion = c.flexibleString(forKey: .version),
-           let legacyURL = c.flexibleString(forKey: .downloadURL) ?? c.flexibleString(forKey: .downloadUrl) {
-            decodedVersions = [AltVersion(
-                version: legacyVersion,
-                buildVersion: c.flexibleString(forKey: .buildVersion),
-                date: normalizedDate(c.flexibleString(forKey: .versionDate) ?? c.flexibleString(forKey: .date)),
-                downloadURL: legacyURL,
-                size: c.flexibleInt64(forKey: .size),
-                localizedDescription: c.flexibleString(forKey: .versionDescription),
-                minOSVersion: c.flexibleString(forKey: .minOSVersion)
-            )]
+           let legacyVersion = c.flexibleString(forKey: .version) {
+            let legacyURL = c.flexibleString(forKey: .downloadURL) ?? c.flexibleString(forKey: .downloadUrl)
+            if let legacyURL {
+                decodedVersions = [AltVersion(
+                    version: legacyVersion,
+                    buildVersion: c.flexibleString(forKey: .buildVersion),
+                    date: normalizedDate(c.flexibleString(forKey: .versionDate) ?? c.flexibleString(forKey: .date)),
+                    downloadURL: legacyURL,
+                    size: c.flexibleInt64(forKey: .size),
+                    localizedDescription: c.flexibleString(forKey: .versionDescription),
+                    minOSVersion: c.flexibleString(forKey: .minOSVersion)
+                )]
+            } else if isLocked || lockValue != nil {
+                // UDID store: version known, download URL withheld until the
+                // device UDID is unlocked. Keep a locked placeholder version
+                // so the app still lists with a 需解锁 state.
+                decodedVersions = [AltVersion(
+                    version: legacyVersion,
+                    buildVersion: c.flexibleString(forKey: .buildVersion),
+                    date: normalizedDate(c.flexibleString(forKey: .versionDate) ?? c.flexibleString(forKey: .date)),
+                    downloadURL: "",
+                    size: c.flexibleInt64(forKey: .size),
+                    localizedDescription: c.flexibleString(forKey: .versionDescription),
+                    minOSVersion: c.flexibleString(forKey: .minOSVersion),
+                    locked: true
+                )]
+                locked = true
+            }
         }
         versions = decodedVersions
 
@@ -272,8 +366,11 @@ struct AltVersion: Decodable, Sendable, Identifiable {
     var size: Int64?
     var localizedDescription: String?
     var minOSVersion: String?
+    /// UDID-store placeholder: download URL withheld until unlock.
+    var locked: Bool = false
 
     var id: String { version + "|" + (buildVersion ?? "") + "|" + downloadURL }
+    var isDownloadable: Bool { !locked && !downloadURL.isEmpty }
 
     var parsedDate: Date? {
         guard let date else { return nil }
@@ -281,7 +378,7 @@ struct AltVersion: Decodable, Sendable, Identifiable {
     }
 
     init(version: String, buildVersion: String?, date: String?, downloadURL: String,
-         size: Int64?, localizedDescription: String?, minOSVersion: String?) {
+         size: Int64?, localizedDescription: String?, minOSVersion: String?, locked: Bool = false) {
         self.version = version
         self.buildVersion = buildVersion
         self.date = date
@@ -289,6 +386,7 @@ struct AltVersion: Decodable, Sendable, Identifiable {
         self.size = size
         self.localizedDescription = localizedDescription
         self.minOSVersion = minOSVersion
+        self.locked = locked
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -339,8 +437,15 @@ enum SourceParseError: Error {
 }
 
 enum SourceParser {
+    private struct WrappedSource: Decodable {
+        var source: AltSource?
+    }
+
     /// Parses source data of any AltSource flavour. Classifies non-AltSource
     /// payloads (web pages, Cydia/Sileo apt repos) into specific errors.
+    /// Decodes directly with JSONDecoder (one pass); the JSONSerialization
+    /// classification pass only runs on failure paths, which roughly halves
+    /// parse time on 20k-app store sources.
     static func parse(_ data: Data, fallbackName: String? = nil) throws -> AltSource {
         var bytes = data
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
@@ -354,42 +459,37 @@ enum SourceParser {
             throw SourceParseError.webpage
         }
 
-        guard let object = try? JSONSerialization.jsonObject(with: bytes) else {
-            let full = String(decoding: bytes, as: UTF8.self)
-            if full.contains("Package:") && full.contains("Filename:") {
-                throw SourceParseError.aptRepo
-            }
-            throw SourceParseError.notAltSource
-        }
-
         let decoder = JSONDecoder()
-        if object is [Any] {
+        if head.hasPrefix("[") {
             guard let lossy = try? decoder.decode(LossyArray<AltApp>.self, from: bytes),
                   !lossy.elements.isEmpty else {
                 throw SourceParseError.noApps
             }
-            return AltSource(name: fallbackName ?? "未命名源", apps: lossy.elements, skippedApps: lossy.skipped)
+            return AltSource(name: fallbackName ?? "未命名源", apps: AltSource.deduplicated(lossy.elements), skippedApps: lossy.skipped)
         }
 
-        guard let dict = object as? [String: Any] else {
-            throw SourceParseError.notAltSource
-        }
-        var payload = bytes
-        if dict["apps"] == nil {
-            if let inner = dict["source"] as? [String: Any], inner["apps"] != nil,
-               let innerData = try? JSONSerialization.data(withJSONObject: inner) {
-                payload = innerData
-            } else {
-                throw SourceParseError.notAltSource
+        if head.hasPrefix("{") {
+            if let source = try? decoder.decode(AltSource.self, from: bytes) {
+                if !source.apps.isEmpty { return source }
+                // Decoded but no usable apps: maybe a wrapped source.
+                if let wrapped = try? decoder.decode(WrappedSource.self, from: bytes),
+                   let inner = wrapped.source, !inner.apps.isEmpty {
+                    return inner
+                }
+                throw SourceParseError.noApps
             }
-        }
-        guard let source = try? decoder.decode(AltSource.self, from: payload) else {
+            if let wrapped = try? decoder.decode(WrappedSource.self, from: bytes),
+               let inner = wrapped.source, !inner.apps.isEmpty {
+                return inner
+            }
             throw SourceParseError.notAltSource
         }
-        guard !source.apps.isEmpty else {
-            throw SourceParseError.noApps
+
+        let full = String(decoding: bytes, as: UTF8.self)
+        if full.contains("Package:") && full.contains("Filename:") {
+            throw SourceParseError.aptRepo
         }
-        return source
+        throw SourceParseError.notAltSource
     }
 }
 
@@ -479,8 +579,53 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     var addedAt: Date
     var lastFetchedAt: Date?
     var lastError: String?
+    /// Per-source UDID override for UDID self-sign stores (nil → global UDID).
+    var udid: String?
+    /// Conditional-request validators for cheap refreshes.
+    var etag: String?
+    var lastModified: String?
+    /// Set after first parse when the source is a UDID self-sign store.
+    var isStore: Bool = false
 
     var url: URL? { URL(string: urlString) }
+
+    // Tolerant decoding so records saved by older builds (without the
+    // udid/etag/isStore fields) still load instead of wiping the list.
+    private enum CodingKeys: String, CodingKey {
+        case id, urlString, isLocalFile, enabled, addedAt, lastFetchedAt, lastError
+        case udid, etag, lastModified, isStore
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        urlString = try c.decode(String.self, forKey: .urlString)
+        isLocalFile = try c.decodeIfPresent(Bool.self, forKey: .isLocalFile) ?? false
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        addedAt = try c.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
+        lastFetchedAt = try c.decodeIfPresent(Date.self, forKey: .lastFetchedAt)
+        lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
+        udid = try c.decodeIfPresent(String.self, forKey: .udid)
+        etag = try c.decodeIfPresent(String.self, forKey: .etag)
+        lastModified = try c.decodeIfPresent(String.self, forKey: .lastModified)
+        isStore = try c.decodeIfPresent(Bool.self, forKey: .isStore) ?? false
+    }
+
+    init(id: UUID, urlString: String, isLocalFile: Bool, enabled: Bool, addedAt: Date,
+         lastFetchedAt: Date?, lastError: String?, udid: String? = nil, etag: String? = nil,
+         lastModified: String? = nil, isStore: Bool = false) {
+        self.id = id
+        self.urlString = urlString
+        self.isLocalFile = isLocalFile
+        self.enabled = enabled
+        self.addedAt = addedAt
+        self.lastFetchedAt = lastFetchedAt
+        self.lastError = lastError
+        self.udid = udid
+        self.etag = etag
+        self.lastModified = lastModified
+        self.isStore = isStore
+    }
 }
 
 struct InstalledApp: Sendable, Identifiable {
@@ -523,9 +668,23 @@ struct CatalogApp: Identifiable, Sendable {
     var sourceID: UUID
     var sourceName: String
     var sourceTint: String?
+    /// Precomputed lowercase search haystack (name + bundle + developer +
+    /// subtitle), built once per catalog rebuild instead of per keystroke.
+    var searchText: String
+
+    init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?) {
+        self.app = app
+        self.sourceID = sourceID
+        self.sourceName = sourceName
+        self.sourceTint = sourceTint
+        self.searchText = [app.name, app.bundleIdentifier, app.developerName ?? "", app.subtitle ?? ""]
+            .joined(separator: " ")
+            .lowercased()
+    }
 
     var id: String { app.bundleIdentifier }
     var latest: AltVersion? { app.latest }
+    var locked: Bool { app.locked || (app.latest?.locked ?? false) }
 }
 
 enum AppInstallState: Equatable {
@@ -534,6 +693,7 @@ enum AppInstallState: Equatable {
     case updateAvailable(installedVersion: String)
     case downloading(progress: Double)
     case queued
+    case locked
 
     var buttonTitle: String {
         switch self {
@@ -542,15 +702,31 @@ enum AppInstallState: Equatable {
         case .updateAvailable: return "更新"
         case .downloading: return "下载中"
         case .queued: return "等待中"
+        case .locked: return "需解锁"
         }
     }
 
     var isActionable: Bool {
         switch self {
-        case .notInstalled, .updateAvailable: return true
+        case .notInstalled, .updateAvailable, .locked: return true
         default: return false
         }
     }
+}
+
+/// Shared layout mode for 软件 / 更新 / 下载 (persisted via @AppStorage).
+enum CatalogLayout: String {
+    case banner
+    case grid
+
+    var symbol: String {
+        switch self {
+        case .banner: return "rectangle.grid.2x2"
+        case .grid: return "list.bullet"
+        }
+    }
+
+    var toggled: CatalogLayout { self == .banner ? .grid : .banner }
 }
 
 // MARK: - Formatting helpers

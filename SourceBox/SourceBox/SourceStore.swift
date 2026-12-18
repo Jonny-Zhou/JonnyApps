@@ -4,11 +4,15 @@ import Foundation
 /// installed-app state, and dispatch records.
 @MainActor
 final class SourceStore: ObservableObject {
-    @Published private(set) var records: [SourceRecord] = []
-    @Published private(set) var payloads: [UUID: AltSource] = [:]
+    @Published private(set) var records: [SourceRecord] = [] { didSet { catalogDirty = true } }
+    @Published private(set) var payloads: [UUID: AltSource] = [:] { didSet { catalogDirty = true } }
     @Published private(set) var refreshing: Set<UUID> = []
-    @Published private(set) var installed: [String: InstalledApp] = [:]
+    @Published private(set) var installed: [String: InstalledApp] = [:] { didSet { catalogDirty = true } }
     @Published var globalError: String?
+    /// Device UDID used for UDID self-sign stores (persisted).
+    @Published var deviceUDID: String = "" {
+        didSet { UserDefaults.standard.set(deviceUDID, forKey: udidKey) }
+    }
 
     private(set) var dispatchRecords: [String: DispatchRecord] = [:]
 
@@ -17,8 +21,18 @@ final class SourceStore: ObservableObject {
     private let recordsKey = "sourcebox.records.v1"
     private let dispatchKey = "sourcebox.dispatch.v1"
     private let seededKey = "sourcebox.seeded.v1"
+    private let udidKey = "sourcebox.udid.v1"
+
+    // Catalog cache: rebuilding + sorting tens of thousands of apps on every
+    // view access was the main jank source with big sources. Rebuild only
+    // when records/payloads/installed change.
+    private var catalogDirty = true
+    private var cachedCatalog: [CatalogApp] = []
+    private var cachedUpdates: [CatalogApp] = []
+    private var cachedUpToDate: [CatalogApp] = []
 
     init() {
+        deviceUDID = UserDefaults.standard.string(forKey: udidKey) ?? ""
         loadRecords()
         loadDispatchRecords()
         if !UserDefaults.standard.bool(forKey: seededKey) {
@@ -27,21 +41,45 @@ final class SourceStore: ObservableObject {
                 addSource(urlString: Self.defaultSourceURL, refresh: false)
             }
         }
-        loadCachedPayloads()
+        // Parse cached payloads off the main actor so a 10 MB store source
+        // never blocks first frame.
+        Task { await loadCachedPayloads() }
         refreshInstalled()
     }
 
     // MARK: Derived catalog
 
     var catalog: [CatalogApp] {
+        rebuildCatalogIfNeeded()
+        return cachedCatalog
+    }
+
+    var updates: [CatalogApp] {
+        rebuildCatalogIfNeeded()
+        return cachedUpdates
+    }
+
+    var upToDate: [CatalogApp] {
+        rebuildCatalogIfNeeded()
+        return cachedUpToDate
+    }
+
+    private func rebuildCatalogIfNeeded() {
+        guard catalogDirty else { return }
+        catalogDirty = false
         var byBundle: [String: CatalogApp] = [:]
+        byBundle.reserveCapacity(4096)
         for record in records where record.enabled {
             guard let source = payloads[record.id] else { continue }
             for app in source.apps where app.latest != nil {
                 let entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
                 if let existing = byBundle[app.bundleIdentifier],
                    let newLatest = app.latest, let oldLatest = existing.app.latest {
-                    if VersionCompare.compare(newLatest.version, oldLatest.version) == .orderedDescending {
+                    // Prefer a downloadable entry over a locked one, then newer version.
+                    let newScore = (newLatest.isDownloadable ? 1 : 0)
+                    let oldScore = (oldLatest.isDownloadable ? 1 : 0)
+                    if newScore > oldScore
+                        || (newScore == oldScore && VersionCompare.compare(newLatest.version, oldLatest.version) == .orderedDescending) {
                         byBundle[app.bundleIdentifier] = entry
                     }
                 } else if byBundle[app.bundleIdentifier] == nil {
@@ -49,38 +87,25 @@ final class SourceStore: ObservableObject {
                 }
             }
         }
-        return byBundle.values.sorted { $0.app.name.localizedCompare($1.app.name) == .orderedAscending }
-    }
-
-    var updates: [CatalogApp] {
-        catalog.filter { entry in
-            guard let latest = entry.latest,
+        cachedCatalog = byBundle.values.sorted { $0.app.name.localizedCompare($1.app.name) == .orderedAscending }
+        var upd: [CatalogApp] = []
+        var fresh: [CatalogApp] = []
+        for entry in cachedCatalog {
+            guard let latest = entry.latest, latest.isDownloadable,
                   let installedApp = installed[entry.app.bundleIdentifier],
-                  let installedVersion = installedApp.version else { return false }
-            return VersionCompare.isNewer(
-                version: latest.version,
-                build: latest.buildVersion,
-                than: installedVersion,
-                installedBuild: installedApp.build
-            )
+                  let installedVersion = installedApp.version else { continue }
+            if VersionCompare.isNewer(version: latest.version, build: latest.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
+                upd.append(entry)
+            } else {
+                fresh.append(entry)
+            }
         }
-    }
-
-    var upToDate: [CatalogApp] {
-        catalog.filter { entry in
-            guard let latest = entry.latest,
-                  let installedApp = installed[entry.app.bundleIdentifier],
-                  let installedVersion = installedApp.version else { return false }
-            return !VersionCompare.isNewer(
-                version: latest.version,
-                build: latest.buildVersion,
-                than: installedVersion,
-                installedBuild: installedApp.build
-            )
-        }
+        cachedUpdates = upd
+        cachedUpToDate = fresh
     }
 
     func installState(for entry: CatalogApp, downloads: DownloadEngine) -> AppInstallState {
+        if entry.locked { return .locked }
         if let latest = entry.latest,
            let job = downloads.job(forBundleID: entry.app.bundleIdentifier, version: latest.version) {
             switch job.state {
@@ -219,10 +244,59 @@ final class SourceStore: ObservableObject {
         refreshInstalled()
     }
 
+    /// UDID that applies to a source: per-source override, else global.
+    func effectiveUDID(for record: SourceRecord) -> String? {
+        let raw = (record.udid?.isEmpty == false ? record.udid : nil) ?? (deviceUDID.isEmpty ? nil : deviceUDID)
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Saves a UDID for a store source and refreshes it so unlocked download
+    /// URLs come back.
+    func setUDID(_ udid: String, for record: SourceRecord) {
+        let trimmed = udid.trimmingCharacters(in: .whitespacesAndNewlines)
+        deviceUDID = trimmed
+        if let idx = records.firstIndex(where: { $0.id == record.id }) {
+            records[idx].udid = trimmed.isEmpty ? nil : trimmed
+            records[idx].etag = nil
+            records[idx].lastModified = nil
+        }
+        saveRecords()
+        Task { await refreshSource(record.id, force: true) }
+    }
+
+    /// Fetch URL for a record: UDID stores get ?udid= appended once known.
+    private func fetchURL(for record: SourceRecord) -> URL? {
+        guard let url = record.url else { return nil }
+        guard record.isStore, let udid = effectiveUDID(for: record) else { return url }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        var items = components?.queryItems ?? []
+        items.removeAll { $0.name == "udid" }
+        items.append(URLQueryItem(name: "udid", value: udid))
+        components?.queryItems = items
+        return components?.url ?? url
+    }
+
+    /// GitHub-hosted sources get mirror fallbacks when the direct route
+    /// fails or stalls (common on CN networks).
+    private func candidateURLs(for url: URL) -> [URL] {
+        var urls = [url]
+        let host = url.host?.lowercased() ?? ""
+        if host == "raw.githubusercontent.com" || host == "github.com" {
+            for mirror in ["https://gh-proxy.com/", "https://ghfast.top/", "https://mirror.ghproxy.com/"] {
+                if let mirrored = URL(string: mirror + url.absoluteString) {
+                    urls.append(mirrored)
+                }
+            }
+        }
+        return urls
+    }
+
     func refreshSource(_ id: UUID, force: Bool) async {
         guard let idx = records.firstIndex(where: { $0.id == id }) else { return }
         let record = records[idx]
-        guard record.enabled, !record.isLocalFile, let url = record.url else { return }
+        guard record.enabled, !record.isLocalFile, let url = fetchURL(for: record) else { return }
         if !force, let last = record.lastFetchedAt, Date().timeIntervalSince(last) < cacheTTL, payloads[id] != nil {
             return
         }
@@ -230,23 +304,28 @@ final class SourceStore: ObservableObject {
         refreshing.insert(id)
         defer { refreshing.remove(id) }
         do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 30
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse else {
-                throw StoreError.badResponse
+            let (data, etag, lastModified, notModified) = try await fetchSourceData(url: url, record: record)
+            if notModified {
+                if let i = records.firstIndex(where: { $0.id == id }) {
+                    records[i].lastFetchedAt = Date()
+                    records[i].lastError = nil
+                }
+                saveRecords()
+                return
             }
-            guard (200...299).contains(http.statusCode) else {
-                throw StoreError.http(http.statusCode)
-            }
-            let source = try SourceParser.parse(data, fallbackName: url.host)
+            guard let data else { throw StoreError.badResponse }
+            let fallback = record.url?.host
+            let source = try await Task.detached(priority: .userInitiated) {
+                try SourceParser.parse(data, fallbackName: fallback)
+            }.value
             payloads[id] = source
             writeCache(data, for: id)
             if let i = records.firstIndex(where: { $0.id == id }) {
                 records[i].lastFetchedAt = Date()
                 records[i].lastError = nil
+                records[i].etag = etag
+                records[i].lastModified = lastModified
+                records[i].isStore = source.isStore
             }
             saveRecords()
         } catch {
@@ -255,6 +334,37 @@ final class SourceStore: ObservableObject {
             }
             saveRecords()
         }
+    }
+
+    /// One fetch with conditional validators + mirror fallback chain.
+    /// Returns (data, etag, lastModified, notModified).
+    private func fetchSourceData(url: URL, record: SourceRecord) async throws -> (Data?, String?, String?, Bool) {
+        var lastError: Error = StoreError.badResponse
+        for candidate in candidateURLs(for: url) {
+            do {
+                var request = URLRequest(url: candidate)
+                request.timeoutInterval = candidate == url ? 20 : 15
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+                if candidate == url {
+                    if let etag = record.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+                    if let modified = record.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
+                }
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw StoreError.badResponse }
+                if http.statusCode == 304 {
+                    return (nil, record.etag, record.lastModified, true)
+                }
+                guard (200...299).contains(http.statusCode) else {
+                    throw StoreError.http(http.statusCode)
+                }
+                return (data, http.value(forHTTPHeaderField: "ETag"), http.value(forHTTPHeaderField: "Last-Modified"), false)
+            } catch {
+                lastError = error
+                continue
+            }
+        }
+        throw lastError
     }
 
     private func errorMessage(_ error: Error) -> String {
@@ -320,11 +430,21 @@ final class SourceStore: ObservableObject {
         try? data.write(to: cacheURL(for: id), options: [.atomic])
     }
 
-    private func loadCachedPayloads() {
-        for record in records {
-            guard let data = try? Data(contentsOf: cacheURL(for: record.id)),
-                  let source = try? SourceParser.parse(data, fallbackName: record.url?.host) else { continue }
-            payloads[record.id] = source
+    private func loadCachedPayloads() async {
+        let snapshot = records
+        let root = cacheRoot
+        let parsed: [(UUID, AltSource)] = await Task.detached(priority: .userInitiated) {
+            var out: [(UUID, AltSource)] = []
+            for record in snapshot {
+                let url = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
+                guard let data = try? Data(contentsOf: url),
+                      let source = try? SourceParser.parse(data, fallbackName: record.url?.host) else { continue }
+                out.append((record.id, source))
+            }
+            return out
+        }.value
+        for (id, source) in parsed where payloads[id] == nil {
+            payloads[id] = source
         }
     }
 

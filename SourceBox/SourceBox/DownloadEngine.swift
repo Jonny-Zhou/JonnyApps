@@ -101,9 +101,25 @@ final class DownloadEngine: NSObject, ObservableObject {
     // MARK: Queue API
 
     func enqueue(app: CatalogApp, version: AltVersion) {
-        if let existing = jobs.first(where: { $0.bundleIdentifier == app.app.bundleIdentifier && $0.version == version.version && $0.state != .completed && $0.state != .failed }) {
-            _ = existing
+        // One record per app+version: an active job absorbs the tap, a
+        // completed job re-dispatches instead of downloading again (this
+        // used to stack duplicate rows: one 已安装, one 发送失败).
+        let siblings = jobs.filter { $0.bundleIdentifier == app.app.bundleIdentifier && $0.version == version.version }
+        if let active = siblings.first(where: { $0.state == .downloading || $0.state == .queued || $0.state == .paused }) {
+            _ = active
             return
+        }
+        if let done = siblings.first(where: { $0.state == .completed }) {
+            removeSiblings(of: done)
+            if done.dispatchState == .succeeded {
+                return
+            }
+            onJobCompleted?(done)
+            return
+        }
+        for stale in siblings where stale.state == .failed {
+            try? FileManager.default.removeItem(at: jobDirectory(stale.id))
+            jobs.removeAll { $0.id == stale.id }
         }
         let job = DownloadJob(
             id: UUID(),
@@ -175,7 +191,29 @@ final class DownloadEngine: NSObject, ObservableObject {
             $0.dispatchMessage = message
             if let zeusRequestID { $0.zeusRequestID = zeusRequestID }
         }
+        if state == .succeeded, let job = jobs.first(where: { $0.id == jobID }) {
+            removeSiblings(of: job)
+        }
         saveJobs()
+    }
+
+    /// Drops other records for the same app+version (and their files),
+    /// keeping exactly one row per install.
+    private func removeSiblings(of job: DownloadJob) {
+        let siblings = jobs.filter {
+            $0.id != job.id && $0.bundleIdentifier == job.bundleIdentifier && $0.version == job.version
+        }
+        guard !siblings.isEmpty else { return }
+        for sibling in siblings {
+            cancelTasks(jobID: sibling.id)
+            activeJobIDs.remove(sibling.id)
+            try? FileManager.default.removeItem(at: jobDirectory(sibling.id))
+            progress[sibling.id] = nil
+            speeds[sibling.id] = nil
+            segments[sibling.id] = nil
+        }
+        let ids = Set(siblings.map { $0.id })
+        jobs.removeAll { ids.contains($0.id) }
     }
 
     func job(forBundleID bundleID: String, version: String) -> DownloadJob? {
@@ -388,16 +426,38 @@ final class DownloadEngine: NSObject, ObservableObject {
     private func loadJobs() {
         guard let data = try? Data(contentsOf: jobsFile),
               let decoded = try? JSONDecoder().decode([DownloadJob].self, from: data) else { return }
-        jobs = decoded.map { job in
+        let mapped = decoded.map { job in
             var job = job
             if job.state == .downloading || job.state == .queued {
                 job.state = .paused
             }
             return job
         }
+        // Collapse duplicates from older builds: one record per app+version,
+        // keeping the most-advanced state (installed > completed > active).
+        func rank(_ job: DownloadJob) -> Int {
+            switch (job.state, job.dispatchState) {
+            case (.completed, .succeeded): return 5
+            case (.completed, _): return 4
+            case (.downloading, _), (.paused, _), (.queued, _): return 3
+            case (.failed, _): return 1
+            }
+        }
+        var best: [String: DownloadJob] = [:]
+        for job in mapped {
+            let key = job.bundleIdentifier + "|" + job.version
+            if let existing = best[key], rank(existing) >= rank(job) { continue }
+            best[key] = job
+        }
+        let keptIDs = Set(best.values.map { $0.id })
+        for job in mapped where !keptIDs.contains(job.id) {
+            try? FileManager.default.removeItem(at: jobDirectory(job.id))
+        }
+        jobs = mapped.filter { keptIDs.contains($0.id) }
         for job in jobs where job.state == .completed {
             progress[job.id] = 1
         }
+        if jobs.count != mapped.count { saveJobs() }
     }
 
     private func segmentsFile(_ jobID: UUID) -> URL {

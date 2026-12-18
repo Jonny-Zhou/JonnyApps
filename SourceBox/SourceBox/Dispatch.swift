@@ -219,7 +219,7 @@ final class ContainerBridge {
         case .liveContainer:
             if isRunningAsGuest {
                 let encoded = fileURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? fileURL.absoluteString
-                if let url = URL(string: "livecontainer://install?url=\(encoded)") {
+                if let url = URL(string: "livecontainer://install?url=\(encoded)&silent=1") {
                     let opened = await UIApplication.shared.open(url)
                     if opened { return .openedDeepLink(container: .liveContainer) }
                 }
@@ -254,7 +254,9 @@ final class ContainerBridge {
                 name: String(app.app.name.prefix(512)),
                 replacesFolder: installed?.folder,
                 size: size,
-                sha256: hash
+                sha256: hash,
+                silent: true,
+                terminateRunning: true
             )
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
@@ -290,7 +292,7 @@ final class ContainerBridge {
             let port = try await server.start()
             let localURL = "http://127.0.0.1:\(port)/app.ipa"
             let encoded = localURL.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? localURL
-            guard let url = URL(string: "\(container.scheme)://install?url=\(encoded)") else {
+            guard let url = URL(string: "\(container.scheme)://install?url=\(encoded)&silent=1") else {
                 server.stop()
                 return .failed("安装链接生成失败")
             }
@@ -335,6 +337,12 @@ private struct ZeusRequestPayload: Encodable {
     var replacesFolder: String?
     var size: Int64?
     var sha256: String?
+    /// Ask the host to install without a confirmation dialog (the user
+    /// already tapped 安装/更新 in SourceBox). Additive: hosts that don't
+    /// know the field ignore it.
+    var silent: Bool
+    /// Ask the host to quit the running guest before replacing it.
+    var terminateRunning: Bool
 }
 
 struct ZeusResultPayload: Decodable, Sendable {

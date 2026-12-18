@@ -2,17 +2,19 @@ import SwiftUI
 
 struct AppsView: View {
     @EnvironmentObject private var store: SourceStore
+    @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @State private var searchText = ""
     @State private var selectedSourceID: UUID?
+    @State private var revealLimit = 240
+
+    private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
 
     private var filtered: [CatalogApp] {
-        store.catalog.filter { entry in
+        let query = searchText.lowercased()
+        return store.catalog.filter { entry in
             if let selectedSourceID, entry.sourceID != selectedSourceID { return false }
-            if searchText.isEmpty { return true }
-            let query = searchText.lowercased()
-            return entry.app.name.lowercased().contains(query)
-                || entry.app.bundleIdentifier.lowercased().contains(query)
-                || (entry.app.developerName ?? "").lowercased().contains(query)
+            if query.isEmpty { return true }
+            return entry.searchText.contains(query)
         }
     }
 
@@ -20,16 +22,31 @@ struct AppsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("软件")
-                        .font(.system(size: 38, weight: .bold))
-                        .padding(.top, 6)
+                    HStack {
+                        Text("软件")
+                            .font(.system(size: 38, weight: .bold))
+                        Spacer()
+                        LayoutToggleButton()
+                    }
+                    .padding(.top, 6)
                     searchField
                     filterChips
                     if filtered.isEmpty {
                         EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试")
-                    }
-                    ForEach(filtered) { entry in
-                        CatalogRow(entry: entry)
+                    } else if layout == .banner {
+                        LazyVStack(spacing: 12) {
+                            ForEach(filtered.prefix(revealLimit)) { entry in
+                                CatalogRow(entry: entry)
+                            }
+                            revealSentinel
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach(filtered.prefix(revealLimit)) { entry in
+                                CatalogGridCell(entry: entry)
+                            }
+                        }
+                        revealSentinel
                     }
                 }
                 .padding(.horizontal, 16)
@@ -39,6 +56,16 @@ struct AppsView: View {
             .refreshable {
                 await store.refreshAll(force: true)
             }
+            .onChange(of: searchText) { _, _ in revealLimit = 240 }
+            .onChange(of: selectedSourceID) { _, _ in revealLimit = 240 }
+        }
+    }
+
+    @ViewBuilder
+    private var revealSentinel: some View {
+        if filtered.count > revealLimit {
+            Color.clear.frame(height: 1)
+                .onAppear { revealLimit += 240 }
         }
     }
 
@@ -93,14 +120,34 @@ struct AppsView: View {
     }
 }
 
-struct CatalogRow: View {
+/// Shared install/unlock tap handling for rows and grid cells.
+struct EntryActionButton: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    var entry: CatalogApp
+    @State private var showUnlock = false
+
+    var body: some View {
+        StatePillButton(state: store.installState(for: entry, downloads: downloads)) {
+            if entry.locked {
+                showUnlock = true
+            } else if let latest = entry.latest {
+                downloads.enqueue(app: entry, version: latest)
+            }
+        }
+        .sheet(isPresented: $showUnlock) {
+            if let record = store.records.first(where: { $0.id == entry.sourceID }) {
+                UnlockSheet(record: record)
+            }
+        }
+    }
+}
+
+struct CatalogRow: View {
     var entry: CatalogApp
     @State private var showDetail = false
 
     var body: some View {
-        let state = store.installState(for: entry, downloads: downloads)
         HStack(spacing: 12) {
             AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 56)
             VStack(alignment: .leading, spacing: 3) {
@@ -113,13 +160,44 @@ struct CatalogRow: View {
                     .lineLimit(1)
             }
             Spacer()
-            StatePillButton(state: state) {
-                if let latest = entry.latest {
-                    downloads.enqueue(app: entry, version: latest)
-                }
-            }
+            EntryActionButton(entry: entry)
         }
         .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .onTapGesture { showDetail = true }
+        .sheet(isPresented: $showDetail) {
+            AppDetailView(entry: entry)
+        }
+    }
+
+    private var subtitle: String {
+        guard let latest = entry.latest else { return entry.sourceName }
+        return "\(latest.version) · \(Format.bytes(latest.size))"
+    }
+}
+
+struct CatalogGridCell: View {
+    var entry: CatalogApp
+    @State private var showDetail = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 64, cornerRadius: 16)
+            VStack(spacing: 2) {
+                Text(entry.app.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            EntryActionButton(entry: entry)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 8)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
@@ -145,6 +223,9 @@ struct AppDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    if entry.locked {
+                        lockedBanner
+                    }
                     if !entry.app.screenshotURLs.isEmpty {
                         screenshots
                     }
@@ -182,8 +263,7 @@ struct AppDetailView: View {
     }
 
     private var header: some View {
-        let state = store.installState(for: entry, downloads: downloads)
-        return HStack(spacing: 14) {
+        HStack(spacing: 14) {
             AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 84, cornerRadius: 20)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.app.name)
@@ -200,30 +280,28 @@ struct AppDetailView: View {
                 }
             }
             Spacer()
-            StatePillButton(state: state) {
-                if let latest = entry.latest {
-                    downloads.enqueue(app: entry, version: latest)
-                }
-            }
+            EntryActionButton(entry: entry)
         }
+    }
+
+    private var lockedBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(.orange)
+            Text("该软件来自 UDID 自签源，绑定 UDID 解锁后才能下载。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var screenshots: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(entry.app.screenshotURLs, id: \.self) { string in
-                    if let url = URL(string: string) {
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image.resizable().scaledToFill()
-                            default:
-                                Color.gray.opacity(0.15)
-                            }
-                        }
-                        .frame(width: 150, height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
+                    ScreenshotView(urlString: string)
                 }
             }
         }
@@ -240,15 +318,24 @@ struct AppDetailView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("下载") {
-                downloads.enqueue(app: entry, version: version)
+            if version.isDownloadable {
+                Button("下载") {
+                    downloads.enqueue(app: entry, version: version)
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.95))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color(red: 0.88, green: 0.93, blue: 1.0), in: Capsule())
+                .buttonStyle(.plain)
+            } else {
+                Text("需解锁")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.14), in: Capsule())
             }
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.95))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .background(Color(red: 0.88, green: 0.93, blue: 1.0), in: Capsule())
-            .buttonStyle(.plain)
         }
         .padding(12)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -258,7 +345,9 @@ struct AppDetailView: View {
         section(title: "信息") {
             VStack(spacing: 8) {
                 infoRow("来源", entry.sourceName)
-                infoRow("包名", entry.app.bundleIdentifier)
+                if !entry.app.isStoreApp {
+                    infoRow("包名", entry.app.bundleIdentifier)
+                }
                 if let category = entry.app.category {
                     infoRow("类别", category)
                 }
@@ -286,6 +375,26 @@ struct AppDetailView: View {
             Text(title)
                 .font(.headline)
             content()
+        }
+    }
+}
+
+struct ScreenshotView: View {
+    var urlString: String
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Color.gray.opacity(0.15)
+            }
+        }
+        .frame(width: 150, height: 300)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .task(id: urlString) {
+            image = await IconCache.shared.image(for: urlString, pointSize: 150)
         }
     }
 }

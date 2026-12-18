@@ -32,17 +32,14 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Group {
-                switch tab {
-                case .sources:
-                    SourcesView()
-                case .apps:
-                    AppsView()
-                case .updates:
-                    UpdatesView()
-                case .downloads:
-                    DownloadsView()
-                }
+            // All four pages stay alive; switching crossfades + slides
+            // instead of rebuilding the incoming page (the old switch
+            // rebuilt the whole list on every tap and stuttered).
+            ZStack {
+                page(.sources) { SourcesView() }
+                page(.apps) { AppsView() }
+                page(.updates) { UpdatesView() }
+                page(.downloads) { DownloadsView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -54,6 +51,18 @@ struct RootView: View {
         .task {
             await store.refreshAll(force: false)
         }
+    }
+
+    private func page<Content: View>(_ item: SourceBoxTab, @ViewBuilder content: () -> Content) -> some View {
+        let active = tab == item
+        let direction: CGFloat = item.rawValue >= tab.rawValue ? 1 : -1
+        return content()
+            .opacity(active ? 1 : 0)
+            .offset(x: active ? 0 : 18 * direction)
+            .scaleEffect(active ? 1 : 0.985)
+            .allowsHitTesting(active)
+            .zIndex(active ? 1 : 0)
+            .animation(.spring(response: 0.34, dampingFraction: 0.88), value: tab)
     }
 }
 

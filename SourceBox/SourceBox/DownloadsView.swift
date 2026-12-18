@@ -3,7 +3,10 @@ import SwiftUI
 struct DownloadsView: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @State private var shareJob: DownloadJob?
+
+    private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
 
     private var active: [DownloadJob] {
         downloads.jobs.filter { $0.state == .downloading || $0.state == .queued || $0.state == .paused }
@@ -31,6 +34,7 @@ struct DownloadsView: View {
                             }
                             .font(.subheadline)
                         }
+                        LayoutToggleButton()
                     }
                     .padding(.top, 6)
 
@@ -38,22 +42,43 @@ struct DownloadsView: View {
                         EmptyStateView(symbol: "icloud.and.arrow.down", title: "暂无下载", message: "在软件页点安装，下载会显示在这里")
                     }
 
-                    if !active.isEmpty {
-                        sectionTitle("进行中")
-                        ForEach(active) { job in
-                            activeRow(job)
+                    if layout == .banner {
+                        if !active.isEmpty {
+                            sectionTitle("进行中")
+                            LazyVStack(spacing: 12) {
+                                ForEach(active) { job in activeRow(job) }
+                            }
                         }
-                    }
-                    if !failed.isEmpty {
-                        sectionTitle("失败")
-                        ForEach(failed) { job in
-                            failedRow(job)
+                        if !failed.isEmpty {
+                            sectionTitle("失败")
+                            LazyVStack(spacing: 12) {
+                                ForEach(failed) { job in failedRow(job) }
+                            }
                         }
-                    }
-                    if !completed.isEmpty {
-                        sectionTitle("已完成")
-                        ForEach(completed) { job in
-                            completedRow(job)
+                        if !completed.isEmpty {
+                            sectionTitle("已完成")
+                            LazyVStack(spacing: 12) {
+                                ForEach(completed) { job in completedRow(job) }
+                            }
+                        }
+                    } else {
+                        if !active.isEmpty {
+                            sectionTitle("进行中")
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(active) { job in activeCell(job) }
+                            }
+                        }
+                        if !failed.isEmpty {
+                            sectionTitle("失败")
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(failed) { job in failedCell(job) }
+                            }
+                        }
+                        if !completed.isEmpty {
+                            sectionTitle("已完成")
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(completed) { job in completedCell(job) }
+                            }
                         }
                     }
                 }
@@ -65,6 +90,101 @@ struct DownloadsView: View {
                 ShareSheet(items: [downloads.finalFileURL(job)])
             }
         }
+    }
+
+    /// Liquid capsule progress: fill sweeps with progress, % rides inside.
+    private func progressCapsule(_ progress: Double, height: CGFloat = 22) -> some View {
+        let clamped = min(max(progress, 0), 1)
+        return ZStack {
+            Capsule().fill(Color.gray.opacity(0.16))
+            GeometryReader { geo in
+                Capsule()
+                    .fill(Color(red: 0.0, green: 0.48, blue: 0.52))
+                    .frame(width: max(height, geo.size.width * clamped))
+                    .animation(.easeInOut(duration: 0.3), value: clamped)
+            }
+            .clipShape(Capsule())
+            Text("\(Int(clamped * 100))%")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(clamped > 0.4 ? Color.white : Color(red: 0.0, green: 0.48, blue: 0.52))
+        }
+        .frame(height: height)
+    }
+
+    private func activeCell(_ job: DownloadJob) -> some View {
+        let progress = downloads.progress[job.id] ?? 0
+        return VStack(spacing: 8) {
+            Text(job.appName)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+            Text("\(Format.bytes(downloads.downloadedBytes(job))) / \(Format.bytes(job.totalBytes > 0 ? job.totalBytes : nil))")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            progressCapsule(progress)
+            HStack(spacing: 14) {
+                if job.state == .downloading {
+                    iconButton("pause.circle.fill") { downloads.pause(job) }
+                } else {
+                    iconButton("play.circle.fill") { downloads.resume(job) }
+                }
+                iconButton("xmark.circle.fill") { downloads.cancel(job) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func failedCell(_ job: DownloadJob) -> some View {
+        VStack(spacing: 8) {
+            Text(job.appName)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+            Text(job.errorMessage ?? "下载失败")
+                .font(.system(size: 12))
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                smallButton("重试") { downloads.resume(job) }
+                iconButton("trash") { downloads.cancel(job) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func completedCell(_ job: DownloadJob) -> some View {
+        VStack(spacing: 8) {
+            Text(job.appName)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+            Text("\(job.version) · \(Format.bytes(job.totalBytes))")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+            dispatchBadge(job)
+            if let message = job.dispatchMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundStyle(job.dispatchState == .failed ? .red : .secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            HStack(spacing: 10) {
+                if job.dispatchState != .succeeded {
+                    smallButton("发送安装") {
+                        Task { await DispatchCoordinator.shared.dispatch(job: job, store: store, downloads: downloads) }
+                    }
+                }
+                smallButton("分享") { shareJob = job }
+                iconButton("trash") { downloads.deleteCompleted(job) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func sectionTitle(_ title: String) -> some View {
@@ -87,9 +207,6 @@ struct DownloadsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("\(Int(progress * 100))%")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.secondary)
                 if job.state == .downloading {
                     iconButton("pause.circle.fill") { downloads.pause(job) }
                 } else {
@@ -97,9 +214,7 @@ struct DownloadsView: View {
                 }
                 iconButton("xmark.circle.fill") { downloads.cancel(job) }
             }
-            ProgressView(value: progress)
-                .progressViewStyle(.linear)
-                .tint(Color(red: 0.0, green: 0.48, blue: 0.52))
+            progressCapsule(progress, height: 24)
             if job.state == .queued {
                 Text("等待中")
                     .font(.caption)
@@ -226,8 +341,18 @@ struct DownloadsView: View {
 final class DispatchCoordinator {
     static let shared = DispatchCoordinator()
     private var pollingTask: Task<Void, Never>?
+    /// Auto-retry budget when the target guest is still running: the Zeus
+    /// request carries terminateRunning, and we re-dispatch while the host
+    /// quits the guest.
+    private var runningRetries: [UUID: Int] = [:]
+    private let maxRunningRetries = 3
 
     func dispatch(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
+        runningRetries[job.id] = 0
+        await dispatchOnce(job: job, store: store, downloads: downloads)
+    }
+
+    private func dispatchOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
         guard let entry = store.catalog.first(where: { $0.app.bundleIdentifier == job.bundleIdentifier }),
               let version = entry.app.versions.first(where: { $0.version == job.version }) ?? entry.latest else {
             downloads.updateDispatch(job.id, state: .failed, message: "找不到对应软件信息，请刷新源后重试")
@@ -254,12 +379,20 @@ final class DispatchCoordinator {
         }
     }
 
+    private func indicatesRunning(_ result: ZeusResultPayload) -> Bool {
+        let outcome = result.outcome.lowercased()
+        if outcome.contains("running") { return true }
+        let message = result.message ?? ""
+        return message.contains("正在运行") || message.lowercased().contains("is running")
+    }
+
     func checkPendingResults(store: SourceStore, downloads: DownloadEngine) {
         var anyPending = false
         for job in downloads.jobs where job.dispatchState == .waitingResult {
             guard let requestID = job.zeusRequestID else { continue }
             if let result = ContainerBridge.shared.zeusResult(requestID: requestID) {
                 if result.succeeded {
+                    runningRetries[job.id] = nil
                     downloads.updateDispatch(job.id, state: .succeeded, message: "zContainer 已安装 \(result.version ?? job.version)")
                     store.recordDispatch(
                         bundleID: job.bundleIdentifier,
@@ -268,7 +401,22 @@ final class DispatchCoordinator {
                         container: "zContainer",
                         succeeded: true
                     )
+                } else if indicatesRunning(result) {
+                    let attempt = (runningRetries[job.id] ?? 0) + 1
+                    if attempt <= maxRunningRetries {
+                        runningRetries[job.id] = attempt
+                        downloads.updateDispatch(job.id, state: .dispatching, message: "应用正在运行，正在关闭后自动重试（\(attempt)/\(maxRunningRetries)）…")
+                        let retryJob = job
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(4))
+                            await self.dispatchOnce(job: retryJob, store: store, downloads: downloads)
+                        }
+                    } else {
+                        runningRetries[job.id] = nil
+                        downloads.updateDispatch(job.id, state: .failed, message: "应用仍在运行且未能自动关闭，请在 zContainer 里关闭它后点发送安装")
+                    }
                 } else {
+                    runningRetries[job.id] = nil
                     downloads.updateDispatch(job.id, state: .failed, message: result.message ?? "zContainer 未完成安装（\(result.outcome)）")
                 }
             } else {

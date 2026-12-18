@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.3",
+          "buildVersion": "4",
+          "date": "2026-12-18T13:30:59Z",
+          "localizedDescription": "更新时间：2026-12-18 21:29\n\n优化\n- 商店源名称精简：91Sign官方源-解锁更多好玩的app 显示为 91Sign，聚合自签源 显示为 聚合\n- 软件名称去掉 丨版本号/日期 后缀（如 红果短剧｜🆕7.4.9 显示为 红果短剧），版本与日期仍在各自字段显示；地区后缀（日本版等）保留\n- 名称清理只作用于 91/聚合 这类自签商店源，普通源与软件变体名（如 微信 · 多开）不受影响",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 463059,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.2",
           "buildVersion": "3",
           "date": "2026-12-18T13:22:06Z",
@@ -117,11 +126,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.2",
-      "versionDate": "2026-12-18T13:22:06Z",
-      "versionDescription": "更新时间：2026-12-18 21:20\n\n更新\n- 支持 91/聚合 UDID 自签源：锁定软件显示需解锁，填 UDID 解锁后可下载\n- 源卡片新增启用开关，关掉的源不参与软件聚合与更新检查\n- 软件/更新/下载三页可切换横幅与双列列表，设置三页同步\n\n优化\n- 图标缓存与降采样、源数据增量校验、大源懒加载，打开更快\n- 下载胶囊动态填充进度，页面切换改为顺滑过渡\n- 安装静默派发，更新运行中的应用自动关闭后重试，下载记录去重",
+      "version": "1.0.3",
+      "versionDate": "2026-12-18T13:30:59Z",
+      "versionDescription": "更新时间：2026-12-18 21:29\n\n优化\n- 商店源名称精简：91Sign官方源-解锁更多好玩的app 显示为 91Sign，聚合自签源 显示为 聚合\n- 软件名称去掉 丨版本号/日期 后缀（如 红果短剧｜🆕7.4.9 显示为 红果短剧），版本与日期仍在各自字段显示；地区后缀（日本版等）保留\n- 名称清理只作用于 91/聚合 这类自签商店源，普通源与软件变体名（如 微信 · 多开）不受影响",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 457062,
+      "size": 463059,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

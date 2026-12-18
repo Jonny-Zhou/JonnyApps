@@ -68,7 +68,7 @@ struct RootView: View {
             }
                 .id(resumeEpoch)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+                .padding(.bottom, 2)
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .task {

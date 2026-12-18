@@ -678,12 +678,16 @@ struct SortToggleButton: View {
 
 /// Two-row page header shared by the tab roots （软件 / 更新 / 下载）:
 /// a trailing button row on the navigation-toolbar line, then the
-/// 38pt title on the large-title line. The offsets are measured
+/// 38pt title on the large-title line. The offsets are pixel-measured
 /// against the source detail page (system nav bar + large title) so
-/// switching pages does not stagger: button row center ≈ safeTop+22,
-/// title glyph top ≈ safeTop+69, first content block ≈ safeTop+120.
-/// The -12 top padding cancels the TabTopAnchor (1pt) + stack
-/// spacing (12) that precede the header in each page's VStack.
+/// switching pages does not stagger: button row center = safeTop+22,
+/// title glyph top = safeTop+65.7 (matches the system large title),
+/// first content block = safeTop+119.7. The title's top padding (4)
+/// plus bottom padding (3) keeps the header's total height — and
+/// therefore the first block — unchanged while the glyph sits 3pt
+/// higher than the first cut. The -12 top padding cancels the
+/// TabTopAnchor (1pt) + stack spacing (12) that precede the header
+/// in each page's VStack.
 struct PageHeader<Trailing: View>: View {
     var title: String
     @ViewBuilder var trailing: () -> Trailing
@@ -697,7 +701,8 @@ struct PageHeader<Trailing: View>: View {
             .frame(height: 42)
             Text(title)
                 .font(.system(size: 38, weight: .bold))
-                .padding(.top, 7)
+                .padding(.top, 4)
+                .padding(.bottom, 3)
         }
         .padding(.top, -12)
     }

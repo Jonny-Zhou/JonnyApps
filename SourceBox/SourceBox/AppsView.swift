@@ -90,7 +90,7 @@ struct AppsView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 110)
+                .padding(.bottom, 102)
             }
             .navigationBarHidden(true)
             .refreshable {
@@ -136,6 +136,9 @@ struct AppsView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        // Fixed 46pt: the source-detail description slot uses the
+        // same height so both pages' first grid row aligns.
+        .frame(height: 46)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -153,6 +156,9 @@ struct AppsView: View {
             }
             .padding(4)
         }
+        // Fixed 42pt: the source-detail filtered row uses the same
+        // height so both pages' first grid row aligns.
+        .frame(height: 42)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 

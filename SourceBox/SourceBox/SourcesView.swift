@@ -80,7 +80,7 @@ struct SourcesView: View {
                     .listRowSeparator(.hidden)
                 // Bottom clearance for the Dock.
                 Color.clear
-                    .frame(height: 110)
+                    .frame(height: 102)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -583,6 +583,7 @@ struct SourceAppsView: View {
     @State private var revealLimit = 240
     @State private var showUnlock = false
     @State private var showErrorDetail = false
+    @State private var showDescription = false
 
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
     private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
@@ -591,9 +592,11 @@ struct SourceAppsView: View {
         let source = store.payloads[sourceID]
         let record = store.records.first { $0.id == sourceID }
         ScrollView {
-            // Spacing 10 matches the 软件 page (stack + banner rows)
-            // and pulls the first grid row up to the 软件 baseline.
-            LazyVStack(alignment: .leading, spacing: 10) {
+            // Spacing 12 + 1pt top pad puts the first block on the
+            // 软件 page's search-field line (pixel-measured); the
+            // fixed-height header block below keeps the first grid
+            // row on the same baseline on both pages.
+            LazyVStack(alignment: .leading, spacing: 12) {
                 TabTopAnchor()
                 if let source {
                     if store.refreshing.contains(sourceID) {
@@ -679,27 +682,39 @@ struct SourceAppsView: View {
                             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                     }
-                    if let description = source.description, !description.isEmpty {
-                        Text(description)
-                            .font(.subheadline)
-                            .lineSpacing(-1)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let record, store.filteredCount(for: record) > 0 {
-                        HStack(spacing: 10) {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                                .foregroundStyle(.secondary)
-                            Text("已过滤 \(store.filteredCount(for: record)) 个垃圾条目")
-                                .font(.system(size: 14))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Toggle("显示已过滤", isOn: $store.showFilteredEntries)
-                                .font(.system(size: 14))
-                                .fixedSize()
+                    // Fixed-height header block aligned with the 软件
+                    // page: description slot = search-field height
+                    // (46), filtered slot = chips-bar height (42),
+                    // 12pt gaps — the first grid row lands on the
+                    // same baseline on both pages no matter how long
+                    // the description is. Long descriptions truncate
+                    // and open in full on tap.
+                    let description = source.description ?? ""
+                    let filteredCount = record.map { store.filteredCount(for: $0) } ?? 0
+                    if !description.isEmpty || filteredCount > 0 {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if !description.isEmpty {
+                                descriptionSlot(description, expanded: filteredCount == 0)
+                            } else {
+                                Color.clear.frame(height: 46)
+                            }
+                            if filteredCount > 0 {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "line.3.horizontal.decrease.circle")
+                                        .foregroundStyle(.secondary)
+                                    Text("已过滤 \(filteredCount) 个垃圾条目")
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Toggle("显示已过滤", isOn: $store.showFilteredEntries)
+                                        .font(.system(size: 14))
+                                        .fixedSize()
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(height: 42)
+                                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     // Precomputed off-main by the store (grouped + both
                     // sort orders); switching sort is an instant swap.
@@ -781,8 +796,9 @@ struct SourceAppsView: View {
                     }
                 }
             }
+            .padding(.top, 1)
             .padding(.horizontal, 16)
-            .padding(.bottom, 110)
+            .padding(.bottom, 102)
         }
         .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
         .task(id: store.catalogGeneration) {
@@ -816,6 +832,41 @@ struct SourceAppsView: View {
                 RefreshErrorSheet(record: record)
             }
         }
+        .sheet(isPresented: $showDescription) {
+            NavigationStack {
+                ScrollView {
+                    Text(store.payloads[sourceID]?.description ?? "")
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+                .navigationTitle("源简介")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { showDescription = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// Description in its fixed-height alignment slot (46pt, or the
+    /// full 100pt block when there is no filtered row). Text beyond
+    /// the slot truncates; tapping opens the full text.
+    private func descriptionSlot(_ text: String, expanded: Bool) -> some View {
+        let tappable = text.count > (expanded ? 100 : 52)
+        return Text(text)
+            .font(.subheadline)
+            .lineSpacing(-1)
+            .foregroundStyle(.secondary)
+            .lineLimit(expanded ? 4 : 2)
+            .frame(maxWidth: .infinity, minHeight: expanded ? 100 : 46, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if tappable { showDescription = true }
+            }
     }
 }
 

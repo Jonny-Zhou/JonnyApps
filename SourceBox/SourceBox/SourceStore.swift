@@ -580,7 +580,7 @@ final class SourceStore: ObservableObject {
 
     /// Normalizes pasted source links: unwraps altstore:// / sidestore://
     /// deep links and converts GitHub blob/raw page URLs to raw file URLs.
-    static func normalizedSourceURLString(_ raw: String) -> String {
+    nonisolated static func normalizedSourceURLString(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed) else { return trimmed }
         if let scheme = url.scheme?.lowercased(), scheme == "altstore" || scheme == "sidestore" {

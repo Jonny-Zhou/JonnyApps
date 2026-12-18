@@ -466,25 +466,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.14",
-      "versionDate": "2026-12-18T19:13:30Z",
-      "versionDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
+      "version": "2.0.0.15",
+      "versionDate": "2026-12-18T20:20:42Z",
+      "versionDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
+      "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11334768,
+      "size": 11333989,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.14",
-          "date": "2026-12-18T19:46:42Z",
-          "localizedDescription": "更新时间：2026-12-19 03:46\n\n修复：\n- SideStore 打开后闪退：回退 2.0.0.10 起引入的几处高风险改动（UDID 定时轮询、图标重复扫描、遮罩重装、后台任务断言），SideStore 启动路径回到稳定形态\n- 后台下载事件在 SideStore 内也能正确完成，不再有被系统终止的风险\n\n更新：\n- 汉化词表行新增「检查更新」按钮，没更新会明确提示已是最新\n- 闪退诊断加强：每秒心跳与场景日志同步落盘，万一再出问题一次定位\n\n优化：\n- UDID 读取移到后台线程，配对变化时即时发布",
+          "version": "2.0.0.15",
+          "date": "2026-12-18T20:20:42Z",
+          "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11334768,
+          "size": 11333989,
           "minOSVersion": "17.0"
         }
       ],
@@ -493,11 +493,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.14",
-              "date": "2026-12-18T19:46:42Z",
-              "localizedDescription": "更新时间：2026-12-19 03:46\n\n修复：\n- SideStore 打开后闪退：回退 2.0.0.10 起引入的几处高风险改动（UDID 定时轮询、图标重复扫描、遮罩重装、后台任务断言），SideStore 启动路径回到稳定形态\n- 后台下载事件在 SideStore 内也能正确完成，不再有被系统终止的风险\n\n更新：\n- 汉化词表行新增「检查更新」按钮，没更新会明确提示已是最新\n- 闪退诊断加强：每秒心跳与场景日志同步落盘，万一再出问题一次定位\n\n优化：\n- UDID 读取移到后台线程，配对变化时即时发布",
+              "version": "2.0.0.15",
+              "date": "2026-12-18T20:20:42Z",
+              "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11334768,
+              "size": 11333989,
               "minOSVersion": "17.0"
             }
           ]

@@ -1141,6 +1141,11 @@ final class SourceStore: ObservableObject {
     // MARK: Fetching
 
     func refreshAll(force: Bool = false) async {
+        // Pull-to-refresh is the user's signal that installed
+        // state may have changed (e.g. an uninstall on the host
+        // desktop): rescan installed apps immediately, before
+        // the network refresh, and again when it lands.
+        refreshInstalled()
         let targets = records.filter { $0.enabled && !$0.isLocalFile }
         await withTaskGroup(of: Void.self) { group in
             var iterator = targets.makeIterator()
@@ -1664,7 +1669,17 @@ final class SourceStore: ObservableObject {
     // MARK: Installed state
 
     func refreshInstalled() {
-        installed = ContainerBridge.shared.scanInstalledApps(records: dispatchRecords)
+        let scan = ContainerBridge.shared.scanInstalledApps(records: dispatchRecords)
+        installed = scan.apps
+        // Records an authoritative scan contradicts are deleted
+        // for good: left in place, a later scan whose sources
+        // transiently fail would resurrect the uninstalled app.
+        if scan.hasAuthoritativeSource, !scan.contradictedRecordBIDs.isEmpty {
+            for bid in scan.contradictedRecordBIDs {
+                dispatchRecords.removeValue(forKey: bid)
+            }
+            saveDispatchRecords()
+        }
     }
 
     func recordDispatch(bundleID: String, version: String, build: String?, container: String, succeeded: Bool) {

@@ -62,44 +62,149 @@ final class ContainerBridge {
 
     // MARK: Installed apps
 
-    /// Current installed set. A successfully read host manifest or
-    /// guest Applications scan is authoritative: an app missing
-    /// from it is uninstalled, and historical dispatch records
-    /// must not resurrect it as 已安装 (the 1.0.10 stale-state
-    /// bug). Records only fill the gap when no authoritative
-    /// source is readable, plus a short grace window right after
-    /// an install while the host manifest catches up.
-    func scanInstalledApps(records: [String: DispatchRecord]) -> [String: InstalledApp] {
+    /// Outcome of one installed-apps scan.
+    struct InstalledScan {
+        var apps: [String: InstalledApp]
+        /// True when a live source (guest bundle scan or decoded
+        /// host manifest) answered: absence then means uninstalled.
+        var hasAuthoritativeSource: Bool
+        /// Dispatch records the authoritative answer contradicts
+        /// (app gone, record past its grace window). The caller
+        /// deletes them so they can never resurrect the app on a
+        /// later scan whose sources transiently fail.
+        var contradictedRecordBIDs: [String]
+    }
+
+    /// Current installed set.
+    ///
+    /// Presence authority, strongest first:
+    /// 1. The guest Applications scan — physical .app bundles on
+    ///    disk. A bundle that is gone is uninstalled, whatever
+    ///    any cached list says. (1.0.11 unioned the scan with
+    ///    the host manifest, so a stale manifest resurrected
+    ///    uninstalled apps forever; and with no live source at
+    ///    all, dispatch records resurrected them without expiry.)
+    /// 2. The host manifest (Apps.json), when no bundle scan is
+    ///    reachable. Manifest entries enrich scanned apps and
+    ///    cover bundles whose Info.plist didn't parse, verified
+    ///    by the bundle folder still existing on disk.
+    /// 3. Dispatch records, only as a short-lived bridge: 120s
+    ///    after a confirmed install (host list may lag), or 24h
+    ///    when no live source answers at all. Older records
+    ///    never resurrect an app.
+    func scanInstalledApps(records: [String: DispatchRecord]) -> InstalledScan {
+        let guest = guestScan()
         let zeus = zeusInstalledApps()
-        let guest = guestScannedApps()
         var result: [String: InstalledApp] = [:]
-        for app in zeus ?? [] {
-            result[app.bundleIdentifier] = app
+        var droppedManifestOnly: [String] = []
+
+        if let guest {
+            for app in guest.apps {
+                result[app.bundleIdentifier] = app
+            }
+            // Manifest metadata (version/folder) enriches scanned
+            // apps; manifest-only apps count only when their
+            // bundle folder is physically still there.
+            for app in zeus?.apps ?? [] {
+                if let scanned = result[app.bundleIdentifier] {
+                    result[app.bundleIdentifier] = InstalledApp(
+                        bundleIdentifier: app.bundleIdentifier,
+                        name: scanned.name,
+                        version: app.version ?? scanned.version,
+                        build: app.build ?? scanned.build,
+                        folder: app.folder ?? scanned.folder,
+                        origin: .zContainer
+                    )
+                } else if let folder = app.folder, guest.folderNames.contains(folder) {
+                    result[app.bundleIdentifier] = app
+                } else {
+                    droppedManifestOnly.append(app.bundleIdentifier)
+                }
+            }
+        } else if let zeus {
+            for app in zeus.apps {
+                result[app.bundleIdentifier] = app
+            }
+            for bid in zeus.withheldBundleIdentifiers where result[bid] == nil {
+                result[bid] = InstalledApp(bundleIdentifier: bid, name: bid, version: nil, build: nil, folder: nil, origin: .zContainer)
+            }
         }
-        for app in guest ?? [] where result[app.bundleIdentifier] == nil {
-            result[app.bundleIdentifier] = app
-        }
-        let hasAuthoritativeSource = zeus != nil || guest != nil
-        let graceCutoff = Date().addingTimeInterval(-120)
+
+        let hasAuthoritativeSource = guest != nil || zeus != nil
+        let now = Date()
+        var contradicted: [String] = []
+        var resurrected: [String] = []
         for record in records.values where record.succeeded && result[record.bundleIdentifier] == nil {
-            if hasAuthoritativeSource && record.finishedAt < graceCutoff { continue }
-            result[record.bundleIdentifier] = InstalledApp(
-                bundleIdentifier: record.bundleIdentifier,
-                name: record.bundleIdentifier,
-                version: record.version,
-                build: record.build,
-                folder: nil,
-                origin: .record
-            )
+            let age = now.timeIntervalSince(record.finishedAt)
+            if hasAuthoritativeSource {
+                if age <= 120 {
+                    result[record.bundleIdentifier] = recordInstalledApp(record)
+                    resurrected.append(record.bundleIdentifier)
+                } else {
+                    contradicted.append(record.bundleIdentifier)
+                }
+            } else if age <= 24 * 3600 {
+                result[record.bundleIdentifier] = recordInstalledApp(record)
+                resurrected.append(record.bundleIdentifier)
+            }
         }
-        return result
+
+        logScan(guest: guest, zeus: zeus, dropped: droppedManifestOnly, resurrected: resurrected, contradicted: contradicted, total: result.count)
+        return InstalledScan(apps: result, hasAuthoritativeSource: hasAuthoritativeSource, contradictedRecordBIDs: contradicted)
+    }
+
+    private func recordInstalledApp(_ record: DispatchRecord) -> InstalledApp {
+        InstalledApp(
+            bundleIdentifier: record.bundleIdentifier,
+            name: record.bundleIdentifier,
+            version: record.version,
+            build: record.build,
+            folder: nil,
+            origin: .record
+        )
+    }
+
+    /// One line per scan in ApplicationSupport/Downloads/scan.log
+    /// (next to engine.log), so a stale-state report can name
+    /// which source answered. Bounded: rotates past 256KB.
+    private func logScan(guest: GuestScan?, zeus: ZeusApps?, dropped: [String], resurrected: [String], contradicted: [String], total: Int) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let guestText = guest.map { "guest=\($0.apps.count)/\($0.folderNames.count)bundles" } ?? "guest=nil"
+        let zeusText = zeus.map { "zeus=\($0.apps.count)+\($0.withheldBundleIdentifiers.count)withheld" } ?? "zeus=nil"
+        var line = "\(stamp) \(guestText) \(zeusText) total=\(total)"
+        if !dropped.isEmpty { line += " droppedManifestOnly=\(dropped.joined(separator: ","))" }
+        if !resurrected.isEmpty { line += " recordBridge=\(resurrected.joined(separator: ","))" }
+        if !contradicted.isEmpty { line += " prunedRecords=\(contradicted.joined(separator: ","))" }
+        line += "\n"
+        let fm = FileManager.default
+        guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        let dir = base.appending(path: "Downloads", directoryHint: .isDirectory)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appending(path: "scan.log", directoryHint: .notDirectory)
+        if let attrs = try? fm.attributesOfItem(atPath: url.path),
+           let size = (attrs[.size] as? NSNumber)?.intValue, size > 256 * 1024,
+           let data = try? Data(contentsOf: url) {
+            try? data.suffix(64 * 1024).write(to: url, options: [.atomic])
+        }
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(line.utf8))
+        } else {
+            try? Data(line.utf8).write(to: url, options: [.atomic])
+        }
+    }
+
+    private struct ZeusApps {
+        var apps: [InstalledApp]
+        var withheldBundleIdentifiers: [String]
     }
 
     /// zContainer's Apps.json in the shared Zeus app group.
     /// Nil when the manifest is unreadable/undecodable (no
     /// authoritative answer); a decoded manifest is authoritative
     /// even when its app list is empty.
-    func zeusInstalledApps() -> [InstalledApp]? {
+    func zeusInstalledApps() -> ZeusApps? {
         guard let root = zeusGroupRoot() else { return nil }
         let manifestURL = root
             .appending(path: "zContainer", directoryHint: .isDirectory)
@@ -109,7 +214,7 @@ final class ContainerBridge {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let manifest = try? decoder.decode(ZeusManifest.self, from: data) else { return nil }
-        var apps = manifest.apps.map {
+        let apps = manifest.apps.map {
             InstalledApp(
                 bundleIdentifier: $0.bundleIdentifier,
                 name: $0.name,
@@ -119,28 +224,31 @@ final class ContainerBridge {
                 origin: .zContainer
             )
         }
-        for bid in manifest.withheldBundleIdentifiers where !apps.contains(where: { $0.bundleIdentifier == bid }) {
-            apps.append(InstalledApp(bundleIdentifier: bid, name: bid, version: nil, build: nil, folder: nil, origin: .zContainer))
-        }
-        return apps
+        return ZeusApps(apps: apps, withheldBundleIdentifiers: manifest.withheldBundleIdentifiers)
+    }
+
+    private struct GuestScan {
+        var apps: [InstalledApp]
+        /// Every .app folder name in the Applications directory,
+        /// parseable or not — the physical presence ground truth.
+        var folderNames: Set<String>
     }
 
     /// When SourceBox runs as a guest, the host's Applications folder may be
     /// reachable from the shared sandbox. Walk up from Documents looking for
     /// an Applications directory of .app bundles. Bounded and fail-closed.
-    /// Nil when no readable Applications folder with parseable bundles
-    /// was found (no authoritative answer).
-    func guestScannedApps() -> [InstalledApp]? {
+    /// Nil when no readable Applications folder with bundles was found
+    /// (no authoritative answer).
+    private func guestScan() -> GuestScan? {
         let fm = FileManager.default
         guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
         var candidates: [URL] = []
         var cursor: URL? = documents
-        for _ in 0..<5 {
+        for _ in 0..<6 {
             guard let dir = cursor else { break }
             candidates.append(dir.appending(path: "Applications", directoryHint: .isDirectory))
             cursor = dir.deletingLastPathComponent()
         }
-        candidates.append(documents.appending(path: "Applications", directoryHint: .isDirectory))
 
         for folder in candidates {
             guard let entries = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { continue }
@@ -164,9 +272,15 @@ final class ContainerBridge {
                     origin: .liveContainer
                 ))
             }
-            if !apps.isEmpty { return apps }
+            // The folder listing itself is the answer even when
+            // some bundles didn't parse: presence is physical.
+            return GuestScan(apps: apps, folderNames: Set(bundles.map(\.lastPathComponent)))
         }
         return nil
+    }
+
+    func guestScannedApps() -> [InstalledApp]? {
+        guestScan()?.apps
     }
 
     var isRunningAsGuest: Bool {
@@ -177,12 +291,22 @@ final class ContainerBridge {
 
     func zeusGroupRoot() -> URL? {
         let fm = FileManager.default
+        var firstContainer: URL?
         for candidate in zeusGroupCandidates() {
-            if let url = fm.containerURL(forSecurityApplicationGroupIdentifier: candidate) {
+            guard let url = fm.containerURL(forSecurityApplicationGroupIdentifier: candidate) else { continue }
+            if firstContainer == nil { firstContainer = url }
+            // Prefer the container the host actually writes its
+            // manifest into: a wrong candidate can resolve to an
+            // empty private container while the shared one holds
+            // Apps.json.
+            let manifest = url
+                .appending(path: "zContainer", directoryHint: .isDirectory)
+                .appending(path: "Apps.json", directoryHint: .notDirectory)
+            if fm.fileExists(atPath: manifest.path) {
                 return url
             }
         }
-        return nil
+        return firstContainer
     }
 
     private func zeusGroupCandidates() -> [String] {

@@ -89,11 +89,11 @@ struct GlassDock: View {
     var updateCount: Int
     @Namespace private var dockNamespace
 
-    /// One consistent accent (same blue as install buttons). The selected
-    /// pill carries a strong tint so the active tab reads at a glance in
-    /// both light and dark mode; unselected items stay neutral secondary.
-    private var accent: Color { Color(red: 0.0, green: 0.45, blue: 0.95) }
-    private var accentTint: Color { accent.opacity(0.42) }
+    /// Selected state (synthesized from AltStore/WeChat-style tab bars):
+    /// a deep dark pill, noticeably darker than the glass bar, with a
+    /// bright white filled icon + bold label. Unselected items stay plain
+    /// neutral on the glass. Morphing glass transition is unchanged.
+    private var selectedPill: Color { Color(red: 0.07, green: 0.07, blue: 0.09).opacity(0.88) }
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
@@ -133,14 +133,14 @@ struct GlassDock: View {
                 Text(item.title)
                     .font(.system(size: 11, weight: selected ? .bold : .regular))
             }
-            .foregroundStyle(selected ? accent : Color.secondary)
+            .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.62))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background {
                 if selected {
                     Capsule()
-                        .fill(Color.clear)
-                        .glassEffect(.regular.tint(accentTint).interactive(), in: Capsule())
+                        .fill(selectedPill)
+                        .glassEffect(.regular.tint(Color.black.opacity(0.30)).interactive(), in: Capsule())
                         .glassEffectID("dockSelection", in: dockNamespace)
                         .glassEffectTransition(.matchedGeometry)
                 }

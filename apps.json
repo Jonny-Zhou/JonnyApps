@@ -385,25 +385,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.4",
-      "versionDate": "2026-12-18T06:18:07Z",
-      "versionDescription": "更新时间：2026-12-18 14:18\n\n修复：\n- 设置打开与关闭转场底色统一为壁纸，不再有白圈与方形遮罩\n- 屏幕悬浮按钮在桌面与所有应用中显示\n- SideStore 配对完成后立即生效，UDID 无需重启即可获取\n- Anisette 服务器页新增连接状态\n- 开发者选项的忽略 JIT 与等待调试器开关对客体生效\n- 抖音等应用运行时加载模块的兼容性加固\n- 手动放入的模块不再被自动删除\n\n优化：\n- 应用图标恢复原版\n- SideStore 移除新闻页\n- SideStore 已安装应用图标正常显示\n- 配对完成后后台不再保活，更省电\n- 多任务与静默切换默认开启，快捷栏宽度默认 75",
+      "version": "2.0.0.5",
+      "versionDate": "2026-12-18T07:47:36Z",
+      "versionDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-18 14:18\n\n修复：\n- 设置打开与关闭转场底色统一为壁纸，不再有白圈与方形遮罩\n- 屏幕悬浮按钮在桌面与所有应用中显示\n- SideStore 配对完成后立即生效，UDID 无需重启即可获取\n- Anisette 服务器页新增连接状态\n- 开发者选项的忽略 JIT 与等待调试器开关对客体生效\n- 抖音等应用运行时加载模块的兼容性加固\n- 手动放入的模块不再被自动删除\n\n优化：\n- 应用图标恢复原版\n- SideStore 移除新闻页\n- SideStore 已安装应用图标正常显示\n- 配对完成后后台不再保活，更省电\n- 多任务与静默切换默认开启，快捷栏宽度默认 75",
+      "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 10885091,
+      "size": 11012264,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.4",
-          "date": "2026-12-18T06:18:07Z",
-          "localizedDescription": "更新时间：2026-12-18 14:18\n\n修复：\n- 设置打开与关闭转场底色统一为壁纸，不再有白圈与方形遮罩\n- 屏幕悬浮按钮在桌面与所有应用中显示\n- SideStore 配对完成后立即生效，UDID 无需重启即可获取\n- Anisette 服务器页新增连接状态\n- 开发者选项的忽略 JIT 与等待调试器开关对客体生效\n- 抖音等应用运行时加载模块的兼容性加固\n- 手动放入的模块不再被自动删除\n\n优化：\n- 应用图标恢复原版\n- SideStore 移除新闻页\n- SideStore 已安装应用图标正常显示\n- 配对完成后后台不再保活，更省电\n- 多任务与静默切换默认开启，快捷栏宽度默认 75",
+          "version": "2.0.0.5",
+          "date": "2026-12-18T07:47:36Z",
+          "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 10885091,
+          "size": 11012264,
           "minOSVersion": "17.0"
         }
       ],
@@ -412,11 +412,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.4",
-              "date": "2026-12-18T06:18:07Z",
-              "localizedDescription": "更新时间：2026-12-18 14:18\n\n修复：\n- 设置打开与关闭转场底色统一为壁纸，不再有白圈与方形遮罩\n- 屏幕悬浮按钮在桌面与所有应用中显示\n- SideStore 配对完成后立即生效，UDID 无需重启即可获取\n- Anisette 服务器页新增连接状态\n- 开发者选项的忽略 JIT 与等待调试器开关对客体生效\n- 抖音等应用运行时加载模块的兼容性加固\n- 手动放入的模块不再被自动删除\n\n优化：\n- 应用图标恢复原版\n- SideStore 移除新闻页\n- SideStore 已安装应用图标正常显示\n- 配对完成后后台不再保活，更省电\n- 多任务与静默切换默认开启，快捷栏宽度默认 75",
+              "version": "2.0.0.5",
+              "date": "2026-12-18T07:47:36Z",
+              "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 10885091,
+              "size": 11012264,
               "minOSVersion": "17.0"
             }
           ]

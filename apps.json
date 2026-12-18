@@ -422,6 +422,27 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Andarium Lite",
+      "bundleIdentifier": "com.imxieyi.andarium",
+      "developerName": "imxieyi",
+      "subtitle": "在 iPhone 和 iPad 上运行安卓",
+      "localizedDescription": "Andarium Lite 是 Andarium 的精简版：IPA 不带约 1GB 的安卓系统镜像，首次启动时自动下载并校验，下载完成后重新打开应用即可启动安卓。\n\n需要 iOS 26 及以上、A14 及以上芯片。免费 Apple ID 下安卓可用内存较少。JIT 可选且为实验功能，默认使用 AOT。\n\n原项目 Andarium 由 imxieyi 开发，GPL-2.0-or-later，许可证与署名保留。",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Kernarium/main/sideload/andarium.png",
+      "versions": [
+        {
+          "version": "1.3",
+          "buildVersion": "21",
+          "date": "2026-12-18T02:09:19Z",
+          "localizedDescription": "更新时间：2026-12-18 10:09\n\n更新\n- 精简版 v1：IPA 不带系统镜像，首次启动自动下载安卓系统镜像并校验，下载完成后重新打开应用即可启动安卓\n- 下载界面与系统镜像文案中文\n\n说明\n- 基于 Andarium 1.3，系统镜像为上游预构建原样文件，未改动\n- 需要 iOS 26 及以上、A14 及以上；首次下载约 1GB",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-1/Andarium-Lite-1.3-21-slim.ipa",
+          "size": 188642488,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "version": "1.3",
+      "size": 188642488
     }
   ],
   "news": []

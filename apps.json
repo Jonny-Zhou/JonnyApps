@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.1",
+          "buildVersion": "2",
+          "date": "2026-12-18T12:37:07Z",
+          "localizedDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 软件源解析改为容错模式：兼容旧式平铺格式、字符串/数字混写、别名键，单个坏条目只跳过不拖垮整个源\n- 网页地址、Cydia/Sileo 源给出明确提示，不再只报格式不正确\n- 粘贴 GitHub 链接或 altstore:// 链接自动转成源地址\n\n优化：\n- 底部 Dock 改为连体液态玻璃栏，选中胶囊滑动形变",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 360105,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "1",
           "date": "2026-12-18T07:56:38Z",
@@ -99,11 +108,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.0",
-      "versionDate": "2026-12-18T07:56:38Z",
-      "versionDescription": "更新时间：2026-12-18 15:54\n\n更新：\n- 软件源管理：添加、停用、刷新 AltSource 源，预置 Jonny's Apps\n- 软件列表：跨源聚合、搜索、详情与版本历史\n- 更新检查：对比容器已安装版本，支持全部更新\n- 下载：分段下载、暂停续传，完成后自动派发到 zContainer / LiveContainer 安装\n\n说明：\n- 需要 iOS 26 或更高版本\n- 不处理签名，安装由容器完成",
+      "version": "1.0.1",
+      "versionDate": "2026-12-18T12:37:07Z",
+      "versionDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 软件源解析改为容错模式：兼容旧式平铺格式、字符串/数字混写、别名键，单个坏条目只跳过不拖垮整个源\n- 网页地址、Cydia/Sileo 源给出明确提示，不再只报格式不正确\n- 粘贴 GitHub 链接或 altstore:// 链接自动转成源地址\n\n优化：\n- 底部 Dock 改为连体液态玻璃栏，选中胶囊滑动形变",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 346339,
+      "size": 360105,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

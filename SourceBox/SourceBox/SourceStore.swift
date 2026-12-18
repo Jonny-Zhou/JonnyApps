@@ -101,8 +101,31 @@ final class SourceStore: ObservableObject {
 
     // MARK: Source management
 
+    /// Normalizes pasted source links: unwraps altstore:// / sidestore://
+    /// deep links and converts GitHub blob/raw page URLs to raw file URLs.
+    static func normalizedSourceURLString(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed) else { return trimmed }
+        if let scheme = url.scheme?.lowercased(), scheme == "altstore" || scheme == "sidestore" {
+            if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+               let inner = components.queryItems?.first(where: { $0.name == "url" })?.value,
+               !inner.isEmpty {
+                return normalizedSourceURLString(inner)
+            }
+            return trimmed
+        }
+        if url.host?.lowercased() == "github.com" {
+            let parts = url.pathComponents.filter { $0 != "/" }
+            if parts.count >= 5, parts[2] == "blob" || parts[2] == "raw" {
+                let rest = parts.dropFirst(3).joined(separator: "/")
+                return "https://raw.githubusercontent.com/\(parts[0])/\(parts[1])/\(rest)"
+            }
+        }
+        return trimmed
+    }
+
     func addSource(urlString: String, refresh: Bool = true) {
-        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = Self.normalizedSourceURLString(urlString)
         guard let url = URL(string: trimmed), url.scheme == "https" || url.scheme == "http" else {
             globalError = "源地址无效，请输入 http(s) 链接"
             return
@@ -129,7 +152,7 @@ final class SourceStore: ObservableObject {
 
     func addLocalSource(data: Data, suggestedName: String) {
         do {
-            let source = try JSONDecoder().decode(AltSource.self, from: data)
+            let source = try SourceParser.parse(data, fallbackName: suggestedName)
             let record = SourceRecord(
                 id: UUID(),
                 urlString: "local://" + suggestedName,
@@ -143,6 +166,8 @@ final class SourceStore: ObservableObject {
             payloads[record.id] = source
             writeCache(data, for: record.id)
             saveRecords()
+        } catch let parseError as SourceParseError {
+            globalError = "导入失败：\(parseError.userMessage)"
         } catch {
             globalError = "导入失败：不是有效的 AltSource JSON（\(error.localizedDescription)）"
         }
@@ -208,14 +233,15 @@ final class SourceStore: ObservableObject {
             var request = URLRequest(url: url)
             request.timeoutInterval = 30
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 throw StoreError.badResponse
             }
-            guard http.statusCode == 200 else {
+            guard (200...299).contains(http.statusCode) else {
                 throw StoreError.http(http.statusCode)
             }
-            let source = try JSONDecoder().decode(AltSource.self, from: data)
+            let source = try SourceParser.parse(data, fallbackName: url.host)
             payloads[id] = source
             writeCache(data, for: id)
             if let i = records.firstIndex(where: { $0.id == id }) {
@@ -234,6 +260,9 @@ final class SourceStore: ObservableObject {
     private func errorMessage(_ error: Error) -> String {
         if let storeError = error as? StoreError {
             return storeError.message
+        }
+        if let parseError = error as? SourceParseError {
+            return parseError.userMessage
         }
         if error is DecodingError {
             return "源数据解析失败（格式不正确）"
@@ -294,7 +323,7 @@ final class SourceStore: ObservableObject {
     private func loadCachedPayloads() {
         for record in records {
             guard let data = try? Data(contentsOf: cacheURL(for: record.id)),
-                  let source = try? JSONDecoder().decode(AltSource.self, from: data) else { continue }
+                  let source = try? SourceParser.parse(data, fallbackName: record.url?.host) else { continue }
             payloads[record.id] = source
         }
     }

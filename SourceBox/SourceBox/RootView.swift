@@ -57,52 +57,69 @@ struct RootView: View {
     }
 }
 
+/// AltStore-style tab bar: one continuous liquid-glass bar with a tinted
+/// glass selection pill that morphs/slides between items. Items themselves
+/// carry no individual glass shapes, so the bar reads as a single piece.
 struct GlassDock: View {
     @Binding var tab: SourceBoxTab
     var updateCount: Int
+    @Namespace private var dockNamespace
+
+    private var accent: Color { Color(red: 0.0, green: 0.48, blue: 0.52) }
+    private var accentTint: Color { Color(red: 0.55, green: 0.85, blue: 0.88).opacity(0.35) }
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 4) {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 2) {
                 ForEach(SourceBoxTab.allCases, id: \.rawValue) { item in
-                    Button {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
-                            tab = item
-                        }
-                    } label: {
-                        VStack(spacing: 3) {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: item.symbol)
-                                    .font(.system(size: 22, weight: .medium))
-                                    .frame(width: 30, height: 26)
-                                if item == .updates, updateCount > 0 {
-                                    Text("\(min(updateCount, 99))")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 1)
-                                        .background(Color.red, in: Capsule())
-                                        .offset(x: 10, y: -6)
-                                }
-                            }
-                            Text(item.title)
-                                .font(.system(size: 11, weight: tab == item ? .semibold : .regular))
-                        }
-                        .foregroundStyle(tab == item ? Color(red: 0.0, green: 0.48, blue: 0.52) : Color.primary.opacity(0.75))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(
-                        tab == item ? .regular.tint(Color(red: 0.55, green: 0.85, blue: 0.88).opacity(0.35)) : .clear,
-                        in: Capsule()
-                    )
+                    dockItem(item)
                 }
             }
-            .padding(6)
+            .padding(5)
             .glassEffect(.regular, in: Capsule())
         }
         .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
+    }
+
+    private func dockItem(_ item: SourceBoxTab) -> some View {
+        let selected = tab == item
+        return Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                tab = item
+            }
+        } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 22, weight: .medium))
+                        .frame(width: 30, height: 26)
+                    if item == .updates, updateCount > 0 {
+                        Text("\(min(updateCount, 99))")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.red, in: Capsule())
+                            .offset(x: 10, y: -6)
+                    }
+                }
+                Text(item.title)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+            }
+            .foregroundStyle(selected ? accent : Color.primary.opacity(0.75))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(Color.clear)
+                        .glassEffect(.regular.tint(accentTint).interactive(), in: Capsule())
+                        .glassEffectID("dockSelection", in: dockNamespace)
+                        .glassEffectTransition(.matchedGeometry)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

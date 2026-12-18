@@ -1,7 +1,125 @@
 import Foundation
 import SwiftUI
 
-// MARK: - AltSource models
+// MARK: - AltSource models (tolerant decoding)
+//
+// Real-world AltSources vary a lot: legacy flat app format (version fields on
+// the app instead of a versions array), numbers encoded as strings or vice
+// versa, alias keys (bundleID, downloadUrl), entries missing optional fields.
+// Decoding must never let one malformed app or version kill the whole source:
+// scalar fields coerce, arrays decode lossily, and only an entry without a
+// bundle identifier (app) or without version+downloadURL (version) is skipped.
+
+/// Thrown inside tolerant decoding to skip a single unusable entry.
+private enum SkipEntry: Error { case unusable }
+
+/// Decodes String / Int / Double / Bool into a String; anything else → nil.
+private struct FlexibleString: Decodable {
+    var value: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { value = nil; return }
+        if let s = try? c.decode(String.self) { value = s; return }
+        if let i = try? c.decode(Int64.self) { value = String(i); return }
+        if let d = try? c.decode(Double.self) {
+            value = d == d.rounded() && abs(d) < 9.0e15 ? String(Int64(d)) : String(d)
+            return
+        }
+        if let b = try? c.decode(Bool.self) { value = b ? "true" : "false"; return }
+        value = nil
+    }
+}
+
+/// Decodes Int / Double / numeric String into Int64; anything else → nil.
+private struct FlexibleInt64: Decodable {
+    var value: Int64?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { value = nil; return }
+        if let i = try? c.decode(Int64.self) { value = i; return }
+        if let d = try? c.decode(Double.self) { value = Int64(d); return }
+        if let s = try? c.decode(String.self) {
+            let t = s.trimmingCharacters(in: .whitespaces)
+            value = Int64(t) ?? Double(t).map { Int64($0) }
+            return
+        }
+        value = nil
+    }
+}
+
+/// Consumes one arbitrary JSON value; used to advance past a skipped element.
+private struct DiscardedValue: Decodable {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { return }
+        if (try? c.decode(Bool.self)) != nil { return }
+        if (try? c.decode(Double.self)) != nil { return }
+        if (try? c.decode(String.self)) != nil { return }
+        if (try? c.decode([DiscardedValue].self)) != nil { return }
+        if (try? c.decode([String: DiscardedValue].self)) != nil { return }
+    }
+}
+
+/// Array that skips elements which fail to decode instead of failing entirely.
+private struct LossyArray<Element: Decodable>: Decodable {
+    var elements: [Element] = []
+    var skipped: Int = 0
+
+    init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        while !container.isAtEnd {
+            if let element = try? container.decode(Element.self) {
+                elements.append(element)
+            } else {
+                skipped += 1
+                _ = try? container.decode(DiscardedValue.self)
+            }
+        }
+    }
+}
+
+private extension String {
+    var nonEmpty: String? {
+        let t = trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : t
+    }
+}
+
+private extension KeyedDecodingContainer {
+    /// Flexible string for a key; missing/null/wrong-type all yield nil.
+    func flexibleString(forKey key: Key) -> String? {
+        guard contains(key) else { return nil }
+        return (try? decodeIfPresent(FlexibleString.self, forKey: key))??.value?.nonEmpty
+    }
+
+    func flexibleInt64(forKey key: Key) -> Int64? {
+        guard contains(key) else { return nil }
+        return (try? decodeIfPresent(FlexibleInt64.self, forKey: key))??.value
+    }
+}
+
+/// Normalizes a tint value: numeric colors become "#RRGGBB".
+private func normalizedTint(_ raw: String?) -> String? {
+    guard let raw else { return nil }
+    if raw.allSatisfy({ $0.isNumber }), let value = Int64(raw) {
+        return String(format: "#%06X", value & 0xFFFFFF)
+    }
+    return raw
+}
+
+/// Normalizes a date string: epoch seconds/milliseconds become ISO8601.
+private func normalizedDate(_ raw: String?) -> String? {
+    guard let raw else { return nil }
+    if raw.allSatisfy({ $0.isNumber }), let value = Double(raw), value > 0 {
+        let seconds = value > 1.0e11 ? value / 1000 : value
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f.string(from: Date(timeIntervalSince1970: seconds))
+    }
+    return raw
+}
 
 struct AltSource: Decodable, Sendable {
     var name: String
@@ -11,6 +129,41 @@ struct AltSource: Decodable, Sendable {
     var iconURL: String?
     var tintColor: String?
     var apps: [AltApp]
+    /// App entries skipped because they were unusable (no bundle identifier).
+    var skippedApps: Int = 0
+
+    init(name: String, identifier: String? = nil, subtitle: String? = nil, description: String? = nil,
+         iconURL: String? = nil, tintColor: String? = nil, apps: [AltApp], skippedApps: Int = 0) {
+        self.name = name
+        self.identifier = identifier
+        self.subtitle = subtitle
+        self.description = description
+        self.iconURL = iconURL
+        self.tintColor = tintColor
+        self.apps = apps
+        self.skippedApps = skippedApps
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, identifier, subtitle, description, iconURL, iconUrl, tintColor, apps
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        identifier = c.flexibleString(forKey: .identifier)
+        name = c.flexibleString(forKey: .name) ?? identifier ?? "未命名源"
+        subtitle = c.flexibleString(forKey: .subtitle)
+        description = c.flexibleString(forKey: .description)
+        iconURL = c.flexibleString(forKey: .iconURL) ?? c.flexibleString(forKey: .iconUrl)
+        tintColor = normalizedTint(c.flexibleString(forKey: .tintColor))
+        if let lossy = try? c.decodeIfPresent(LossyArray<AltApp>.self, forKey: .apps) {
+            apps = lossy.elements
+            skippedApps = lossy.skipped
+        } else {
+            apps = []
+            skippedApps = 0
+        }
+    }
 }
 
 struct AltApp: Decodable, Sendable, Identifiable {
@@ -29,32 +182,85 @@ struct AltApp: Decodable, Sendable, Identifiable {
     var latest: AltVersion? { versions.first }
 
     private enum CodingKeys: String, CodingKey {
-        case name, bundleIdentifier, developerName, subtitle, localizedDescription
-        case iconURL, tintColor, category, versions, screenshotURLs, screenshots
+        case name, bundleIdentifier, bundleID, bundleId
+        case developerName, subtitle, localizedDescription, versionDescription
+        case iconURL, iconUrl, tintColor, category, categories
+        case versions, screenshotURLs, screenshots
+        // Legacy flat-format fields (pre-versions-array AltSources).
+        case version, buildVersion, versionDate, date, downloadURL, downloadUrl, size, minOSVersion
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decode(String.self, forKey: .name)
-        bundleIdentifier = try c.decode(String.self, forKey: .bundleIdentifier)
-        developerName = try c.decodeIfPresent(String.self, forKey: .developerName)
-        subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle)
-        localizedDescription = try c.decodeIfPresent(String.self, forKey: .localizedDescription)
-        iconURL = try c.decodeIfPresent(String.self, forKey: .iconURL)
-        tintColor = try c.decodeIfPresent(String.self, forKey: .tintColor)
-        category = try c.decodeIfPresent(String.self, forKey: .category)
-        versions = try c.decodeIfPresent([AltVersion].self, forKey: .versions) ?? []
-        if let urls = try c.decodeIfPresent([String].self, forKey: .screenshotURLs) {
-            screenshotURLs = urls
-        } else if let shots = try c.decodeIfPresent([ScreenshotObject].self, forKey: .screenshots) {
-            screenshotURLs = shots.compactMap { $0.imageURL }
-        } else {
-            screenshotURLs = []
+        guard let bundleID = c.flexibleString(forKey: .bundleIdentifier)
+            ?? c.flexibleString(forKey: .bundleID)
+            ?? c.flexibleString(forKey: .bundleId) else {
+            throw SkipEntry.unusable
         }
+        bundleIdentifier = bundleID
+        name = c.flexibleString(forKey: .name) ?? bundleID
+        developerName = c.flexibleString(forKey: .developerName)
+        subtitle = c.flexibleString(forKey: .subtitle)
+        localizedDescription = c.flexibleString(forKey: .localizedDescription)
+            ?? c.flexibleString(forKey: .versionDescription)
+        iconURL = c.flexibleString(forKey: .iconURL) ?? c.flexibleString(forKey: .iconUrl)
+        tintColor = normalizedTint(c.flexibleString(forKey: .tintColor))
+        category = c.flexibleString(forKey: .category)
+            ?? (try? c.decodeIfPresent(LossyArray<FlexibleString>.self, forKey: .categories))??.elements.first?.value?.nonEmpty
+
+        var decodedVersions: [AltVersion] = []
+        if let lossy = try? c.decodeIfPresent(LossyArray<AltVersion>.self, forKey: .versions) {
+            decodedVersions = lossy.elements
+        } else if let single = try? c.decodeIfPresent(AltVersion.self, forKey: .versions) {
+            decodedVersions = [single]
+        }
+        if decodedVersions.isEmpty,
+           let legacyVersion = c.flexibleString(forKey: .version),
+           let legacyURL = c.flexibleString(forKey: .downloadURL) ?? c.flexibleString(forKey: .downloadUrl) {
+            decodedVersions = [AltVersion(
+                version: legacyVersion,
+                buildVersion: c.flexibleString(forKey: .buildVersion),
+                date: normalizedDate(c.flexibleString(forKey: .versionDate) ?? c.flexibleString(forKey: .date)),
+                downloadURL: legacyURL,
+                size: c.flexibleInt64(forKey: .size),
+                localizedDescription: c.flexibleString(forKey: .versionDescription),
+                minOSVersion: c.flexibleString(forKey: .minOSVersion)
+            )]
+        }
+        versions = decodedVersions
+
+        screenshotURLs = Self.decodeScreenshots(c, key: .screenshotURLs)
+            ?? Self.decodeScreenshots(c, key: .screenshots)
+            ?? []
     }
 
     private struct ScreenshotObject: Decodable {
         var imageURL: String?
+        var url: String?
+
+        private enum CodingKeys: String, CodingKey { case imageURL, url }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            imageURL = c.flexibleString(forKey: .imageURL)
+            url = c.flexibleString(forKey: .url)
+        }
+    }
+
+    private static func decodeScreenshots(_ c: KeyedDecodingContainer<CodingKeys>, key: CodingKeys) -> [String]? {
+        guard c.contains(key) else { return nil }
+        if let strings = try? c.decodeIfPresent(LossyArray<FlexibleString>.self, forKey: key) {
+            let urls = strings.elements.compactMap { $0.value?.nonEmpty }
+            if !urls.isEmpty { return urls }
+        }
+        if let objects = try? c.decodeIfPresent(LossyArray<ScreenshotObject>.self, forKey: key) {
+            let urls = objects.elements.compactMap { $0.imageURL ?? $0.url }
+            if !urls.isEmpty { return urls }
+        }
+        if let single = c.flexibleString(forKey: key) {
+            return [single]
+        }
+        return nil
     }
 }
 
@@ -72,6 +278,118 @@ struct AltVersion: Decodable, Sendable, Identifiable {
     var parsedDate: Date? {
         guard let date else { return nil }
         return SourceBoxDate.parse(date)
+    }
+
+    init(version: String, buildVersion: String?, date: String?, downloadURL: String,
+         size: Int64?, localizedDescription: String?, minOSVersion: String?) {
+        self.version = version
+        self.buildVersion = buildVersion
+        self.date = date
+        self.downloadURL = downloadURL
+        self.size = size
+        self.localizedDescription = localizedDescription
+        self.minOSVersion = minOSVersion
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, buildVersion, date, downloadURL, downloadUrl, size
+        case localizedDescription, versionDescription, minOSVersion
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let versionValue = c.flexibleString(forKey: .version),
+              let urlValue = c.flexibleString(forKey: .downloadURL) ?? c.flexibleString(forKey: .downloadUrl) else {
+            throw SkipEntry.unusable
+        }
+        version = versionValue
+        downloadURL = urlValue
+        buildVersion = c.flexibleString(forKey: .buildVersion)
+        date = normalizedDate(c.flexibleString(forKey: .date))
+        size = c.flexibleInt64(forKey: .size)
+        localizedDescription = c.flexibleString(forKey: .localizedDescription)
+            ?? c.flexibleString(forKey: .versionDescription)
+        minOSVersion = c.flexibleString(forKey: .minOSVersion)
+    }
+}
+
+// MARK: - Source parsing (format classification + tolerant decode)
+
+enum SourceParseError: Error {
+    case empty
+    case webpage
+    case aptRepo
+    case notAltSource
+    case noApps
+
+    var userMessage: String {
+        switch self {
+        case .empty:
+            return "源返回了空内容"
+        case .webpage:
+            return "该地址返回的是网页，不是源数据。请填写 AltSource 的 JSON 地址（通常以 .json 结尾）"
+        case .aptRepo:
+            return "这是 Cydia/Sileo 源格式，盒子只支持 AltStore/SideStore 的 JSON 源"
+        case .notAltSource:
+            return "该地址不是 AltSource 源格式"
+        case .noApps:
+            return "源里没有可识别的软件条目"
+        }
+    }
+}
+
+enum SourceParser {
+    /// Parses source data of any AltSource flavour. Classifies non-AltSource
+    /// payloads (web pages, Cydia/Sileo apt repos) into specific errors.
+    static func parse(_ data: Data, fallbackName: String? = nil) throws -> AltSource {
+        var bytes = data
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
+            bytes = Data(bytes.dropFirst(3))
+        }
+        guard !bytes.isEmpty else { throw SourceParseError.empty }
+
+        let head = String(decoding: bytes.prefix(4096), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if head.hasPrefix("<") {
+            throw SourceParseError.webpage
+        }
+
+        guard let object = try? JSONSerialization.jsonObject(with: bytes) else {
+            let full = String(decoding: bytes, as: UTF8.self)
+            if full.contains("Package:") && full.contains("Filename:") {
+                throw SourceParseError.aptRepo
+            }
+            throw SourceParseError.notAltSource
+        }
+
+        let decoder = JSONDecoder()
+        if object is [Any] {
+            guard let lossy = try? decoder.decode(LossyArray<AltApp>.self, from: bytes),
+                  !lossy.elements.isEmpty else {
+                throw SourceParseError.noApps
+            }
+            return AltSource(name: fallbackName ?? "未命名源", apps: lossy.elements, skippedApps: lossy.skipped)
+        }
+
+        guard let dict = object as? [String: Any] else {
+            throw SourceParseError.notAltSource
+        }
+        var payload = bytes
+        if dict["apps"] == nil {
+            if let inner = dict["source"] as? [String: Any], inner["apps"] != nil,
+               let innerData = try? JSONSerialization.data(withJSONObject: inner) {
+                payload = innerData
+            } else {
+                throw SourceParseError.notAltSource
+            }
+        }
+        guard let source = try? decoder.decode(AltSource.self, from: payload) else {
+            throw SourceParseError.notAltSource
+        }
+        guard !source.apps.isEmpty else {
+            throw SourceParseError.noApps
+        }
+        return source
     }
 }
 

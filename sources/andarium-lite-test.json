@@ -17,6 +17,15 @@
       "versions": [
         {
           "version": "1.3",
+          "buildVersion": "22",
+          "date": "2026-12-18T21:28:38Z",
+          "localizedDescription": "更新时间：2026-12-19 05:28\n\n更新\n- 精简版 v2：系统镜像极简化，首次下载约 780MB（v1 约 1.1GB）\n- 首次启动可选择精简版或全量版系统镜像；已有镜像的老安装自动沿用，不重复下载\n- 设置中可切换系统镜像，数据保留\n- 32 位（armeabi-v7a）应用照常支持\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-2/Andarium-Lite-1.3-22-slim.ipa",
+          "size": 188660374,
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "1.3",
           "buildVersion": "21",
           "date": "2026-12-18T02:09:19Z",
           "localizedDescription": "更新时间：2026-12-18 10:09\n\n更新\n- 精简版 v1：IPA 不带系统镜像，首次启动自动下载安卓系统镜像并校验，下载完成后重新打开应用即可启动安卓\n- 下载界面与系统镜像文案中文\n\n说明\n- 基于 Andarium 1.3，系统镜像为上游预构建原样文件，未改动\n- 需要 iOS 26 及以上、A14 及以上；首次下载约 1GB",

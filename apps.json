@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.7",
+          "buildVersion": "8",
+          "date": "2026-12-18T14:38:51Z",
+          "localizedDescription": "更新时间：2026-12-18 22:32\n更新：源管理点「编辑」进入排序模式，拖动手柄调整源顺序，点「完成」保存；软件聚合默认顺序跟随源顺序\n更新：过滤垃圾条目（推广广告、占位测试、无下载链接、零大小、无版本、重复刷屏），源卡片显示已过滤数量，源详情可切换显示已过滤\n优化：同软件多源时优先靠前源的条目",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 668751,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.6",
           "buildVersion": "7",
           "date": "2026-12-18T14:25:45Z",
@@ -153,11 +162,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.6",
-      "versionDate": "2026-12-18T14:25:45Z",
-      "versionDescription": "更新时间：2026-12-18 22:18\n\n更新：\n- 新增链接下载：粘贴 IPA 直链、altstore:// 链接或从文件打开 IPA 即可下载安装，剪贴板有链接时自动提示\n- 新增批量导入源：粘贴含多个源链接的文字，一次识别全部并逐条显示结果\n- 盒子可更新自己：下载后交给 zContainer 关闭旧版、替换并自动重开\n\n修复：\n- 切换默认/最新排序时卡死、闪退（大源目录）\n- 从后台切回盒子黑屏\n- 闪退后源名称变域名、数量消失、转圈不停\n\n优化：\n- 排序切换即时完成，大目录整理不再卡界面\n- 源列表打开即显示缓存名称与数量",
+      "version": "1.0.7",
+      "versionDate": "2026-12-18T14:38:51Z",
+      "versionDescription": "更新时间：2026-12-18 22:32\n更新：源管理点「编辑」进入排序模式，拖动手柄调整源顺序，点「完成」保存；软件聚合默认顺序跟随源顺序\n更新：过滤垃圾条目（推广广告、占位测试、无下载链接、零大小、无版本、重复刷屏），源卡片显示已过滤数量，源详情可切换显示已过滤\n优化：同软件多源时优先靠前源的条目",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 650079,
+      "size": 668751,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

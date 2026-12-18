@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.14",
+          "buildVersion": "18",
+          "date": "2026-12-18T20:03:38Z",
+          "localizedDescription": "更新时间：2026-12-19 04:05\n\n修复\n- 安装中胶囊填充不再每秒往回缩：改从左到右连续推进，先快后慢逼近上限，安装完成前不假装到 100%",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 893083,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.13",
           "buildVersion": "17",
           "date": "2026-12-18T19:50:53Z",
@@ -225,11 +234,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.13",
-      "versionDate": "2026-12-18T19:50:53Z",
-      "versionDescription": "更新时间：2026-12-19 03:43\n\n修复\n- 下载完成后胶囊不再消失：安装阶段显示安装中…与已用时，大软件安装过程全程可见\n- 安装成功自动翻为已安装；安装失败显示安装失败与原因，点按可直接重新发送安装\n- 下载页同步显示安装中…用时与安装失败状态\n- 已安装扫描改后台执行且无变化不刷新界面，修复两万以上软件时切页与刷新卡顿",
+      "version": "1.0.14",
+      "versionDate": "2026-12-18T20:03:38Z",
+      "versionDescription": "更新时间：2026-12-19 04:05\n\n修复\n- 安装中胶囊填充不再每秒往回缩：改从左到右连续推进，先快后慢逼近上限，安装完成前不假装到 100%",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 891950,
+      "size": 893083,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

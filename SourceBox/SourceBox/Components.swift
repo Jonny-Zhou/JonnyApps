@@ -433,6 +433,19 @@ struct StatePillButton: View {
                     fillCapsule(progress: progress)
                 } else if case .paused(let progress) = state {
                     pausedCapsule(progress: progress)
+                } else if case .installing(let since) = state {
+                    installingCapsule(since: since)
+                } else if case .installFailed = state {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(state.buttonTitle)
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color.red.opacity(0.14), in: Capsule())
                 } else if case .locked = state {
                     HStack(spacing: 4) {
                         Image(systemName: "lock.fill")
@@ -487,6 +500,27 @@ struct StatePillButton: View {
             width: 76,
             height: 30
         )
+    }
+
+    /// Install-phase capsule: the host reports no install %, so this
+    /// is an indeterminate sweep with the elapsed time — the capsule
+    /// stays up from download-complete until the host result flips
+    /// it to 已安装 or 安装失败. Ticks once a second via TimelineView
+    /// (no engine republishing needed).
+    private func installingCapsule(since: Date) -> some View {
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            let elapsed = max(0, context.date.timeIntervalSince(since))
+            // Indeterminate sweep: fill oscillates so the capsule
+            // visibly lives without pretending to know a %.
+            let phase = (elapsed.truncatingRemainder(dividingBy: 2.4)) / 2.4
+            let sweep = 0.25 + 0.5 * (phase < 0.5 ? phase * 2 : (1 - phase) * 2)
+            ProgressCapsuleView(
+                progress: sweep,
+                text: "安装中… \(Format.elapsed(elapsed))",
+                width: 118,
+                height: 30
+            )
+        }
     }
 
     /// Download capsule with a liquid fill rising left→right with progress.

@@ -29,6 +29,10 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     var errorMessage: String?
     var dispatchState: DispatchState
     var dispatchMessage: String?
+    /// When the current install dispatch started; drives the
+    /// 安装中… elapsed readout. Optional so jobs saved by older
+    /// builds still decode.
+    var dispatchStartedAt: Date?
     var zeusRequestID: UUID?
     var createdAt: Date
     var finishedAt: Date?
@@ -759,6 +763,9 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     func updateDispatch(_ jobID: UUID, state: DispatchState, message: String?, zeusRequestID: UUID? = nil) {
         update(jobID) {
+            if state == .dispatching, $0.dispatchState != .dispatching, $0.dispatchState != .waitingResult {
+                $0.dispatchStartedAt = Date()
+            }
             $0.dispatchState = state
             $0.dispatchMessage = message
             if let zeusRequestID { $0.zeusRequestID = zeusRequestID }
@@ -810,6 +817,35 @@ final class DownloadEngine: NSObject, ObservableObject {
             return exact
         }
         return active.first
+    }
+
+    /// A finished download whose install is in flight at the host.
+    /// The catalog capsule keys off this so it stays up as 安装中…
+    /// instead of falling back to 安装/更新 the moment bytes land.
+    func installingJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
+        let installing = jobs.filter {
+            $0.bundleIdentifier == bundleID
+                && $0.state == .completed
+                && ($0.dispatchState == .dispatching || $0.dispatchState == .waitingResult)
+        }
+        if let version, let exact = installing.first(where: { $0.version == version }) {
+            return exact
+        }
+        return installing.first
+    }
+
+    /// The most recent finished download whose install failed; its
+    /// message is the visible failure reason and a tap retries it.
+    func failedInstallJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
+        let failed = jobs.filter {
+            $0.bundleIdentifier == bundleID
+                && $0.state == .completed
+                && $0.dispatchState == .failed
+        }
+        if let version, let exact = failed.first(where: { $0.version == version }) {
+            return exact
+        }
+        return failed.max { ($0.dispatchStartedAt ?? $0.createdAt) < ($1.dispatchStartedAt ?? $1.createdAt) }
     }
 
     func downloadedBytes(_ job: DownloadJob) -> Int64 {

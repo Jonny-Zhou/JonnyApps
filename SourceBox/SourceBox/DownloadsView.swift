@@ -443,21 +443,34 @@ struct DownloadsView: View {
     }
 
     private func dispatchBadge(_ job: DownloadJob) -> some View {
+        // Installing: live elapsed readout (host reports no %).
+        if job.dispatchState == .dispatching || job.dispatchState == .waitingResult {
+            let since = job.dispatchStartedAt ?? job.finishedAt ?? job.createdAt
+            return AnyView(TimelineView(.periodic(from: since, by: 1)) { context in
+                let elapsed = max(0, context.date.timeIntervalSince(since))
+                Text(job.selfUpdate ? "宿主更新中… \(Format.elapsed(elapsed))" : "安装中… \(Format.elapsed(elapsed))")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.orange)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.13), in: Capsule())
+            })
+        }
         let (text, color): (String, Color) = {
             switch job.dispatchState {
             case .succeeded: return ("已安装", .green)
             case .waitingResult: return (job.selfUpdate ? "等待宿主更新" : "等待确认", .orange)
             case .dispatching: return ("发送中", .orange)
-            case .failed: return ("发送失败", .red)
+            case .failed: return ("安装失败", .red)
             case .notDispatched: return ("待发送", .secondary)
             }
         }()
-        return Text(text)
+        return AnyView(Text(text)
             .font(.caption.weight(.semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(color.opacity(0.13), in: Capsule())
+            .background(color.opacity(0.13), in: Capsule()))
     }
 
     private func smallButton(_ title: String, action: @escaping () -> Void) -> some View {

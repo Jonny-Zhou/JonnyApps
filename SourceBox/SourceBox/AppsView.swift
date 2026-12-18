@@ -203,6 +203,11 @@ struct EntryActionButton: View {
             }
             if entry.groupLocked {
                 showUnlock = true
+            } else if case .installFailed = store.installState(for: entry, downloads: downloads),
+                      let job = failedJob {
+                // Retry: re-send the already-downloaded IPA to the
+                // host instead of downloading it again.
+                Task { await DispatchCoordinator.shared.dispatch(job: job, store: store, downloads: downloads) }
             } else {
                 let target = entry.bestEntry
                 if let latest = target.latest {
@@ -217,6 +222,16 @@ struct EntryActionButton: View {
         }
     }
 
+    private var failedJob: DownloadJob? {
+        for member in entry.groupMembers {
+            guard let latest = member.latest,
+                  let job = downloads.failedInstallJob(forBundleID: member.app.bundleIdentifier, version: latest.version),
+                  job.version == latest.version else { continue }
+            return job
+        }
+        return nil
+    }
+
     private var currentSpeed: Double {
         for member in entry.groupMembers {
             if let job = downloads.activeJob(forBundleID: member.app.bundleIdentifier, version: member.latest?.version) {
@@ -228,6 +243,8 @@ struct EntryActionButton: View {
 }
 
 struct CatalogRow: View {
+    @EnvironmentObject private var store: SourceStore
+    @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
 
@@ -242,6 +259,12 @@ struct CatalogRow: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if case .installFailed(let message) = store.installState(for: entry, downloads: downloads) {
+                    Text(message)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                }
             }
             Spacer()
             EntryActionButton(entry: entry)
@@ -267,6 +290,8 @@ struct CatalogRow: View {
 }
 
 struct CatalogGridCell: View {
+    @EnvironmentObject private var store: SourceStore
+    @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
 
@@ -281,6 +306,13 @@ struct CatalogGridCell: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if case .installFailed(let message) = store.installState(for: entry, downloads: downloads) {
+                    Text(message)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
             }
             EntryActionButton(entry: entry)
         }

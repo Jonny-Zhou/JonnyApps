@@ -1185,6 +1185,15 @@ enum AppInstallState: Equatable {
     case downloading(progress: Double)
     case paused(progress: Double)
     case queued
+    /// Download finished; the host is installing. The capsule must
+    /// stay up through this phase (large apps take a while) instead
+    /// of vanishing back to 安装/更新. `since` drives the elapsed
+    /// readout; the host reports no install %, so the capsule is
+    /// indeterminate.
+    case installing(since: Date)
+    /// Install finished with an error: stays visible with the reason
+    /// until the user retries (tap re-sends the install).
+    case installFailed(message: String)
     case locked
 
     var buttonTitle: String {
@@ -1196,13 +1205,15 @@ enum AppInstallState: Equatable {
         case .downloading: return "下载中"
         case .paused: return "已暂停"
         case .queued: return "等待中"
+        case .installing: return "安装中…"
+        case .installFailed: return "安装失败"
         case .locked: return "需解锁"
         }
     }
 
     var isActionable: Bool {
         switch self {
-        case .notInstalled, .updateAvailable, .locked, .preparing, .downloading, .paused, .queued: return true
+        case .notInstalled, .updateAvailable, .locked, .preparing, .downloading, .paused, .queued, .installFailed: return true
         default: return false
         }
     }
@@ -1276,6 +1287,13 @@ enum Format {
     static func downloadedBytes(_ value: Int64) -> String {
         guard value > 0 else { return "0 KB" }
         return ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+    }
+
+    /// Elapsed install time: 12s under a minute, then 1m05s.
+    static func elapsed(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        if total < 60 { return "\(total)s" }
+        return String(format: "%dm%02ds", total / 60, total % 60)
     }
 
     static func speed(_ bytesPerSecond: Double) -> String {

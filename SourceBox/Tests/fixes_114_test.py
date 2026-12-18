@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""SourceBox 1.0.13 regression tests: install-phase capsule.
+
+Bug: after download completed, activeJob no longer matched the job
+(state .completed), so installState fell through to 安装/更新 and the
+capsule vanished for the whole host-install phase.
+
+Fix model:
+- installing job (completed + dispatching/waitingResult) -> 安装中… elapsed
+- failed job (completed + dispatch failed, exact version, not
+  installed at that version) -> 安装失败 + reason, tap retries dispatch
+- installed at catalog version wins over stale failure
+- dispatchStartedAt resets only on a fresh dispatching transition
+"""
+import sys
+
+def install_state(jobs, installed_version, latest_version):
+    """Mirror of SourceStore.installState precedence (transfer omitted)."""
+    for j in jobs:
+        if j["state"] == "completed" and j["dispatch"] in ("dispatching", "waitingResult"):
+            return ("installing", j["startedAt"])
+    if installed_version == latest_version:
+        return ("installed",)
+    for j in jobs:
+        if j["state"] == "completed" and j["dispatch"] == "failed" and j["version"] == latest_version:
+            return ("installFailed", j["message"])
+    if installed_version:
+        return ("updateAvailable", installed_version)
+    return ("notInstalled",)
+
+def elapsed(s):
+    total = int(s)
+    return f"{total}s" if total < 60 else f"{total//60}m{total%60:02d}s"
+
+def next_started_at(prev_dispatch, new_state, current):
+    if new_state == "dispatching" and prev_dispatch not in ("dispatching", "waitingResult"):
+        return "NOW"
+    return current
+
+tests = []
+
+def check(name, cond):
+    tests.append((name, cond))
+    print(("PASS " if cond else "FAIL ") + name)
+
+# 1. installing keeps capsule
+s = install_state([{"state": "completed", "dispatch": "waitingResult", "version": "2.0", "startedAt": 100}], None, "2.0")
+check("installing during waitingResult", s == ("installing", 100))
+
+# 2. dispatching too
+s = install_state([{"state": "completed", "dispatch": "dispatching", "version": "2.0", "startedAt": 5}], "1.0", "2.0")
+check("installing during dispatching (update)", s[0] == "installing")
+
+# 3. success flip: installed at version wins
+s = install_state([{"state": "completed", "dispatch": "failed", "version": "2.0", "message": "x"}], "2.0", "2.0")
+check("installed wins over stale failure", s == ("installed",))
+
+# 4. failure visible with reason
+s = install_state([{"state": "completed", "dispatch": "failed", "version": "2.0", "message": "签名失败"}], "1.0", "2.0")
+check("failure with reason over updateAvailable", s == ("installFailed", "签名失败"))
+
+# 5. failure for older version does not mask newer update
+s = install_state([{"state": "completed", "dispatch": "failed", "version": "1.5", "message": "x"}], "1.0", "2.0")
+check("stale-version failure ignored", s == ("updateAvailable", "1.0"))
+
+# 6. elapsed formatting
+check("elapsed 12s", elapsed(12) == "12s")
+check("elapsed 1m05s", elapsed(65) == "1m05s")
+check("elapsed 10m00s", elapsed(600) == "10m00s")
+
+# 7. startedAt reset rules
+check("fresh dispatch resets", next_started_at("failed", "dispatching", "OLD") == "NOW")
+check("waiting->dispatching keeps", next_started_at("waitingResult", "dispatching", "OLD") == "OLD")
+check("dispatching->waiting keeps", next_started_at("dispatching", "waitingResult", "OLD") == "OLD")
+
+failed = [n for n, c in tests if not c]
+print(f"\nfixes_114: {len(tests)-len(failed)}/{len(tests)} passed")
+sys.exit(1 if failed else 0)

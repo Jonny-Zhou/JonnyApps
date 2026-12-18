@@ -1046,7 +1046,29 @@ final class SourceStore: ObservableObject {
                 }
             }
         }
+        // Install phase: download done, host still installing. The
+        // capsule stays up as 安装中… (elapsed) until the host
+        // result lands — it used to fall through to 安装/更新 here.
+        for member in members {
+            if let job = downloads.installingJob(forBundleID: member.app.bundleIdentifier, version: member.latest?.version) {
+                return .installing(since: job.dispatchStartedAt ?? job.finishedAt ?? job.createdAt)
+            }
+        }
         if entry.groupLocked { return .locked }
+        // An installed copy at the catalog version wins over any
+        // stale failure record for that same version (success flip).
+        let installedAtLatest = members.contains { member in
+            guard let record = installed[member.app.bundleIdentifier], let latest = member.latest else { return false }
+            return record.version == latest.version
+        }
+        if !installedAtLatest {
+            for member in members {
+                guard let latest = member.latest,
+                      let job = downloads.failedInstallJob(forBundleID: member.app.bundleIdentifier, version: latest.version),
+                      job.version == latest.version else { continue }
+                return .installFailed(message: job.dispatchMessage ?? "安装失败，可点按重试")
+            }
+        }
         guard let installedApp = members.compactMap({ installed[$0.app.bundleIdentifier] }).first else {
             return .notInstalled
         }

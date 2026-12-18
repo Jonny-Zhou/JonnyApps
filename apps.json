@@ -385,25 +385,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.2",
-      "versionDate": "2026-12-17T21:32:01Z",
-      "versionDescription": "更新时间：2026-12-18 05:32\n\n更新：\n- 壁纸支持 LivePhoto 和视频，可选分辨率与帧率\n- SideStore 完整中文\n- SideStore 首次启动启用宿主注入，可自刷新\n- SideStore 配对与 UDID 自动获取修复\n\n修复：\n- 设置页底部黑条与悬浮按钮移除\n\n优化：\n- 图标适配深色模式\n- 移除内置小组件\n- 红绿灯自动隐藏\n- 开发者选项默认开启向 ZC 加载模块与启动忽略 JIT",
+      "version": "2.0.0.3",
+      "versionDate": "2026-12-18T04:36:39Z",
+      "versionDescription": "更新时间：2026-12-18 12:36\n\n更新：\n- SideStore 配对与 UDID 获取修复，无线配对切换到设置不断开\n- SideStore 恢复原版英文，Anisette 服务器页新增连接状态\n- 快捷栏 5 秒自动收起，长按图标直接关闭，新增主页按钮与透明度调节\n- 屏幕悬浮按钮 5 秒自动隐藏，点按回桌面，长按关闭全部应用\n- 链接安装进度改到桌面图标，点按图标取消下载\n\n修复：\n- 设置页白框与右上角悬浮按钮移除\n- 图标浅色与深色恢复，变身黑闪消除\n- 窗口左上角重复的小红绿灯移除\n- 新应用默认开启文件导入与本地通知修复\n\n优化：\n- 底部上滑先唤出主屏幕指示条，避免误退",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-18 05:32\n\n更新：\n- 壁纸支持 LivePhoto 和视频，可选分辨率与帧率\n- SideStore 完整中文\n- SideStore 首次启动启用宿主注入，可自刷新\n- SideStore 配对与 UDID 自动获取修复\n\n修复：\n- 设置页底部黑条与悬浮按钮移除\n\n优化：\n- 图标适配深色模式\n- 移除内置小组件\n- 红绿灯自动隐藏\n- 开发者选项默认开启向 ZC 加载模块与启动忽略 JIT",
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png",
+      "localizedDescription": "更新时间：2026-12-18 12:36\n\n更新：\n- SideStore 配对与 UDID 获取修复，无线配对切换到设置不断开\n- SideStore 恢复原版英文，Anisette 服务器页新增连接状态\n- 快捷栏 5 秒自动收起，长按图标直接关闭，新增主页按钮与透明度调节\n- 屏幕悬浮按钮 5 秒自动隐藏，点按回桌面，长按关闭全部应用\n- 链接安装进度改到桌面图标，点按图标取消下载\n\n修复：\n- 设置页白框与右上角悬浮按钮移除\n- 图标浅色与深色恢复，变身黑闪消除\n- 窗口左上角重复的小红绿灯移除\n- 新应用默认开启文件导入与本地通知修复\n\n优化：\n- 底部上滑先唤出主屏幕指示条，避免误退",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 7800738,
+      "size": 10865555,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.2",
-          "date": "2026-12-17T21:32:01Z",
-          "localizedDescription": "更新时间：2026-12-18 05:32\n\n更新：\n- 壁纸支持 LivePhoto 和视频，可选分辨率与帧率\n- SideStore 完整中文\n- SideStore 首次启动启用宿主注入，可自刷新\n- SideStore 配对与 UDID 自动获取修复\n\n修复：\n- 设置页底部黑条与悬浮按钮移除\n\n优化：\n- 图标适配深色模式\n- 移除内置小组件\n- 红绿灯自动隐藏\n- 开发者选项默认开启向 ZC 加载模块与启动忽略 JIT",
+          "version": "2.0.0.3",
+          "date": "2026-12-18T04:36:39Z",
+          "localizedDescription": "更新时间：2026-12-18 12:36\n\n更新：\n- SideStore 配对与 UDID 获取修复，无线配对切换到设置不断开\n- SideStore 恢复原版英文，Anisette 服务器页新增连接状态\n- 快捷栏 5 秒自动收起，长按图标直接关闭，新增主页按钮与透明度调节\n- 屏幕悬浮按钮 5 秒自动隐藏，点按回桌面，长按关闭全部应用\n- 链接安装进度改到桌面图标，点按图标取消下载\n\n修复：\n- 设置页白框与右上角悬浮按钮移除\n- 图标浅色与深色恢复，变身黑闪消除\n- 窗口左上角重复的小红绿灯移除\n- 新应用默认开启文件导入与本地通知修复\n\n优化：\n- 底部上滑先唤出主屏幕指示条，避免误退",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 7800738,
+          "size": 10865555,
           "minOSVersion": "17.0"
         }
       ],
@@ -412,11 +412,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.2",
-              "date": "2026-12-17T21:32:01Z",
-              "localizedDescription": "更新时间：2026-12-18 05:32\n\n更新：\n- 壁纸支持 LivePhoto 和视频，可选分辨率与帧率\n- SideStore 完整中文\n- SideStore 首次启动启用宿主注入，可自刷新\n- SideStore 配对与 UDID 自动获取修复\n\n修复：\n- 设置页底部黑条与悬浮按钮移除\n\n优化：\n- 图标适配深色模式\n- 移除内置小组件\n- 红绿灯自动隐藏\n- 开发者选项默认开启向 ZC 加载模块与启动忽略 JIT",
+              "version": "2.0.0.3",
+              "date": "2026-12-18T04:36:39Z",
+              "localizedDescription": "更新时间：2026-12-18 12:36\n\n更新：\n- SideStore 配对与 UDID 获取修复，无线配对切换到设置不断开\n- SideStore 恢复原版英文，Anisette 服务器页新增连接状态\n- 快捷栏 5 秒自动收起，长按图标直接关闭，新增主页按钮与透明度调节\n- 屏幕悬浮按钮 5 秒自动隐藏，点按回桌面，长按关闭全部应用\n- 链接安装进度改到桌面图标，点按图标取消下载\n\n修复：\n- 设置页白框与右上角悬浮按钮移除\n- 图标浅色与深色恢复，变身黑闪消除\n- 窗口左上角重复的小红绿灯移除\n- 新应用默认开启文件导入与本地通知修复\n\n优化：\n- 底部上滑先唤出主屏幕指示条，避免误退",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 7800738,
+              "size": 10865555,
               "minOSVersion": "17.0"
             }
           ]

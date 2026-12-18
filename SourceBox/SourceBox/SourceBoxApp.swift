@@ -1,7 +1,19 @@
 import SwiftUI
+import UIKit
+
+/// Receives background URLSession relaunch events so download completion
+/// handling runs even when the system wakes the app for finished transfers.
+final class SourceBoxAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        DownloadEngine.backgroundCompletionHandler = completionHandler
+    }
+}
 
 @main
 struct SourceBoxApp: App {
+    @UIApplicationDelegateAdaptor(SourceBoxAppDelegate.self) private var appDelegate
     @StateObject private var store = SourceStore()
     @StateObject private var downloads = DownloadEngine()
     @Environment(\.scenePhase) private var scenePhase

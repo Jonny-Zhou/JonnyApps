@@ -3,19 +3,22 @@ import SwiftUI
 struct AppsView: View {
     @EnvironmentObject private var store: SourceStore
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
+    @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
     @State private var searchText = ""
     @State private var selectedSourceID: UUID?
     @State private var revealLimit = 240
 
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
+    private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
 
     private var filtered: [CatalogApp] {
         let query = searchText.lowercased()
-        return store.catalog.filter { entry in
+        let base = store.catalog.filter { entry in
             if let selectedSourceID, entry.sourceID != selectedSourceID { return false }
             if query.isEmpty { return true }
             return entry.searchText.contains(query)
         }
+        return sort.sorted(base)
     }
 
     var body: some View {
@@ -26,6 +29,7 @@ struct AppsView: View {
                         Text("软件")
                             .font(.system(size: 38, weight: .bold))
                         Spacer()
+                        SortToggleButton()
                         LayoutToggleButton()
                     }
                     .padding(.top, 6)
@@ -34,14 +38,14 @@ struct AppsView: View {
                     if filtered.isEmpty {
                         EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试")
                     } else if layout == .banner {
-                        LazyVStack(spacing: 12) {
+                        LazyVStack(spacing: 10) {
                             ForEach(filtered.prefix(revealLimit)) { entry in
                                 CatalogRow(entry: entry)
                             }
                             revealSentinel
                         }
                     } else {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                             ForEach(filtered.prefix(revealLimit)) { entry in
                                 CatalogGridCell(entry: entry)
                             }
@@ -128,18 +132,31 @@ struct EntryActionButton: View {
     @State private var showUnlock = false
 
     var body: some View {
-        StatePillButton(state: store.installState(for: entry, downloads: downloads)) {
-            if entry.locked {
+        StatePillButton(state: store.installState(for: entry, downloads: downloads), speed: currentSpeed) {
+            if entry.groupLocked {
                 showUnlock = true
-            } else if let latest = entry.latest {
-                downloads.enqueue(app: entry, version: latest)
+            } else {
+                let target = entry.bestEntry
+                if let latest = target.latest {
+                    downloads.enqueue(app: target, version: latest)
+                }
             }
         }
         .sheet(isPresented: $showUnlock) {
-            if let record = store.records.first(where: { $0.id == entry.sourceID }) {
+            if let record = store.records.first(where: { $0.id == entry.bestEntry.sourceID }) {
                 UnlockSheet(record: record)
             }
         }
+    }
+
+    private var currentSpeed: Double {
+        for member in entry.groupMembers {
+            if let latest = member.latest,
+               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version) {
+                return downloads.speeds[job.id] ?? 0
+            }
+        }
+        return 0
     }
 }
 
@@ -148,21 +165,21 @@ struct CatalogRow: View {
     @State private var showDetail = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 56)
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 10) {
+            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 50, cornerRadius: 12)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(entry.app.name)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer()
             EntryActionButton(entry: entry)
         }
-        .padding(12)
+        .padding(10)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
@@ -172,8 +189,13 @@ struct CatalogRow: View {
     }
 
     private var subtitle: String {
-        guard let latest = entry.latest else { return entry.sourceName }
-        return "\(latest.version) · \(Format.bytes(latest.size))"
+        let best = entry.bestEntry
+        guard let latest = best.latest else { return entry.sourceName }
+        var text = "\(latest.version) · \(Format.bytes(latest.size))"
+        if entry.alternates.count > 0 {
+            text += " · \(entry.alternates.count + 1) 个源"
+        }
+        return text
     }
 }
 
@@ -182,21 +204,21 @@ struct CatalogGridCell: View {
     @State private var showDetail = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 64, cornerRadius: 16)
-            VStack(spacing: 2) {
+        VStack(spacing: 6) {
+            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 48, cornerRadius: 12)
+            VStack(spacing: 1) {
                 Text(entry.app.name)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             EntryActionButton(entry: entry)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
+        .padding(.vertical, 10)
         .padding(.horizontal, 8)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -207,8 +229,13 @@ struct CatalogGridCell: View {
     }
 
     private var subtitle: String {
-        guard let latest = entry.latest else { return entry.sourceName }
-        return "\(latest.version) · \(Format.bytes(latest.size))"
+        let best = entry.bestEntry
+        guard let latest = best.latest else { return entry.sourceName }
+        var text = "\(latest.version) · \(Format.bytes(latest.size))"
+        if entry.alternates.count > 0 {
+            text += " · \(entry.alternates.count + 1) 个源"
+        }
+        return text
     }
 }
 
@@ -217,25 +244,38 @@ struct AppDetailView: View {
     @EnvironmentObject private var downloads: DownloadEngine
     @Environment(\.dismiss) private var dismiss
     var entry: CatalogApp
+    @State private var selectedMemberID: String?
+
+    /// Member chosen in the source picker (defaults to the best entry).
+    private var selected: CatalogApp {
+        if let selectedMemberID,
+           let match = entry.groupMembers.first(where: { $0.id == selectedMemberID }) {
+            return match
+        }
+        return entry.bestEntry
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                    if entry.locked {
+                    if entry.groupLocked {
                         lockedBanner
                     }
-                    if !entry.app.screenshotURLs.isEmpty {
+                    if entry.alternates.count > 0 {
+                        sourcePicker
+                    }
+                    if !selected.app.screenshotURLs.isEmpty {
                         screenshots
                     }
-                    if let description = entry.app.localizedDescription, !description.isEmpty {
+                    if let description = selected.app.localizedDescription, !description.isEmpty {
                         section(title: "简介") {
                             Text(description)
                                 .font(.body)
                         }
                     }
-                    if let latest = entry.latest, let notes = latest.localizedDescription, !notes.isEmpty {
+                    if let latest = selected.latest, let notes = latest.localizedDescription, !notes.isEmpty {
                         section(title: "更新说明") {
                             Text(notes)
                                 .font(.body)
@@ -243,7 +283,7 @@ struct AppDetailView: View {
                     }
                     section(title: "版本历史") {
                         VStack(spacing: 10) {
-                            ForEach(entry.app.versions) { version in
+                            ForEach(selected.app.versions) { version in
                                 versionRow(version)
                             }
                         }
@@ -264,24 +304,67 @@ struct AppDetailView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 84, cornerRadius: 20)
+            AppIconView(iconURL: selected.app.iconURL, name: selected.app.name, tint: selected.app.tintColor ?? selected.sourceTint, size: 84, cornerRadius: 20)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.app.name)
+                Text(selected.app.name)
                     .font(.title2.bold())
-                if let developer = entry.app.developerName {
+                if let developer = selected.app.developerName {
                     Text(developer)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                if let latest = entry.latest {
+                if let latest = selected.latest {
                     Text("\(latest.version) · \(Format.bytes(latest.size))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }
             Spacer()
-            EntryActionButton(entry: entry)
+            EntryActionButton(entry: selected)
         }
+    }
+
+    /// Same app from several sources: pick which source to download from.
+    private var sourcePicker: some View {
+        section(title: "来源（\(entry.groupMembers.count)）") {
+            VStack(spacing: 8) {
+                ForEach(entry.groupMembers) { member in
+                    Button {
+                        selectedMemberID = member.id
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: member.id == selected.id ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(member.id == selected.id ? Color(red: 0.0, green: 0.45, blue: 0.95) : Color.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(member.sourceName)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                Text(memberSubtitle(member))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if member.locked {
+                                Text("需解锁")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                            }
+                        }
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func memberSubtitle(_ member: CatalogApp) -> String {
+        guard let latest = member.latest else { return member.app.name }
+        return "\(latest.version) · \(Format.bytes(latest.size))"
     }
 
     private var lockedBanner: some View {
@@ -300,7 +383,7 @@ struct AppDetailView: View {
     private var screenshots: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(entry.app.screenshotURLs, id: \.self) { string in
+                ForEach(selected.app.screenshotURLs, id: \.self) { string in
                     ScreenshotView(urlString: string)
                 }
             }
@@ -320,7 +403,7 @@ struct AppDetailView: View {
             Spacer()
             if version.isDownloadable {
                 Button("下载") {
-                    downloads.enqueue(app: entry, version: version)
+                    downloads.enqueue(app: selected, version: version)
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.95))
@@ -344,17 +427,17 @@ struct AppDetailView: View {
     private var infoSection: some View {
         section(title: "信息") {
             VStack(spacing: 8) {
-                infoRow("来源", entry.sourceName)
-                if !entry.app.isStoreApp {
-                    infoRow("包名", entry.app.bundleIdentifier)
+                infoRow("来源", selected.sourceName)
+                if !selected.app.isStoreApp {
+                    infoRow("包名", selected.app.bundleIdentifier)
                 }
-                if let category = entry.app.category {
+                if let category = selected.app.category {
                     infoRow("类别", category)
                 }
-                if let minOS = entry.latest?.minOSVersion {
+                if let minOS = selected.latest?.minOSVersion {
                     infoRow("最低系统", "iOS " + minOS)
                 }
-                if let installed = store.installed[entry.app.bundleIdentifier] {
+                if let installed = store.installedApp(for: entry) {
                     infoRow("已安装", [installed.version, installed.origin.label].compactMap { $0 }.joined(separator: " · "))
                 }
             }

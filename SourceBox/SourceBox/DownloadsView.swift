@@ -64,19 +64,19 @@ struct DownloadsView: View {
                     } else {
                         if !active.isEmpty {
                             sectionTitle("进行中")
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                                 ForEach(active) { job in activeCell(job) }
                             }
                         }
                         if !failed.isEmpty {
                             sectionTitle("失败")
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                                 ForEach(failed) { job in failedCell(job) }
                             }
                         }
                         if !completed.isEmpty {
                             sectionTitle("已完成")
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                                 ForEach(completed) { job in completedCell(job) }
                             }
                         }
@@ -92,9 +92,10 @@ struct DownloadsView: View {
         }
     }
 
-    /// Liquid capsule progress: fill sweeps with progress, % rides inside.
-    private func progressCapsule(_ progress: Double, height: CGFloat = 22) -> some View {
+    /// Liquid capsule progress: fill sweeps with progress, % + speed inside.
+    private func progressCapsule(_ progress: Double, speed: Double = 0, height: CGFloat = 22) -> some View {
         let clamped = min(max(progress, 0), 1)
+        let speedText = Format.speed(speed)
         return ZStack {
             Capsule().fill(Color.gray.opacity(0.16))
             GeometryReader { geo in
@@ -104,11 +105,32 @@ struct DownloadsView: View {
                     .animation(.easeInOut(duration: 0.3), value: clamped)
             }
             .clipShape(Capsule())
-            Text("\(Int(clamped * 100))%")
+            Text(speedText.isEmpty ? "\(Int(clamped * 100))%" : "\(Int(clamped * 100))% · \(speedText)")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(clamped > 0.4 ? Color.white : Color(red: 0.0, green: 0.48, blue: 0.52))
+                .lineLimit(1)
         }
         .frame(height: height)
+    }
+
+    /// Labeled download controls: pause keeps resume state, cancel cleans up.
+    private func downloadControls(_ job: DownloadJob) -> some View {
+        HStack(spacing: 10) {
+            if job.state == .downloading {
+                smallButton("暂停") { downloads.pause(job) }
+            } else if job.state == .paused || job.state == .queued {
+                smallButton(job.state == .paused ? "继续" : "暂停") {
+                    if job.state == .paused { downloads.resume(job) } else { downloads.pause(job) }
+                }
+            }
+            Button("取消") { downloads.cancel(job) }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.red)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color.red.opacity(0.10), in: Capsule())
+                .buttonStyle(.plain)
+        }
     }
 
     private func activeCell(_ job: DownloadJob) -> some View {
@@ -121,15 +143,8 @@ struct DownloadsView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            progressCapsule(progress)
-            HStack(spacing: 14) {
-                if job.state == .downloading {
-                    iconButton("pause.circle.fill") { downloads.pause(job) }
-                } else {
-                    iconButton("play.circle.fill") { downloads.resume(job) }
-                }
-                iconButton("xmark.circle.fill") { downloads.cancel(job) }
-            }
+            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0)
+            downloadControls(job)
         }
         .frame(maxWidth: .infinity)
         .padding(12)
@@ -207,14 +222,9 @@ struct DownloadsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if job.state == .downloading {
-                    iconButton("pause.circle.fill") { downloads.pause(job) }
-                } else {
-                    iconButton("play.circle.fill") { downloads.resume(job) }
-                }
-                iconButton("xmark.circle.fill") { downloads.cancel(job) }
+                downloadControls(job)
             }
-            progressCapsule(progress, height: 24)
+            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0, height: 24)
             if job.state == .queued {
                 Text("等待中")
                     .font(.caption)
@@ -353,7 +363,7 @@ final class DispatchCoordinator {
     }
 
     private func dispatchOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
-        guard let entry = store.catalog.first(where: { $0.app.bundleIdentifier == job.bundleIdentifier }),
+        guard let entry = store.catalog.flatMap({ $0.groupMembers }).first(where: { $0.app.bundleIdentifier == job.bundleIdentifier }),
               let version = entry.app.versions.first(where: { $0.version == job.version }) ?? entry.latest else {
             downloads.updateDispatch(job.id, state: .failed, message: "找不到对应软件信息，请刷新源后重试")
             return
@@ -432,8 +442,10 @@ final class DispatchCoordinator {
         guard pollingTask == nil else { return }
         pollingTask = Task { @MainActor in
             defer { pollingTask = nil }
-            for _ in 0..<120 {
-                try? await Task.sleep(for: .seconds(5))
+            // Fast polls first so 已安装 flips within ~2s of host
+            // confirmation, then relax.
+            for iteration in 0..<140 {
+                try? await Task.sleep(for: .seconds(iteration < 20 ? 1.5 : 5))
                 if Task.isCancelled { return }
                 let pending = downloads.jobs.contains { $0.dispatchState == .waitingResult }
                 if !pending { return }

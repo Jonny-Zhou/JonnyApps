@@ -272,6 +272,84 @@ final class ContainerBridge {
         return opened ? .sentToZeus(requestID: requestID) : nil
     }
 
+    // MARK: Host device info (UDID auto-fetch)
+    //
+    // Protocol with the zContainer host (ZC .9):
+    // - Host maintains `zContainer/DeviceInfo.json` in the Zeus group:
+    //   {"udid": "<device UDID>", "updatedAt": "<ISO8601>"} — written when
+    //   pairing info is known and refreshed on change.
+    // - SourceBox can also send a Zeus request with kind "device-info"
+    //   (no payload file); the host rewrites DeviceInfo.json and drops a
+    //   Result. SourceBox polls the file briefly after sending.
+
+    private struct DeviceInfoPayload: Decodable {
+        var udid: String?
+        var UDID: String?
+        var deviceUDID: String?
+    }
+
+    /// UDID the host has published into the shared group, if any.
+    func hostDeviceUDID() -> String? {
+        guard let root = zeusGroupRoot() else { return nil }
+        let url = root
+            .appending(path: "zContainer", directoryHint: .isDirectory)
+            .appending(path: "DeviceInfo.json", directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: url), data.count <= 64 * 1024,
+              let payload = try? JSONDecoder().decode(DeviceInfoPayload.self, from: data) else { return nil }
+        let value = payload.udid ?? payload.UDID ?? payload.deviceUDID
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed?.isEmpty == false) ? trimmed : nil
+    }
+
+    /// Asks the host for the device UDID: returns the published value when
+    /// present, otherwise sends a device-info Zeus request and polls.
+    func requestHostDeviceUDID() async -> String? {
+        if let existing = hostDeviceUDID() { return existing }
+        guard let root = zeusGroupRoot() else { return nil }
+        let fm = FileManager.default
+        let requestID = UUID()
+        let requestsRoot = root
+            .appending(path: "Zeus", directoryHint: .isDirectory)
+            .appending(path: "Requests", directoryHint: .isDirectory)
+        let staging = requestsRoot.appending(path: ".staging-" + requestID.uuidString, directoryHint: .isDirectory)
+        let final = requestsRoot.appending(path: requestID.uuidString, directoryHint: .isDirectory)
+        do {
+            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+            let request = ZeusRequestPayload(
+                format: 1,
+                id: requestID.uuidString,
+                kind: "device-info",
+                createdAt: Date(),
+                payload: "",
+                bundleIdentifier: nil,
+                name: nil,
+                replacesFolder: nil,
+                size: nil,
+                sha256: nil,
+                silent: true,
+                terminateRunning: false
+            )
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(request).write(
+                to: staging.appending(path: "request.json", directoryHint: .notDirectory),
+                options: [.atomic]
+            )
+            try fm.moveItem(at: staging, to: final)
+        } catch {
+            try? fm.removeItem(at: staging)
+            return nil
+        }
+        if let url = URL(string: "zcontainer://zeus-request?id=\(requestID.uuidString)") {
+            _ = await UIApplication.shared.open(url)
+        }
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .seconds(1))
+            if let udid = hostDeviceUDID() { return udid }
+        }
+        return nil
+    }
+
     func zeusResult(requestID: UUID) -> ZeusResultPayload? {
         guard let root = zeusGroupRoot() else { return nil }
         let url = root

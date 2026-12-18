@@ -23,6 +23,15 @@ enum SourceBoxTab: Int, CaseIterable {
         case .downloads: return "icloud.and.arrow.down"
         }
     }
+
+    var filledSymbol: String {
+        switch self {
+        case .sources: return "books.vertical.fill"
+        case .apps: return "square.grid.3x3.fill"
+        case .updates: return "arrow.up.circle.fill"
+        case .downloads: return "icloud.and.arrow.down.fill"
+        }
+    }
 }
 
 struct RootView: View {
@@ -51,6 +60,12 @@ struct RootView: View {
         .task {
             await store.refreshAll(force: false)
         }
+        .onChange(of: tab) { _, _ in
+            // Reconcile installed state + pending install results on page
+            // switches so 已安装 never waits for the next full refresh.
+            store.refreshInstalled()
+            DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+        }
     }
 
     private func page<Content: View>(_ item: SourceBoxTab, @ViewBuilder content: () -> Content) -> some View {
@@ -74,8 +89,11 @@ struct GlassDock: View {
     var updateCount: Int
     @Namespace private var dockNamespace
 
-    private var accent: Color { Color(red: 0.0, green: 0.48, blue: 0.52) }
-    private var accentTint: Color { Color(red: 0.55, green: 0.85, blue: 0.88).opacity(0.35) }
+    /// One consistent accent (same blue as install buttons). The selected
+    /// pill carries a strong tint so the active tab reads at a glance in
+    /// both light and dark mode; unselected items stay neutral secondary.
+    private var accent: Color { Color(red: 0.0, green: 0.45, blue: 0.95) }
+    private var accentTint: Color { accent.opacity(0.42) }
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
@@ -99,8 +117,8 @@ struct GlassDock: View {
         } label: {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 22, weight: .medium))
+                    Image(systemName: selected ? item.filledSymbol : item.symbol)
+                        .font(.system(size: 22, weight: selected ? .semibold : .regular))
                         .frame(width: 30, height: 26)
                     if item == .updates, updateCount > 0 {
                         Text("\(min(updateCount, 99))")
@@ -113,9 +131,9 @@ struct GlassDock: View {
                     }
                 }
                 Text(item.title)
-                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .font(.system(size: 11, weight: selected ? .bold : .regular))
             }
-            .foregroundStyle(selected ? accent : Color.primary.opacity(0.75))
+            .foregroundStyle(selected ? accent : Color.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             .background {

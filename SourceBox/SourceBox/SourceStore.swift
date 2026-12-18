@@ -1,5 +1,56 @@
 import Foundation
 
+/// Download-task wrapper reporting progress; used for source fetches so
+/// multi-MB store payloads transfer in bulk with a visible progress value.
+private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
+    private var onProgress: ((Double) -> Void)?
+    private var lastPublished = -1.0
+
+    func download(request: URLRequest, session: URLSession, onProgress: @escaping (Double) -> Void) async throws -> (URL, URLResponse) {
+        self.onProgress = onProgress
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            let task = session.downloadTask(with: request)
+            task.delegate = self
+            task.resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        let fraction = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+        if fraction - lastPublished >= 0.05 {
+            lastPublished = fraction
+            onProgress?(fraction)
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        // The temp file dies when this callback returns; move it out first.
+        let moved = FileManager.default.temporaryDirectory.appending(path: "sourcebox-fetch-\(UUID().uuidString).json")
+        do {
+            try FileManager.default.moveItem(at: location, to: moved)
+            if let response = downloadTask.response {
+                continuation?.resume(returning: (moved, response))
+            } else {
+                continuation?.resume(throwing: URLError(.badServerResponse))
+            }
+        } catch {
+            continuation?.resume(throwing: error)
+        }
+        continuation = nil
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error {
+            continuation?.resume(throwing: error)
+            continuation = nil
+        }
+    }
+}
+
 /// Owns source records, fetched source payloads (disk cache with TTL),
 /// installed-app state, and dispatch records.
 @MainActor
@@ -7,6 +58,8 @@ final class SourceStore: ObservableObject {
     @Published private(set) var records: [SourceRecord] = [] { didSet { catalogDirty = true } }
     @Published private(set) var payloads: [UUID: AltSource] = [:] { didSet { catalogDirty = true } }
     @Published private(set) var refreshing: Set<UUID> = []
+    /// Download progress (0...1) per refreshing source; nil when unknown.
+    @Published private(set) var refreshProgress: [UUID: Double] = [:]
     @Published private(set) var installed: [String: InstalledApp] = [:] { didSet { catalogDirty = true } }
     @Published var globalError: String?
     /// Device UDID used for UDID self-sign stores (persisted).
@@ -30,9 +83,18 @@ final class SourceStore: ObservableObject {
     private var cachedCatalog: [CatalogApp] = []
     private var cachedUpdates: [CatalogApp] = []
     private var cachedUpToDate: [CatalogApp] = []
+    private var cachedIgnored: [CatalogApp] = []
+
+    /// Update-ignore state: whole apps (by group key) and single versions.
+    @Published private(set) var ignoredAppKeys: Set<String> = [] { didSet { catalogDirty = true } }
+    @Published private(set) var skippedVersions: [String: String] = [:] { didSet { catalogDirty = true } }
+    private let ignoredAppsKey = "sourcebox.ignoredApps.v1"
+    private let skippedVersionsKey = "sourcebox.skippedVersions.v1"
 
     init() {
         deviceUDID = UserDefaults.standard.string(forKey: udidKey) ?? ""
+        ignoredAppKeys = Set(UserDefaults.standard.stringArray(forKey: ignoredAppsKey) ?? [])
+        skippedVersions = UserDefaults.standard.dictionary(forKey: skippedVersionsKey) as? [String: String] ?? [:]
         loadRecords()
         loadDispatchRecords()
         if !UserDefaults.standard.bool(forKey: seededKey) {
@@ -64,64 +126,145 @@ final class SourceStore: ObservableObject {
         return cachedUpToDate
     }
 
+    /// Installed apps whose updates are ignored/skipped (for restore UI).
+    var ignoredUpdates: [CatalogApp] {
+        rebuildCatalogIfNeeded()
+        return cachedIgnored
+    }
+
+    // MARK: Update ignore
+
+    func ignoreApp(_ entry: CatalogApp) {
+        ignoredAppKeys.insert(entry.groupKey)
+        UserDefaults.standard.set(Array(ignoredAppKeys), forKey: ignoredAppsKey)
+    }
+
+    func unignoreApp(_ entry: CatalogApp) {
+        ignoredAppKeys.remove(entry.groupKey)
+        skippedVersions[entry.groupKey] = nil
+        UserDefaults.standard.set(Array(ignoredAppKeys), forKey: ignoredAppsKey)
+        UserDefaults.standard.set(skippedVersions, forKey: skippedVersionsKey)
+    }
+
+    func skipVersion(_ entry: CatalogApp) {
+        guard let best = entry.bestDownloadableVersion else { return }
+        skippedVersions[entry.groupKey] = best.version
+        UserDefaults.standard.set(skippedVersions, forKey: skippedVersionsKey)
+    }
+
+    func isIgnored(_ entry: CatalogApp) -> Bool {
+        ignoredAppKeys.contains(entry.groupKey)
+    }
+
+    func skippedVersion(_ entry: CatalogApp) -> String? {
+        skippedVersions[entry.groupKey]
+    }
+
     private func rebuildCatalogIfNeeded() {
         guard catalogDirty else { return }
         catalogDirty = false
-        var byBundle: [String: CatalogApp] = [:]
-        byBundle.reserveCapacity(4096)
+        // Flatten every enabled source's apps, then group the same app
+        // across sources into one entry (bundle ID when present; UDID-store
+        // apps by cleaned name + major version, joining a bundle-ID group
+        // when name and version line match).
+        var entries: [CatalogApp] = []
         for record in records where record.enabled {
             guard let source = payloads[record.id] else { continue }
             for app in source.apps where app.latest != nil {
-                let entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
-                if let existing = byBundle[app.bundleIdentifier],
-                   let newLatest = app.latest, let oldLatest = existing.app.latest {
-                    // Prefer a downloadable entry over a locked one, then newer version.
-                    let newScore = (newLatest.isDownloadable ? 1 : 0)
-                    let oldScore = (oldLatest.isDownloadable ? 1 : 0)
-                    if newScore > oldScore
-                        || (newScore == oldScore && VersionCompare.compare(newLatest.version, oldLatest.version) == .orderedDescending) {
-                        byBundle[app.bundleIdentifier] = entry
-                    }
-                } else if byBundle[app.bundleIdentifier] == nil {
-                    byBundle[app.bundleIdentifier] = entry
-                }
+                entries.append(CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor))
             }
         }
-        cachedCatalog = byBundle.values.sorted { $0.app.name.localizedCompare($1.app.name) == .orderedAscending }
+        var groups: [String: [CatalogApp]] = [:]
+        var bidGroupByName: [String: String] = [:]
+        for entry in entries where !entry.app.isStoreApp {
+            let key = "bid:" + entry.app.bundleIdentifier
+            groups[key, default: []].append(entry)
+            bidGroupByName[CatalogApp.normalizedName(entry.app.name)] = key
+        }
+        for entry in entries where entry.app.isStoreApp {
+            let nameKey = CatalogApp.normalizedName(entry.app.name)
+            if let bidKey = bidGroupByName[nameKey],
+               let representative = groups[bidKey]?.first,
+               CatalogApp.versionsSimilar(entry.latest?.version, representative.latest?.version) {
+                groups[bidKey, default: []].append(entry)
+            } else {
+                let key = "name:" + nameKey + "|" + CatalogApp.majorVersion(entry.latest?.version)
+                groups[key, default: []].append(entry)
+            }
+        }
+        var primaries: [CatalogApp] = []
+        primaries.reserveCapacity(groups.count)
+        for (key, members) in groups {
+            var primary = members.max { a, b in
+                let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
+                if sa.0 != sb.0 { return sa.0 < sb.0 }
+                if sa.1 != sb.1 { return sa.1 < sb.1 }
+                return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
+            } ?? members[0]
+            primary.groupKey = key
+            primary.alternates = members
+                .filter { $0.id != primary.id }
+                .sorted { VersionCompare.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedDescending }
+            primaries.append(primary)
+        }
+        cachedCatalog = primaries.sorted { $0.app.name.localizedCompare($1.app.name) == .orderedAscending }
         var upd: [CatalogApp] = []
         var fresh: [CatalogApp] = []
+        var ignored: [CatalogApp] = []
         for entry in cachedCatalog {
-            guard let latest = entry.latest, latest.isDownloadable,
-                  let installedApp = installed[entry.app.bundleIdentifier],
+            guard let installedApp = entry.groupMembers.compactMap({ installed[$0.app.bundleIdentifier] }).first,
                   let installedVersion = installedApp.version else { continue }
-            if VersionCompare.isNewer(version: latest.version, build: latest.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
-                upd.append(entry)
+            if ignoredAppKeys.contains(entry.groupKey) {
+                ignored.append(entry)
+                continue
+            }
+            guard let best = entry.bestDownloadableVersion else {
+                fresh.append(entry)
+                continue
+            }
+            if VersionCompare.isNewer(version: best.version, build: best.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
+                if skippedVersions[entry.groupKey] == best.version {
+                    ignored.append(entry)
+                } else {
+                    upd.append(entry)
+                }
             } else {
                 fresh.append(entry)
             }
         }
         cachedUpdates = upd
         cachedUpToDate = fresh
+        cachedIgnored = ignored
     }
 
     func installState(for entry: CatalogApp, downloads: DownloadEngine) -> AppInstallState {
-        if entry.locked { return .locked }
-        if let latest = entry.latest,
-           let job = downloads.job(forBundleID: entry.app.bundleIdentifier, version: latest.version) {
-            switch job.state {
-            case .downloading: return .downloading(progress: downloads.progress[job.id] ?? 0)
-            case .queued, .paused: return .queued
-            default: break
+        let members = entry.groupMembers
+        for member in members {
+            if let latest = member.latest,
+               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version) {
+                switch job.state {
+                case .downloading: return .downloading(progress: downloads.progress[job.id] ?? 0)
+                case .queued, .paused: return .queued
+                default: break
+                }
             }
         }
-        guard let installedApp = installed[entry.app.bundleIdentifier] else { return .notInstalled }
-        guard let latest = entry.latest, let installedVersion = installedApp.version else {
+        if entry.groupLocked { return .locked }
+        guard let installedApp = members.compactMap({ installed[$0.app.bundleIdentifier] }).first else {
+            return .notInstalled
+        }
+        guard let installedVersion = installedApp.version, let best = entry.bestDownloadableVersion else {
             return .installed
         }
-        if VersionCompare.isNewer(version: latest.version, build: latest.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
+        if VersionCompare.isNewer(version: best.version, build: best.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
             return .updateAvailable(installedVersion: installedVersion)
         }
         return .installed
+    }
+
+    /// Installed record for any member of the entry's group.
+    func installedApp(for entry: CatalogApp) -> InstalledApp? {
+        entry.groupMembers.compactMap { installed[$0.app.bundleIdentifier] }.first
     }
 
     // MARK: Source management
@@ -266,6 +409,74 @@ final class SourceStore: ObservableObject {
         Task { await refreshSource(record.id, force: true) }
     }
 
+    // MARK: UDID store unlock
+
+    enum UnlockOutcome: Sendable {
+        case bound(message: String)
+        case rejected(message: String)
+        case failed(String)
+    }
+
+    /// Binds a UDID to a store with an unlock code, in-app. Both 91Sign and
+    /// 聚合 implement the same contract (verified live 2026-12-18):
+    /// GET <sourceURL>?udid=<UDID>&code=<CODE> returns JSON whose `message`
+    /// contains 成功 on success （解锁码不存在 etc. otherwise). After binding,
+    /// a plain ?udid= refresh returns filled download URLs.
+    func unlockStore(record: SourceRecord, udid: String, code: String) async -> UnlockOutcome {
+        let cleanUDID = udid.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !cleanUDID.isEmpty, !cleanCode.isEmpty else {
+            return .failed("UDID 和解锁码都要填")
+        }
+        guard let base = record.url else { return .failed("源地址无效") }
+        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        var items = components?.queryItems ?? []
+        items.removeAll { $0.name == "udid" || $0.name == "code" }
+        items.append(URLQueryItem(name: "udid", value: cleanUDID))
+        items.append(URLQueryItem(name: "code", value: cleanCode))
+        components?.queryItems = items
+        guard let url = components?.url else { return .failed("解锁地址生成失败") }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+        do {
+            let (data, response) = try await Self.fetchSession.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                return .failed("解锁服务器无响应")
+            }
+            let message = Self.unlockMessage(from: data)
+            if message.contains("成功") {
+                setUDID(cleanUDID, for: record)
+                if let idx = records.firstIndex(where: { $0.id == record.id }) {
+                    records[idx].unlockCode = cleanCode
+                    saveRecords()
+                }
+                return .bound(message: message)
+            }
+            return .rejected(message: message.isEmpty ? "解锁失败" : message)
+        } catch {
+            return .failed("网络错误，请重试（\(error.localizedDescription)）")
+        }
+    }
+
+    private static func unlockMessage(from data: Data) -> String {
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let message = object["message"] as? String { return message }
+            if let msg = object["msg"] as? String { return msg }
+        }
+        return String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Binding state for UI: bound when a UDID is saved and the latest
+    /// payload actually carries downloadable store apps.
+    func unlockState(for record: SourceRecord) -> String {
+        guard effectiveUDID(for: record) != nil else { return "未绑定 UDID" }
+        guard let source = payloads[record.id], source.isStore else { return "已填写 UDID" }
+        let downloadable = source.apps.filter { $0.latest?.isDownloadable == true }.count
+        if downloadable > 0 { return "已绑定 · \(downloadable) 个软件可下载" }
+        return "已填写 UDID · 尚未解锁（需要解锁码绑定）"
+    }
+
     /// Fetch URL for a record: UDID stores get ?udid= appended once known.
     private func fetchURL(for record: SourceRecord) -> URL? {
         guard let url = record.url else { return nil }
@@ -302,7 +513,10 @@ final class SourceStore: ObservableObject {
         }
         if refreshing.contains(id) { return }
         refreshing.insert(id)
-        defer { refreshing.remove(id) }
+        defer {
+            refreshing.remove(id)
+            refreshProgress[id] = nil
+        }
         do {
             let (data, etag, lastModified, notModified) = try await fetchSourceData(url: url, record: record)
             if notModified {
@@ -326,6 +540,7 @@ final class SourceStore: ObservableObject {
                 records[i].etag = etag
                 records[i].lastModified = lastModified
                 records[i].isStore = source.isStore
+                records[i].lastBytes = Int64(data.count)
             }
             saveRecords()
         } catch {
@@ -336,35 +551,76 @@ final class SourceStore: ObservableObject {
         }
     }
 
-    /// One fetch with conditional validators + mirror fallback chain.
+    /// Session tuned for slow store servers (e.g. NAS-hosted sources on
+    /// nonstandard ports): long resource budget, keep-alive, gzip handled
+    /// by URLSession automatically.
+    private static let fetchSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 90
+        config.timeoutIntervalForResource = 600
+        config.httpMaximumConnectionsPerHost = 4
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+    /// One fetch with conditional validators + mirror fallback chain +
+    /// retry with backoff. The body streams in with progress so multi-MB
+    /// store sources never sit on a single opaque wait.
     /// Returns (data, etag, lastModified, notModified).
     private func fetchSourceData(url: URL, record: SourceRecord) async throws -> (Data?, String?, String?, Bool) {
         var lastError: Error = StoreError.badResponse
-        for candidate in candidateURLs(for: url) {
-            do {
-                var request = URLRequest(url: candidate)
-                request.timeoutInterval = candidate == url ? 20 : 15
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-                if candidate == url {
-                    if let etag = record.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
-                    if let modified = record.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
+        // Large sources (known from the last fetch, or any UDID store) get a
+        // longer inactivity budget: NAS-hosted stores stall while generating.
+        let isLarge = record.isStore || (record.lastBytes ?? 0) > 2_000_000
+        for attempt in 0..<3 {
+            if attempt > 0 {
+                try? await Task.sleep(for: .seconds(attempt == 1 ? 2 : 5))
+            }
+            for candidate in candidateURLs(for: url) {
+                do {
+                    var request = URLRequest(url: candidate)
+                    request.timeoutInterval = candidate == url ? (isLarge ? 90 : 30) : 20
+                    request.cachePolicy = .reloadIgnoringLocalCacheData
+                    request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
+                    if candidate == url {
+                        if let etag = record.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+                        if let modified = record.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
+                    }
+                    let (data, http) = try await streamData(request: request, sourceID: record.id)
+                    if http.statusCode == 304 {
+                        return (nil, record.etag, record.lastModified, true)
+                    }
+                    guard (200...299).contains(http.statusCode) else {
+                        throw StoreError.http(http.statusCode)
+                    }
+                    return (data, http.value(forHTTPHeaderField: "ETag"), http.value(forHTTPHeaderField: "Last-Modified"), false)
+                } catch let storeError as StoreError {
+                    lastError = storeError
+                    if case .http(let code) = storeError, (400...499).contains(code) {
+                        throw storeError
+                    }
+                    continue
+                } catch {
+                    lastError = error
+                    continue
                 }
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse else { throw StoreError.badResponse }
-                if http.statusCode == 304 {
-                    return (nil, record.etag, record.lastModified, true)
-                }
-                guard (200...299).contains(http.statusCode) else {
-                    throw StoreError.http(http.statusCode)
-                }
-                return (data, http.value(forHTTPHeaderField: "ETag"), http.value(forHTTPHeaderField: "Last-Modified"), false)
-            } catch {
-                lastError = error
-                continue
             }
         }
         throw lastError
+    }
+
+    /// Downloads a response body via a download task (bulk transfer, not
+    /// per-byte), publishing progress for the source card.
+    private func streamData(request: URLRequest, sourceID: UUID) async throws -> (Data, HTTPURLResponse) {
+        let downloader = SourceDownloader()
+        let (fileURL, response) = try await downloader.download(request: request, session: Self.fetchSession) { [weak self] fraction in
+            Task { @MainActor in self?.refreshProgress[sourceID] = fraction }
+        }
+        guard let http = response as? HTTPURLResponse else { throw StoreError.badResponse }
+        let data = try Data(contentsOf: fileURL)
+        try? FileManager.default.removeItem(at: fileURL)
+        return (data, http)
     }
 
     private func errorMessage(_ error: Error) -> String {
@@ -410,7 +666,35 @@ final class SourceStore: ObservableObject {
         if let data = try? JSONEncoder().encode(dispatchRecords) {
             UserDefaults.standard.set(data, forKey: dispatchKey)
         }
+        if succeeded {
+            // Flip to 已安装 immediately (host confirmation already arrived);
+            // the host manifest may lag a few seconds behind.
+            installed[bundleID] = InstalledApp(
+                bundleIdentifier: bundleID,
+                name: installed[bundleID]?.name ?? bundleID,
+                version: version,
+                build: build,
+                folder: installed[bundleID]?.folder,
+                origin: installed[bundleID]?.origin ?? .record
+            )
+            verifyInstalledInBackground(bundleID: bundleID)
+        }
         refreshInstalled()
+    }
+
+    /// Polls the host installed list briefly after an install so the
+    /// optimistic entry reconciles with the host's own record (version,
+    /// build, folder) as soon as the host publishes it.
+    private func verifyInstalledInBackground(bundleID: String) {
+        Task { @MainActor in
+            for delay in [2.0, 5.0, 10.0, 20.0] {
+                try? await Task.sleep(for: .seconds(delay))
+                refreshInstalled()
+                if installed[bundleID]?.origin == .zContainer || installed[bundleID]?.origin == .liveContainer {
+                    return
+                }
+            }
+        }
     }
 
     // MARK: Persistence

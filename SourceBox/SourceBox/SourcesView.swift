@@ -119,6 +119,13 @@ struct SourceCard: View {
     var editMode: Bool
     var onTap: () -> Void
 
+    private var refreshStatusText: String {
+        if let progress = store.refreshProgress[record.id] {
+            return "缓存数据 · 刷新中 \(Int(progress * 100))%"
+        }
+        return "缓存数据 · 刷新中…"
+    }
+
     var body: some View {
         let source = store.payloads[record.id]
         let tint = source?.tintColor != nil ? Color(hex: source?.tintColor) : Color.fallbackTint(for: record.urlString)
@@ -144,8 +151,14 @@ struct SourceCard: View {
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        if let error = record.lastError {
-                            Text(error)
+                        if store.refreshing.contains(record.id), source != nil {
+                            // Cache-first: keep showing data while refreshing.
+                            Text(refreshStatusText)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(1)
+                        } else if let error = record.lastError {
+                            Text(source != nil ? "缓存数据 · 刷新失败（\(error)）" : error)
                                 .font(.system(size: 13))
                                 .foregroundStyle(.yellow)
                                 .lineLimit(1)
@@ -321,9 +334,40 @@ struct QRScannerView: UIViewControllerRepresentable {
 
 struct SourceAppsView: View {
     @EnvironmentObject private var store: SourceStore
+    @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
+    @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
     var sourceID: UUID
     @State private var revealLimit = 240
     @State private var showUnlock = false
+
+    private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
+    private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
+
+    /// Merges same-app duplicates inside one source (e.g. two versions of
+    /// one store app) into a single row with the rest as alternates.
+    private static func grouped(_ entries: [CatalogApp]) -> [CatalogApp] {
+        var groups: [String: [CatalogApp]] = [:]
+        var order: [String] = []
+        for entry in entries {
+            let key = entry.app.isStoreApp
+                ? "name:" + CatalogApp.normalizedName(entry.app.name) + "|" + CatalogApp.majorVersion(entry.latest?.version)
+                : "bid:" + entry.app.bundleIdentifier
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(entry)
+        }
+        return order.map { key in
+            let members = groups[key] ?? []
+            var primary = members.max { a, b in
+                let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
+                if sa.0 != sb.0 { return sa.0 < sb.0 }
+                if sa.1 != sb.1 { return sa.1 < sb.1 }
+                return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
+            } ?? members[0]
+            primary.groupKey = key
+            primary.alternates = members.filter { $0.id != primary.id }
+            return primary
+        }
+    }
 
     var body: some View {
         let source = store.payloads[sourceID]
@@ -359,11 +403,23 @@ struct SourceAppsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    let apps = source.apps.filter { $0.latest != nil }
-                    ForEach(apps.prefix(revealLimit)) { app in
-                        CatalogRow(entry: CatalogApp(app: app, sourceID: sourceID, sourceName: source.name, sourceTint: source.tintColor))
+                    let entries = sort.sorted(Self.grouped(
+                        source.apps
+                            .filter { $0.latest != nil }
+                            .map { CatalogApp(app: $0, sourceID: sourceID, sourceName: source.name, sourceTint: source.tintColor) }
+                    ))
+                    if layout == .banner {
+                        ForEach(entries.prefix(revealLimit)) { entry in
+                            CatalogRow(entry: entry)
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(entries.prefix(revealLimit)) { entry in
+                                CatalogGridCell(entry: entry)
+                            }
+                        }
                     }
-                    if apps.count > revealLimit {
+                    if entries.count > revealLimit {
                         Color.clear.frame(height: 1)
                             .onAppear { revealLimit += 240 }
                     }
@@ -376,6 +432,14 @@ struct SourceAppsView: View {
         }
         .navigationTitle(source?.name ?? "软件源")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
+                    SortToggleButton()
+                    LayoutToggleButton()
+                }
+            }
+        }
         .refreshable {
             await store.refreshSource(sourceID, force: true)
         }

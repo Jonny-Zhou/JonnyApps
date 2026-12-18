@@ -748,6 +748,10 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     var lastModified: String?
     /// Set after first parse when the source is a UDID self-sign store.
     var isStore: Bool = false
+    /// Last unlock code used for this store (for one-tap re-unlock).
+    var unlockCode: String?
+    /// Size of the last fetched payload; large sources get longer timeouts.
+    var lastBytes: Int64?
 
     var url: URL? { URL(string: urlString) }
 
@@ -755,7 +759,7 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     // udid/etag/isStore fields) still load instead of wiping the list.
     private enum CodingKeys: String, CodingKey {
         case id, urlString, isLocalFile, enabled, addedAt, lastFetchedAt, lastError
-        case udid, etag, lastModified, isStore
+        case udid, etag, lastModified, isStore, unlockCode, lastBytes
     }
 
     init(from decoder: Decoder) throws {
@@ -771,6 +775,8 @@ struct SourceRecord: Codable, Identifiable, Sendable {
         etag = try c.decodeIfPresent(String.self, forKey: .etag)
         lastModified = try c.decodeIfPresent(String.self, forKey: .lastModified)
         isStore = try c.decodeIfPresent(Bool.self, forKey: .isStore) ?? false
+        unlockCode = try c.decodeIfPresent(String.self, forKey: .unlockCode)
+        lastBytes = try c.decodeIfPresent(Int64.self, forKey: .lastBytes)
     }
 
     init(id: UUID, urlString: String, isLocalFile: Bool, enabled: Bool, addedAt: Date,
@@ -824,7 +830,11 @@ struct DispatchRecord: Codable, Sendable {
     var finishedAt: Date
 }
 
-/// One app flattened across sources, ready for lists.
+/// One app flattened across sources, ready for lists. The same app offered
+/// by several sources is grouped: the primary entry carries the others in
+/// `alternates`, lists show one row, and the detail page offers a source
+/// picker. Grouping matches by bundle ID when present; UDID-store apps
+/// (no bundle ID) match by cleaned name + major version.
 struct CatalogApp: Identifiable, Sendable {
     var app: AltApp
     var sourceID: UUID
@@ -833,6 +843,10 @@ struct CatalogApp: Identifiable, Sendable {
     /// Precomputed lowercase search haystack (name + bundle + developer +
     /// subtitle), built once per catalog rebuild instead of per keystroke.
     var searchText: String
+    /// Other sources' entries for the same app (empty when unique).
+    var alternates: [CatalogApp] = []
+    /// Stable group identity ("bid:…" or "name:…|major"); ignore rules key on it.
+    var groupKey: String = ""
 
     init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?) {
         self.app = app
@@ -844,9 +858,58 @@ struct CatalogApp: Identifiable, Sendable {
             .lowercased()
     }
 
-    var id: String { app.bundleIdentifier }
+    var id: String { app.bundleIdentifier + "|" + sourceID.uuidString }
     var latest: AltVersion? { app.latest }
     var locked: Bool { app.locked || (app.latest?.locked ?? false) }
+
+    var groupMembers: [CatalogApp] { [self] + alternates }
+    var groupLocked: Bool { groupMembers.allSatisfy { $0.locked } }
+
+    /// Member to download from: downloadable first, then newest version,
+    /// then real bundle-ID sources over UDID stores.
+    var bestEntry: CatalogApp {
+        groupMembers.max { a, b in
+            let sa = Self.entryScore(a), sb = Self.entryScore(b)
+            if sa.0 != sb.0 { return sa.0 < sb.0 }
+            if sa.1 != sb.1 { return sa.1 < sb.1 }
+            return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
+        } ?? self
+    }
+
+    var bestDownloadableVersion: AltVersion? {
+        groupMembers.compactMap { $0.latest }
+            .filter { $0.isDownloadable }
+            .max { VersionCompare.compare($0.version, $1.version) == .orderedAscending }
+    }
+
+    static func entryScore(_ entry: CatalogApp) -> (Int, Int, String) {
+        let downloadable = entry.latest?.isDownloadable == true ? 2 : 0
+        let realBID = entry.app.isStoreApp ? 0 : 1
+        return (downloadable, realBID, entry.latest?.version ?? "")
+    }
+
+    /// Name key for store matching: lowercase letters/digits only.
+    static func normalizedName(_ name: String) -> String {
+        String(name.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    static func majorVersion(_ version: String?) -> String {
+        guard let version else { return "" }
+        return String(version.prefix { $0.isNumber })
+    }
+
+    /// Two versions count as the same app line when their first two numeric
+    /// components agree (or one side lacks the second).
+    static func versionsSimilar(_ a: String?, _ b: String?) -> Bool {
+        func comps(_ v: String?) -> [Int] {
+            guard let v else { return [] }
+            return v.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? -1 }
+        }
+        let ca = comps(a), cb = comps(b)
+        guard let fa = ca.first, let fb = cb.first, fa == fb else { return false }
+        if ca.count > 1, cb.count > 1 { return ca[1] == cb[1] }
+        return true
+    }
 }
 
 enum AppInstallState: Equatable {
@@ -889,6 +952,35 @@ enum CatalogLayout: String {
     }
 
     var toggled: CatalogLayout { self == .banner ? .grid : .banner }
+}
+
+/// Sort order for 软件 + source detail lists (persisted via @AppStorage).
+enum CatalogSort: String {
+    /// Existing default order （软件： name order; source detail: source order).
+    case defaultOrder
+    /// Newest version date first.
+    case newest
+
+    var label: String {
+        switch self {
+        case .defaultOrder: return "默认"
+        case .newest: return "最新"
+        }
+    }
+
+    func sorted(_ entries: [CatalogApp]) -> [CatalogApp] {
+        switch self {
+        case .defaultOrder:
+            return entries
+        case .newest:
+            return entries.sorted {
+                let a = $0.latest?.parsedDate ?? .distantPast
+                let b = $1.latest?.parsedDate ?? .distantPast
+                if a != b { return a > b }
+                return $0.app.name.localizedCompare($1.app.name) == .orderedAscending
+            }
+        }
+    }
 }
 
 // MARK: - Formatting helpers

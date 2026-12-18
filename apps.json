@@ -430,25 +430,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.12",
-      "versionDate": "2026-12-18T18:46:24Z",
-      "versionDescription": "更新时间：2026-12-19 02:46\n\n修复：\n- SideStore 打开后闪退：启动检查不再走局域网发现，SideStore 可正常打开续签\n- 互动壁纸切换：点按其他壁纸后预览和桌面不更换的问题已修复\n- 互动壁纸帧序：按壁纸包的状态机播放，解锁入场动画、图层朝向与帧率与实机一致\n- 互动壁纸预览卡顿：预览改静态图呈现，导入后不再卡顿\n- 长按菜单角标被切：图标长按预览完整显示角标\n- 更新安装进度：进度显示在已有图标上，不再多出占位图标\n\n更新：\n- 互动壁纸删除改编辑模式：点「编辑」后缩略图右上角出现删除按钮\n- 汉化模块：首次安装自动带入 SideStore 汉化模块\n- 汉化词表：模块管理新增词表更新，桌面有新词表时提示\n- 模块隔离：任一全局模块在 SideStore 里崩溃后自动跳过，SideStore 照常打开续签",
+      "version": "2.0.0.13",
+      "versionDate": "2026-12-18T19:13:30Z",
+      "versionDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 02:46\n\n修复：\n- SideStore 打开后闪退：启动检查不再走局域网发现，SideStore 可正常打开续签\n- 互动壁纸切换：点按其他壁纸后预览和桌面不更换的问题已修复\n- 互动壁纸帧序：按壁纸包的状态机播放，解锁入场动画、图层朝向与帧率与实机一致\n- 互动壁纸预览卡顿：预览改静态图呈现，导入后不再卡顿\n- 长按菜单角标被切：图标长按预览完整显示角标\n- 更新安装进度：进度显示在已有图标上，不再多出占位图标\n\n更新：\n- 互动壁纸删除改编辑模式：点「编辑」后缩略图右上角出现删除按钮\n- 汉化模块：首次安装自动带入 SideStore 汉化模块\n- 汉化词表：模块管理新增词表更新，桌面有新词表时提示\n- 模块隔离：任一全局模块在 SideStore 里崩溃后自动跳过，SideStore 照常打开续签",
+      "localizedDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11333188,
+      "size": 11332961,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.12",
-          "date": "2026-12-18T18:46:24Z",
-          "localizedDescription": "更新时间：2026-12-19 02:46\n\n修复：\n- SideStore 打开后闪退：启动检查不再走局域网发现，SideStore 可正常打开续签\n- 互动壁纸切换：点按其他壁纸后预览和桌面不更换的问题已修复\n- 互动壁纸帧序：按壁纸包的状态机播放，解锁入场动画、图层朝向与帧率与实机一致\n- 互动壁纸预览卡顿：预览改静态图呈现，导入后不再卡顿\n- 长按菜单角标被切：图标长按预览完整显示角标\n- 更新安装进度：进度显示在已有图标上，不再多出占位图标\n\n更新：\n- 互动壁纸删除改编辑模式：点「编辑」后缩略图右上角出现删除按钮\n- 汉化模块：首次安装自动带入 SideStore 汉化模块\n- 汉化词表：模块管理新增词表更新，桌面有新词表时提示\n- 模块隔离：任一全局模块在 SideStore 里崩溃后自动跳过，SideStore 照常打开续签",
+          "version": "2.0.0.13",
+          "date": "2026-12-18T19:13:30Z",
+          "localizedDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11333188,
+          "size": 11332961,
           "minOSVersion": "17.0"
         }
       ],
@@ -457,11 +457,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.12",
-              "date": "2026-12-18T18:46:24Z",
-              "localizedDescription": "更新时间：2026-12-19 02:46\n\n修复：\n- SideStore 打开后闪退：启动检查不再走局域网发现，SideStore 可正常打开续签\n- 互动壁纸切换：点按其他壁纸后预览和桌面不更换的问题已修复\n- 互动壁纸帧序：按壁纸包的状态机播放，解锁入场动画、图层朝向与帧率与实机一致\n- 互动壁纸预览卡顿：预览改静态图呈现，导入后不再卡顿\n- 长按菜单角标被切：图标长按预览完整显示角标\n- 更新安装进度：进度显示在已有图标上，不再多出占位图标\n\n更新：\n- 互动壁纸删除改编辑模式：点「编辑」后缩略图右上角出现删除按钮\n- 汉化模块：首次安装自动带入 SideStore 汉化模块\n- 汉化词表：模块管理新增词表更新，桌面有新词表时提示\n- 模块隔离：任一全局模块在 SideStore 里崩溃后自动跳过，SideStore 照常打开续签",
+              "version": "2.0.0.13",
+              "date": "2026-12-18T19:13:30Z",
+              "localizedDescription": "更新时间：2026-12-19 03:13\n\n修复：\n- SideStore 打开后闪退：后台下载事件不再误杀进程，SideStore 可正常打开续签\n- Anisette 延迟显示：状态改为统一宽度的胶囊样式，各行右边缘对齐\n\n优化：\n- 崩溃诊断：进程异常时日志记录更完整，便于定位问题",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11333188,
+              "size": 11332961,
               "minOSVersion": "17.0"
             }
           ]

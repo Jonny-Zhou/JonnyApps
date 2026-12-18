@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.12",
+          "buildVersion": "16",
+          "date": "2026-12-18T19:29:04Z",
+          "localizedDescription": "更新时间：2026-12-19 03:21\n\n修复\n- 卸载软件后不再错误显示已安装（以宿主实际包体为准，陈旧清单与旧记录不再复活已卸载应用）\n- 下拉刷新立即重新扫描已安装列表\n- 两万以上软件时界面卡死：源详情与统计改为后台构建，目录重建不再全量重排\n\n优化\n- 目录快照瘦身，启动渲染更快\n- 新增已安装扫描诊断日志 scan.log",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 881775,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.11",
           "buildVersion": "15",
           "date": "2026-12-18T19:04:25Z",
@@ -207,11 +216,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.11",
-      "versionDate": "2026-12-18T19:04:25Z",
-      "versionDescription": "更新时间：2026-12-19 02:52\n\n修复\n- 进度胶囊百分比与速度文字在浅色和深色模式下都清晰可读\n- 点击更新后胶囊立即显示测速中，不再停留在更新二字\n- 卸载软件后不再错误显示已安装\n\n优化\n- 回到前台与安装完成后自动刷新已安装状态",
+      "version": "1.0.12",
+      "versionDate": "2026-12-18T19:29:04Z",
+      "versionDescription": "更新时间：2026-12-19 03:21\n\n修复\n- 卸载软件后不再错误显示已安装（以宿主实际包体为准，陈旧清单与旧记录不再复活已卸载应用）\n- 下拉刷新立即重新扫描已安装列表\n- 两万以上软件时界面卡死：源详情与统计改为后台构建，目录重建不再全量重排\n\n优化\n- 目录快照瘦身，启动渲染更快\n- 新增已安装扫描诊断日志 scan.log",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 864528,
+      "size": 881775,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

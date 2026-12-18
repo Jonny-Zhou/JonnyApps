@@ -210,6 +210,9 @@ final class ContainerBridge {
     }
 
     func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?, to container: ContainerKind) async -> DispatchOutcome {
+        if app.app.bundleIdentifier == SelfUpdate.bundleID {
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version.version, build: version.buildVersion, installed: installed)
+        }
         switch container {
         case .zContainer:
             if let outcome = await dispatchViaZeus(fileURL: fileURL, app: app, version: version, installed: installed) {
@@ -228,7 +231,62 @@ final class ContainerBridge {
         }
     }
 
+    /// Dispatch for link downloads (no catalog entry): identity comes from
+    /// the IPA's own Info.plist. Without a bundle ID the Zeus path is
+    /// skipped and the loopback deep link carries the install.
+    func dispatchLink(fileURL: URL, bundleID: String?, name: String, installed: InstalledApp?, version: String? = nil, build: String? = nil) async -> DispatchOutcome {
+        if bundleID == SelfUpdate.bundleID {
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version, build: build, installed: installed)
+        }
+        guard let container = preferredContainer else {
+            return .failed("未检测到 zContainer 或 LiveContainer，请先安装容器，或用分享发送")
+        }
+        switch container {
+        case .zContainer:
+            if let bundleID,
+               let outcome = await dispatchViaZeus(fileURL: fileURL, bundleID: bundleID, name: name, installed: installed) {
+                return outcome
+            }
+            return await dispatchViaLocalServer(fileURL: fileURL, container: .zContainer)
+        case .liveContainer:
+            if isRunningAsGuest {
+                let encoded = fileURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? fileURL.absoluteString
+                if let url = URL(string: "livecontainer://install?url=\(encoded)&silent=1") {
+                    let opened = await UIApplication.shared.open(url)
+                    if opened { return .openedDeepLink(container: .liveContainer) }
+                }
+            }
+            return await dispatchViaLocalServer(fileURL: fileURL, container: .liveContainer)
+        }
+    }
+
+    /// Self-update dispatch: SourceBox cannot replace its own running
+    /// bundle, and the loopback file server would die with this process,
+    /// so the only valid route is a Zeus request the host carries out
+    /// after terminating this guest. No deep-link/local-server fallback.
+    func dispatchSelfUpdate(fileURL: URL, version: String?, build: String?, installed: InstalledApp?) async -> DispatchOutcome {
+        guard zeusGroupRoot() != nil else {
+            return .failed("自更新需要 zContainer 宿主完成：请在 zContainer 里打开盒子后再更新（盒子不能在运行中替换自己）")
+        }
+        guard let outcome = await dispatchViaZeus(
+            fileURL: fileURL,
+            bundleID: SelfUpdate.bundleID,
+            name: "盒子",
+            installed: installed,
+            selfUpdate: true,
+            expectedVersion: version,
+            expectedBuild: build
+        ) else {
+            return .failed("未能把更新交给 zContainer，请确认 zContainer 可打开后重试")
+        }
+        return outcome
+    }
+
     private func dispatchViaZeus(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?) async -> DispatchOutcome? {
+        await dispatchViaZeus(fileURL: fileURL, bundleID: app.app.bundleIdentifier, name: app.app.name, installed: installed)
+    }
+
+    private func dispatchViaZeus(fileURL: URL, bundleID: String, name: String, installed: InstalledApp?, selfUpdate: Bool = false, expectedVersion: String? = nil, expectedBuild: String? = nil) async -> DispatchOutcome? {
         guard let root = zeusGroupRoot() else { return nil }
         let fm = FileManager.default
         let requestID = UUID()
@@ -250,13 +308,18 @@ final class ContainerBridge {
                 kind: "app",
                 createdAt: Date(),
                 payload: "app.ipa",
-                bundleIdentifier: app.app.bundleIdentifier,
-                name: String(app.app.name.prefix(512)),
+                bundleIdentifier: bundleID,
+                name: String(name.prefix(512)),
                 replacesFolder: installed?.folder,
                 size: size,
                 sha256: hash,
                 silent: true,
-                terminateRunning: true
+                terminateRunning: true,
+                selfUpdate: selfUpdate ? true : nil,
+                requesterBundleIdentifier: selfUpdate ? SelfUpdate.bundleID : nil,
+                relaunchAfterInstall: selfUpdate ? true : nil,
+                expectedVersion: selfUpdate ? expectedVersion : nil,
+                expectedBuild: selfUpdate ? expectedBuild : nil
             )
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
@@ -421,6 +484,20 @@ private struct ZeusRequestPayload: Encodable {
     var silent: Bool
     /// Ask the host to quit the running guest before replacing it.
     var terminateRunning: Bool
+    /// Self-update protocol (SourceBox updating itself, ZC 2.0.0.9):
+    /// the requester is the target. The host must copy the payload out of
+    /// the group first, terminate the requesting guest (including a
+    /// classic-mode running copy, not only multitasking windows), swap
+    /// the bundle, write the Result, then relaunch the target so the new
+    /// build can reconcile. On failure after termination the host
+    /// relaunches the old build. Absent/false for ordinary installs;
+    /// older hosts ignore these fields and still get silent +
+    /// terminateRunning behavior.
+    var selfUpdate: Bool? = nil
+    var requesterBundleIdentifier: String? = nil
+    var relaunchAfterInstall: Bool? = nil
+    var expectedVersion: String? = nil
+    var expectedBuild: String? = nil
 }
 
 struct ZeusResultPayload: Decodable, Sendable {

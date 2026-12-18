@@ -17,6 +17,7 @@ struct SourceBoxApp: App {
     @StateObject private var store = SourceStore()
     @StateObject private var downloads = DownloadEngine()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var pendingTab: SourceBoxTab?
 
     init() {
         URLCache.shared.memoryCapacity = 16 * 1024 * 1024
@@ -25,9 +26,12 @@ struct SourceBoxApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(pendingTab: $pendingTab)
                 .environmentObject(store)
                 .environmentObject(downloads)
+                .onOpenURL { url in
+                    handleOpenURL(url)
+                }
                 .task {
                     downloads.onJobCompleted = { job in
                         Task { @MainActor in
@@ -38,10 +42,49 @@ struct SourceBoxApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        store.refreshInstalled()
-                        DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+                        // Let the first frame render from cache before
+                        // reconciling installed state (resume black-screen
+                        // guard: heavy work must not block first frame).
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(150))
+                            store.refreshInstalled()
+                            DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+                        }
                     }
                 }
+        }
+    }
+
+    /// Handles sourcebox://download?url=… deep links and IPA files opened
+    /// into SourceBox from Files/share sheets. A source link shared this
+    /// way is routed to source management instead of the downloader.
+    private func handleOpenURL(_ url: URL) {
+        if url.isFileURL {
+            downloads.enqueueLocalFile(url)
+            pendingTab = .downloads
+            return
+        }
+        switch LinkDownloadParser.parse(url.absoluteString) {
+        case .success(let link):
+            pendingTab = .downloads
+            Task { @MainActor in
+                var target = link
+                if link.isManifest {
+                    switch await LinkDownloadParser.resolveManifest(link.url) {
+                    case .success(let ipaURL):
+                        target = ParsedLink(url: ipaURL, isManifest: false, suggestedName: link.suggestedName, guessedVersion: link.guessedVersion)
+                    case .failure(let error):
+                        store.globalError = error.userMessage
+                        return
+                    }
+                }
+                downloads.enqueueLink(url: target.url, name: target.suggestedName, version: target.guessedVersion)
+            }
+        case .failure(.looksLikeSource(let sourceURL)):
+            store.addSource(urlString: sourceURL.absoluteString)
+            pendingTab = .sources
+        case .failure(let error):
+            store.globalError = error.userMessage
         }
     }
 }

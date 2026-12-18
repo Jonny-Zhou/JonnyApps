@@ -9,13 +9,22 @@ private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unc
 
     func download(request: URLRequest, session: URLSession, onProgress: @escaping (Double) -> Void) async throws -> (URL, URLResponse) {
         self.onProgress = onProgress
-        return try await withCheckedThrowingContinuation { continuation in
-            self.continuation = continuation
-            let task = session.downloadTask(with: request)
-            task.delegate = self
-            task.resume()
+        // Cancellation must reach the URLSession task, otherwise a refresh
+        // timeout cannot actually stop a stalled transfer.
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                self.continuation = continuation
+                let task = session.downloadTask(with: request)
+                self.task = task
+                task.delegate = self
+                task.resume()
+            }
+        } onCancel: {
+            task?.cancel()
         }
     }
+
+    private var task: URLSessionDownloadTask?
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
@@ -51,6 +60,136 @@ private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unc
     }
 }
 
+/// Display metadata for one source, persisted separately from the catalog
+/// payload: cards show the real name/icon/count immediately on relaunch,
+/// and a damaged payload cache never degrades the list to raw domains.
+struct SourceMetadata: Codable, Sendable {
+    var name: String
+    var iconURL: String?
+    var tintColor: String?
+    var appCount: Int
+    var lockedCount: Int
+    var isStore: Bool
+    var updatedAt: Date
+
+    init(source: AltSource) {
+        name = source.name
+        iconURL = source.iconURL
+        tintColor = source.tintColor
+        appCount = source.apps.count
+        lockedCount = source.lockedCount
+        isStore = source.isStore
+        updatedAt = Date()
+    }
+}
+
+/// Outcome of adding one source link (bulk import reports these per link).
+enum SourceImportOutcome: Equatable {
+    case added
+    case existing
+    case invalid(String)
+
+    var label: String {
+        switch self {
+        case .added: return "已添加"
+        case .existing: return "已存在，已跳过"
+        case .invalid(let reason): return "无效：\(reason)"
+        }
+    }
+}
+
+struct SourceImportResult: Identifiable {
+    var id = UUID()
+    var link: String
+    var outcome: SourceImportOutcome
+}
+
+/// Extracts every http(s) link from free-form pasted text: one-per-line
+/// lists, markdown, or links embedded in prose with CJK punctuation.
+/// Results are normalized (GitHub blob → raw) and deduped.
+enum SourceLinkExtractor {
+    static func extract(_ text: String) -> [String] {
+        let pattern = #"https?://[^\s<>"'`，。；：！？、【】「」『』《》]+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return []
+        }
+        let nsText = text as NSString
+        var seen: Set<String> = []
+        var links: [String] = []
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: nsText.length)) {
+            var candidate = nsText.substring(with: match.range)
+            // Trim trailing punctuation that prose/markdown glues on.
+            let trailing = CharacterSet(charactersIn: ".,;:!?)]}>")
+            while let last = candidate.unicodeScalars.last, trailing.contains(last) {
+                candidate.removeLast()
+            }
+            let normalized = SourceStore.normalizedSourceURLString(candidate)
+            guard let url = URL(string: normalized),
+                  let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+                  url.host != nil else { continue }
+            if seen.insert(normalized).inserted {
+                links.append(normalized)
+            }
+        }
+        return links
+    }
+}
+
+/// Crash-safe JSON file persistence: write to a temp file in the same
+/// directory, rotate the previous good file to a .bak sibling, then
+/// rename over the main file. Loads validate and fall back to the .bak
+/// (last-good) copy, so a crash mid-write can never corrupt state.
+enum StateFiles {
+    static var root: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let root = base.appending(path: "SourceBoxState", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    static func file(_ name: String) -> URL {
+        root.appending(path: name, directoryHint: .notDirectory)
+    }
+
+    private static func backup(_ name: String) -> URL {
+        root.appending(path: name + ".bak", directoryHint: .notDirectory)
+    }
+
+    static func write(_ data: Data, to name: String) {
+        let fm = FileManager.default
+        let main = file(name)
+        let temp = root.appending(path: name + ".tmp-" + UUID().uuidString, directoryHint: .notDirectory)
+        do {
+            try data.write(to: temp, options: [])
+            if let handle = try? FileHandle(forWritingTo: temp) {
+                try? handle.synchronize()
+                try? handle.close()
+            }
+            if fm.fileExists(atPath: main.path) {
+                let bak = backup(name)
+                try? fm.removeItem(at: bak)
+                try? fm.copyItem(at: main, to: bak)
+                _ = try fm.replaceItemAt(main, withItemAt: temp)
+            } else {
+                try fm.moveItem(at: temp, to: main)
+            }
+        } catch {
+            try? fm.removeItem(at: temp)
+        }
+    }
+
+    /// Main file first, then last-good backup; each candidate must pass
+    /// the caller's validation before it is accepted.
+    static func load(_ name: String, validate: (Data) -> Bool) -> Data? {
+        for candidate in [file(name), backup(name)] {
+            if let data = try? Data(contentsOf: candidate), !data.isEmpty, validate(data) {
+                return data
+            }
+        }
+        return nil
+    }
+}
+
 /// Owns source records, fetched source payloads (disk cache with TTL),
 /// installed-app state, and dispatch records.
 @MainActor
@@ -60,6 +199,13 @@ final class SourceStore: ObservableObject {
     @Published private(set) var refreshing: Set<UUID> = []
     /// Download progress (0...1) per refreshing source; nil when unknown.
     @Published private(set) var refreshProgress: [UUID: Double] = [:]
+    /// Persisted per-source display metadata (name/icon/count), kept apart
+    /// from catalog payloads so cards render correctly on relaunch even
+    /// before payloads finish loading or if a payload cache is damaged.
+    @Published private(set) var metadata: [UUID: SourceMetadata] = [:]
+    private var refreshStartedAt: [UUID: Date] = [:]
+    private var watchdogTask: Task<Void, Never>?
+    private var cacheLoadTask: Task<Void, Never>?
     @Published private(set) var installed: [String: InstalledApp] = [:] { didSet { catalogDirty = true } }
     @Published var globalError: String?
     /// Device UDID used for UDID self-sign stores (persisted).
@@ -77,13 +223,30 @@ final class SourceStore: ObservableObject {
     private let udidKey = "sourcebox.udid.v1"
 
     // Catalog cache: rebuilding + sorting tens of thousands of apps on every
-    // view access was the main jank source with big sources. Rebuild only
-    // when records/payloads/installed change.
+    // view access was the main jank source with big sources. Rebuilds run
+    // off the main thread and publish precomputed indexes (default + newest
+    // order, per-source lists), so sort switches are instant array swaps
+    // and the first frame after resume renders the previous cache instead
+    // of blocking on a rebuild.
     private var catalogDirty = true
     private var cachedCatalog: [CatalogApp] = []
+    private var cachedCatalogNewest: [CatalogApp] = []
     private var cachedUpdates: [CatalogApp] = []
     private var cachedUpToDate: [CatalogApp] = []
     private var cachedIgnored: [CatalogApp] = []
+    private var cachedSourceEntries: [UUID: SourceEntryPair] = [:]
+    private var rebuildTask: Task<Void, Never>?
+    private var rebuildGeneration = 0
+    /// Bumped every time a rebuilt catalog is published; views key their
+    /// filtering tasks on it.
+    @Published private(set) var catalogGeneration = 0
+    /// True while an off-main rebuild is in flight (subtle progress only).
+    @Published private(set) var catalogUpdating = false
+
+    struct SourceEntryPair: Sendable {
+        var defaultOrder: [CatalogApp]
+        var newest: [CatalogApp]
+    }
 
     /// Update-ignore state: whole apps (by group key) and single versions.
     @Published private(set) var ignoredAppKeys: Set<String> = [] { didSet { catalogDirty = true } }
@@ -97,6 +260,7 @@ final class SourceStore: ObservableObject {
         skippedVersions = UserDefaults.standard.dictionary(forKey: skippedVersionsKey) as? [String: String] ?? [:]
         loadRecords()
         loadDispatchRecords()
+        loadMetadata()
         if !UserDefaults.standard.bool(forKey: seededKey) {
             UserDefaults.standard.set(true, forKey: seededKey)
             if records.isEmpty {
@@ -104,31 +268,47 @@ final class SourceStore: ObservableObject {
             }
         }
         // Parse cached payloads off the main actor so a 10 MB store source
-        // never blocks first frame.
-        Task { await loadCachedPayloads() }
+        // never blocks first frame. Refreshes await this load so they
+        // never race it (the race made relaunch show raw domains with
+        // stuck spinners while a full refetch crawled).
+        cacheLoadTask = Task { await loadCachedPayloads() }
+        startRefreshWatchdog()
         refreshInstalled()
     }
 
     // MARK: Derived catalog
 
     var catalog: [CatalogApp] {
-        rebuildCatalogIfNeeded()
+        scheduleRebuildIfNeeded()
         return cachedCatalog
     }
 
+    /// Precomputed newest-first catalog (instant sort swap, no sorting in views).
+    var catalogNewest: [CatalogApp] {
+        scheduleRebuildIfNeeded()
+        return cachedCatalogNewest
+    }
+
+    /// Precomputed per-source entries in the requested order.
+    func sourceEntries(_ sourceID: UUID, sort: CatalogSort) -> [CatalogApp] {
+        scheduleRebuildIfNeeded()
+        guard let pair = cachedSourceEntries[sourceID] else { return [] }
+        return sort == .newest ? pair.newest : pair.defaultOrder
+    }
+
     var updates: [CatalogApp] {
-        rebuildCatalogIfNeeded()
+        scheduleRebuildIfNeeded()
         return cachedUpdates
     }
 
     var upToDate: [CatalogApp] {
-        rebuildCatalogIfNeeded()
+        scheduleRebuildIfNeeded()
         return cachedUpToDate
     }
 
     /// Installed apps whose updates are ignored/skipped (for restore UI).
     var ignoredUpdates: [CatalogApp] {
-        rebuildCatalogIfNeeded()
+        scheduleRebuildIfNeeded()
         return cachedIgnored
     }
 
@@ -160,19 +340,97 @@ final class SourceStore: ObservableObject {
         skippedVersions[entry.groupKey]
     }
 
-    private func rebuildCatalogIfNeeded() {
-        guard catalogDirty else { return }
+    /// Schedules an off-main catalog rebuild when inputs changed. Views
+    /// keep rendering the previous cache meanwhile; the rebuilt indexes
+    /// swap in atomically with a generation bump.
+    private var rebuildScheduled = false
+
+    private func scheduleRebuildIfNeeded() {
+        // Called from view bodies via the catalog accessors: only flip a
+        // plain flag synchronously; published state changes happen in the
+        // deferred begin step, never during a view update.
+        guard catalogDirty, !rebuildScheduled else { return }
+        rebuildScheduled = true
+        Task { @MainActor in
+            self.beginRebuild()
+        }
+    }
+
+    private func beginRebuild() {
+        guard catalogDirty else {
+            rebuildScheduled = false
+            return
+        }
         catalogDirty = false
+        catalogUpdating = true
+        rebuildGeneration += 1
+        let generation = rebuildGeneration
+        let snapshot = CatalogSnapshot(
+            records: records,
+            payloads: payloads,
+            installed: installed,
+            ignoredAppKeys: ignoredAppKeys,
+            skippedVersions: skippedVersions
+        )
+        rebuildTask = Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.computeCatalog(snapshot)
+            }.value
+            rebuildTask = nil
+            rebuildScheduled = false
+            catalogUpdating = false
+            guard generation == rebuildGeneration else {
+                scheduleRebuildIfNeeded()
+                return
+            }
+            cachedCatalog = result.catalog
+            cachedCatalogNewest = result.catalogNewest
+            cachedUpdates = result.updates
+            cachedUpToDate = result.upToDate
+            cachedIgnored = result.ignored
+            cachedSourceEntries = result.sourceEntries
+            catalogGeneration += 1
+            if catalogDirty { scheduleRebuildIfNeeded() }
+        }
+    }
+
+    private struct CatalogSnapshot: Sendable {
+        var records: [SourceRecord]
+        var payloads: [UUID: AltSource]
+        var installed: [String: InstalledApp]
+        var ignoredAppKeys: Set<String>
+        var skippedVersions: [String: String]
+    }
+
+    private struct CatalogResult: Sendable {
+        var catalog: [CatalogApp]
+        var catalogNewest: [CatalogApp]
+        var updates: [CatalogApp]
+        var upToDate: [CatalogApp]
+        var ignored: [CatalogApp]
+        var sourceEntries: [UUID: SourceEntryPair]
+    }
+
+    /// Pure catalog computation (runs off the main thread): cross-source
+    /// grouping, both sort orders, per-source grouped lists, update
+    /// classification. All outputs are deduped by row ID so SwiftUI lists
+    /// never see duplicate identities.
+    private nonisolated static func computeCatalog(_ snapshot: CatalogSnapshot) -> CatalogResult {
         // Flatten every enabled source's apps, then group the same app
         // across sources into one entry (bundle ID when present; UDID-store
         // apps by cleaned name + major version, joining a bundle-ID group
         // when name and version line match).
         var entries: [CatalogApp] = []
-        for record in records where record.enabled {
-            guard let source = payloads[record.id] else { continue }
+        var perSource: [UUID: [CatalogApp]] = [:]
+        for record in snapshot.records where record.enabled {
+            guard let source = snapshot.payloads[record.id] else { continue }
+            var sourceEntries: [CatalogApp] = []
             for app in source.apps where app.latest != nil {
-                entries.append(CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor))
+                let entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
+                entries.append(entry)
+                sourceEntries.append(entry)
             }
+            perSource[record.id] = sourceEntries
         }
         var groups: [String: [CatalogApp]] = [:]
         var bidGroupByName: [String: String] = [:]
@@ -195,26 +453,26 @@ final class SourceStore: ObservableObject {
         var primaries: [CatalogApp] = []
         primaries.reserveCapacity(groups.count)
         for (key, members) in groups {
-            var primary = members.max { a, b in
-                let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
-                if sa.0 != sb.0 { return sa.0 < sb.0 }
-                if sa.1 != sb.1 { return sa.1 < sb.1 }
-                return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
-            } ?? members[0]
+            guard var primary = primaryEntry(members) else { continue }
             primary.groupKey = key
             primary.alternates = members
                 .filter { $0.id != primary.id }
                 .sorted { VersionCompare.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedDescending }
             primaries.append(primary)
         }
-        cachedCatalog = primaries.sorted { $0.app.name.localizedCompare($1.app.name) == .orderedAscending }
+        let catalog = dedupedByID(primaries.sorted {
+            let byName = $0.app.name.localizedCompare($1.app.name)
+            if byName != .orderedSame { return byName == .orderedAscending }
+            return $0.id < $1.id
+        })
+        let catalogNewest = dedupedByID(CatalogSort.newest.sorted(catalog))
         var upd: [CatalogApp] = []
         var fresh: [CatalogApp] = []
         var ignored: [CatalogApp] = []
-        for entry in cachedCatalog {
-            guard let installedApp = entry.groupMembers.compactMap({ installed[$0.app.bundleIdentifier] }).first,
+        for entry in catalog {
+            guard let installedApp = entry.groupMembers.compactMap({ snapshot.installed[$0.app.bundleIdentifier] }).first,
                   let installedVersion = installedApp.version else { continue }
-            if ignoredAppKeys.contains(entry.groupKey) {
+            if snapshot.ignoredAppKeys.contains(entry.groupKey) {
                 ignored.append(entry)
                 continue
             }
@@ -223,7 +481,7 @@ final class SourceStore: ObservableObject {
                 continue
             }
             if VersionCompare.isNewer(version: best.version, build: best.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
-                if skippedVersions[entry.groupKey] == best.version {
+                if snapshot.skippedVersions[entry.groupKey] == best.version {
                     ignored.append(entry)
                 } else {
                     upd.append(entry)
@@ -232,9 +490,60 @@ final class SourceStore: ObservableObject {
                 fresh.append(entry)
             }
         }
-        cachedUpdates = upd
-        cachedUpToDate = fresh
-        cachedIgnored = ignored
+        var sourcePairs: [UUID: SourceEntryPair] = [:]
+        for (sourceID, sourceEntries) in perSource {
+            let grouped = dedupedByID(groupedWithinSource(sourceEntries))
+            sourcePairs[sourceID] = SourceEntryPair(
+                defaultOrder: grouped,
+                newest: dedupedByID(CatalogSort.newest.sorted(grouped))
+            )
+        }
+        return CatalogResult(
+            catalog: catalog,
+            catalogNewest: catalogNewest,
+            updates: upd,
+            upToDate: fresh,
+            ignored: ignored,
+            sourceEntries: sourcePairs
+        )
+    }
+
+    private nonisolated static func primaryEntry(_ members: [CatalogApp]) -> CatalogApp? {
+        members.max { a, b in
+            let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
+            if sa.0 != sb.0 { return sa.0 < sb.0 }
+            if sa.1 != sb.1 { return sa.1 < sb.1 }
+            let byVersion = VersionCompare.compare(sa.2, sb.2)
+            if byVersion != .orderedSame { return byVersion == .orderedAscending }
+            return a.id < b.id
+        }
+    }
+
+    /// Merges same-app duplicates inside one source into a single row,
+    /// preserving first-appearance (source) order.
+    private nonisolated static func groupedWithinSource(_ entries: [CatalogApp]) -> [CatalogApp] {
+        var groups: [String: [CatalogApp]] = [:]
+        var order: [String] = []
+        for entry in entries {
+            let key = entry.app.isStoreApp
+                ? "name:" + CatalogApp.normalizedName(entry.app.name) + "|" + CatalogApp.majorVersion(entry.latest?.version)
+                : "bid:" + entry.app.bundleIdentifier
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(entry)
+        }
+        return order.compactMap { key in
+            guard let members = groups[key], var primary = primaryEntry(members) else { return nil }
+            primary.groupKey = key
+            primary.alternates = members.filter { $0.id != primary.id }
+            return primary
+        }
+    }
+
+    /// Drops later rows whose SwiftUI identity repeats an earlier one.
+    private nonisolated static func dedupedByID(_ entries: [CatalogApp]) -> [CatalogApp] {
+        var seen: Set<String> = []
+        seen.reserveCapacity(entries.count)
+        return entries.filter { seen.insert($0.id).inserted }
     }
 
     func installState(for entry: CatalogApp, downloads: DownloadEngine) -> AppInstallState {
@@ -292,15 +601,16 @@ final class SourceStore: ObservableObject {
         return trimmed
     }
 
-    func addSource(urlString: String, refresh: Bool = true) {
+    @discardableResult
+    func addSource(urlString: String, refresh: Bool = true, reportError: Bool = true) -> SourceImportOutcome {
         let trimmed = Self.normalizedSourceURLString(urlString)
-        guard let url = URL(string: trimmed), url.scheme == "https" || url.scheme == "http" else {
-            globalError = "源地址无效，请输入 http(s) 链接"
-            return
+        guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host != nil else {
+            if reportError { globalError = "源地址无效，请输入 http(s) 链接" }
+            return .invalid("不是有效的 http(s) 链接")
         }
         if records.contains(where: { $0.urlString == trimmed }) {
-            globalError = "这个源已经添加过了"
-            return
+            if reportError { globalError = "这个源已经添加过了" }
+            return .existing
         }
         let record = SourceRecord(
             id: UUID(),
@@ -316,6 +626,26 @@ final class SourceStore: ObservableObject {
         if refresh {
             Task { await refreshSource(record.id, force: true) }
         }
+        return .added
+    }
+
+    /// Bulk import: extracts every http(s) link from pasted text (links
+    /// may be one-per-line or embedded in prose), dedupes, skips sources
+    /// already present, adds the rest in one go, and returns a per-link
+    /// result summary. Refresh runs once for the whole batch.
+    func addSources(fromText text: String) -> [SourceImportResult] {
+        let links = SourceLinkExtractor.extract(text)
+        var results: [SourceImportResult] = []
+        var addedAny = false
+        for link in links {
+            let outcome = addSource(urlString: link, refresh: false, reportError: false)
+            if outcome == .added { addedAny = true }
+            results.append(SourceImportResult(link: link, outcome: outcome))
+        }
+        if addedAny {
+            Task { await refreshAll(force: false) }
+        }
+        return results
     }
 
     func addLocalSource(data: Data, suggestedName: String) {
@@ -332,6 +662,7 @@ final class SourceStore: ObservableObject {
             )
             records.append(record)
             payloads[record.id] = source
+            updateMetadata(for: record.id, source: source)
             writeCache(data, for: record.id)
             saveRecords()
         } catch let parseError as SourceParseError {
@@ -344,7 +675,10 @@ final class SourceStore: ObservableObject {
     func deleteSource(_ record: SourceRecord) {
         records.removeAll { $0.id == record.id }
         payloads[record.id] = nil
+        metadata[record.id] = nil
+        saveMetadata()
         try? FileManager.default.removeItem(at: cacheURL(for: record.id))
+        try? FileManager.default.removeItem(at: cacheBackupURL(for: record.id))
         saveRecords()
     }
 
@@ -363,7 +697,35 @@ final class SourceStore: ObservableObject {
     }
 
     func sourceName(for record: SourceRecord) -> String {
-        payloads[record.id]?.name ?? record.url?.host ?? record.urlString
+        payloads[record.id]?.name ?? metadata[record.id]?.name ?? record.url?.host ?? record.urlString
+    }
+
+    /// App count for cards: live payload first, persisted metadata next,
+    /// so counts never vanish while payloads reload.
+    func appCount(for record: SourceRecord) -> Int? {
+        payloads[record.id]?.apps.count ?? metadata[record.id]?.appCount
+    }
+
+    func sourceIconURL(for record: SourceRecord) -> String? {
+        payloads[record.id]?.iconURL ?? metadata[record.id]?.iconURL
+    }
+
+    func sourceTint(for record: SourceRecord) -> String? {
+        payloads[record.id]?.tintColor ?? metadata[record.id]?.tintColor
+    }
+
+    func lockedCount(for record: SourceRecord) -> Int {
+        payloads[record.id]?.lockedCount ?? metadata[record.id]?.lockedCount ?? 0
+    }
+
+    func isStoreSource(_ record: SourceRecord) -> Bool {
+        record.isStore || (payloads[record.id]?.isStore ?? false) || (metadata[record.id]?.isStore ?? false)
+    }
+
+    /// Records display metadata from a parsed payload and persists it.
+    private func updateMetadata(for id: UUID, source: AltSource) {
+        metadata[id] = SourceMetadata(source: source)
+        saveMetadata()
     }
 
     // MARK: Fetching
@@ -505,6 +867,10 @@ final class SourceStore: ObservableObject {
     }
 
     func refreshSource(_ id: UUID, force: Bool) async {
+        // Never race the initial cache load: deciding "no payload, must
+        // fetch" before cached payloads land caused the post-crash
+        // raw-domain + stuck-spinner state.
+        await cacheLoadTask?.value
         guard let idx = records.firstIndex(where: { $0.id == id }) else { return }
         let record = records[idx]
         guard record.enabled, !record.isLocalFile, let url = fetchURL(for: record) else { return }
@@ -513,12 +879,16 @@ final class SourceStore: ObservableObject {
         }
         if refreshing.contains(id) { return }
         refreshing.insert(id)
+        refreshStartedAt[id] = Date()
         defer {
             refreshing.remove(id)
             refreshProgress[id] = nil
+            refreshStartedAt[id] = nil
         }
         do {
-            let (data, etag, lastModified, notModified) = try await fetchSourceData(url: url, record: record)
+            let (data, etag, lastModified, notModified) = try await withRefreshTimeout(record: record) {
+                try await self.fetchSourceData(url: url, record: record)
+            }
             if notModified {
                 if let i = records.firstIndex(where: { $0.id == id }) {
                     records[i].lastFetchedAt = Date()
@@ -533,6 +903,7 @@ final class SourceStore: ObservableObject {
                 try SourceParser.parse(data, fallbackName: fallback)
             }.value
             payloads[id] = source
+            updateMetadata(for: id, source: source)
             writeCache(data, for: id)
             if let i = records.firstIndex(where: { $0.id == id }) {
                 records[i].lastFetchedAt = Date()
@@ -548,6 +919,55 @@ final class SourceStore: ObservableObject {
                 records[i].lastError = errorMessage(error)
             }
             saveRecords()
+        }
+    }
+
+    /// Overall refresh deadline: mirror retries against a stalling server
+    /// used to keep the spinner alive for many minutes. The deadline caps
+    /// the whole attempt chain; the watchdog below is the backstop.
+    private func refreshDeadline(for record: SourceRecord) -> TimeInterval {
+        (record.isStore || (record.lastBytes ?? 0) > 2_000_000) ? 180 : 60
+    }
+
+    private func withRefreshTimeout<T: Sendable>(
+        record: SourceRecord,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let deadline = refreshDeadline(for: record)
+        return try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask { try await operation() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(deadline))
+                throw StoreError.timeout
+            }
+            guard let result = try await group.next() else { throw StoreError.badResponse }
+            group.cancelAll()
+            return result
+        }
+    }
+
+    /// Backstop for any refresh that somehow outlives its deadline
+    /// (leaked continuation, wedged parse): force-clear the spinner state
+    /// and surface a timeout error instead of spinning forever.
+    private func startRefreshWatchdog() {
+        watchdogTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                let now = Date()
+                let expired = refreshStartedAt.filter { id, started in
+                    guard let record = records.first(where: { $0.id == id }) else { return false }
+                    return now.timeIntervalSince(started) > refreshDeadline(for: record) + 30
+                }.map { $0.key }
+                for id in expired {
+                    refreshing.remove(id)
+                    refreshProgress[id] = nil
+                    refreshStartedAt[id] = nil
+                    if let i = records.firstIndex(where: { $0.id == id }) {
+                        records[i].lastError = StoreError.timeout.message
+                    }
+                }
+                if !expired.isEmpty { saveRecords() }
+            }
         }
     }
 
@@ -574,10 +994,12 @@ final class SourceStore: ObservableObject {
         // longer inactivity budget: NAS-hosted stores stall while generating.
         let isLarge = record.isStore || (record.lastBytes ?? 0) > 2_000_000
         for attempt in 0..<3 {
+            try Task.checkCancellation()
             if attempt > 0 {
                 try? await Task.sleep(for: .seconds(attempt == 1 ? 2 : 5))
             }
             for candidate in candidateURLs(for: url) {
+                try Task.checkCancellation()
                 do {
                     var request = URLRequest(url: candidate)
                     request.timeoutInterval = candidate == url ? (isLarge ? 90 : 30) : 20
@@ -639,11 +1061,13 @@ final class SourceStore: ObservableObject {
     enum StoreError: Error {
         case badResponse
         case http(Int)
+        case timeout
 
         var message: String {
             switch self {
             case .badResponse: return "源服务器无响应"
             case .http(let code): return "源服务器返回 \(code)"
+            case .timeout: return "刷新超时，请稍后重试"
             }
         }
     }
@@ -663,9 +1087,7 @@ final class SourceStore: ObservableObject {
             succeeded: succeeded,
             finishedAt: Date()
         )
-        if let data = try? JSONEncoder().encode(dispatchRecords) {
-            UserDefaults.standard.set(data, forKey: dispatchKey)
-        }
+        saveDispatchRecords()
         if succeeded {
             // Flip to 已安装 immediately (host confirmation already arrived);
             // the host manifest may lag a few seconds behind.
@@ -710,8 +1132,20 @@ final class SourceStore: ObservableObject {
         cacheRoot.appending(path: id.uuidString + ".json", directoryHint: .notDirectory)
     }
 
+    private func cacheBackupURL(for id: UUID) -> URL {
+        cacheRoot.appending(path: id.uuidString + ".json.bak", directoryHint: .notDirectory)
+    }
+
+    /// Rotates the previous cache to .bak, then atomically replaces it.
+    /// Only called with data that already parsed successfully.
     private func writeCache(_ data: Data, for id: UUID) {
-        try? data.write(to: cacheURL(for: id), options: [.atomic])
+        let fm = FileManager.default
+        let main = cacheURL(for: id)
+        if fm.fileExists(atPath: main.path) {
+            try? fm.removeItem(at: cacheBackupURL(for: id))
+            try? fm.copyItem(at: main, to: cacheBackupURL(for: id))
+        }
+        try? data.write(to: main, options: [.atomic])
     }
 
     private func loadCachedPayloads() async {
@@ -720,33 +1154,108 @@ final class SourceStore: ObservableObject {
         let parsed: [(UUID, AltSource)] = await Task.detached(priority: .userInitiated) {
             var out: [(UUID, AltSource)] = []
             for record in snapshot {
-                let url = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
-                guard let data = try? Data(contentsOf: url),
-                      let source = try? SourceParser.parse(data, fallbackName: record.url?.host) else { continue }
-                out.append((record.id, source))
+                let main = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
+                let backup = root.appending(path: record.id.uuidString + ".json.bak", directoryHint: .notDirectory)
+                var source: AltSource?
+                if let data = try? Data(contentsOf: main) {
+                    source = try? SourceParser.parse(data, fallbackName: record.url?.host)
+                }
+                if source == nil, let data = try? Data(contentsOf: backup),
+                   let recovered = try? SourceParser.parse(data, fallbackName: record.url?.host) {
+                    // Main cache damaged (e.g. crash mid-write in an older
+                    // build): restore the last-good copy.
+                    source = recovered
+                    try? data.write(to: main, options: [.atomic])
+                }
+                if let source { out.append((record.id, source)) }
             }
             return out
         }.value
+        var repairedMetadata = false
         for (id, source) in parsed where payloads[id] == nil {
             payloads[id] = source
+            // Migration/repair: rebuild display metadata from cached
+            // payloads when it is missing or stale.
+            if metadata[id] == nil || metadata[id]?.appCount != source.apps.count {
+                metadata[id] = SourceMetadata(source: source)
+                repairedMetadata = true
+            }
         }
+        if repairedMetadata { saveMetadata() }
     }
 
+    // MARK: Records / dispatch / metadata persistence
+    //
+    // File-backed with temp+rename writes and last-good backups
+    // (StateFiles). Legacy UserDefaults copies are read once as a
+    // migration fallback and kept updated as a secondary mirror.
+
     private func saveRecords() {
-        if let data = try? JSONEncoder().encode(records) {
-            UserDefaults.standard.set(data, forKey: recordsKey)
-        }
+        guard let data = try? JSONEncoder().encode(records) else { return }
+        StateFiles.write(data, to: "records.json")
+        UserDefaults.standard.set(data, forKey: recordsKey)
     }
 
     private func loadRecords() {
-        guard let data = UserDefaults.standard.data(forKey: recordsKey),
-              let decoded = try? JSONDecoder().decode([SourceRecord].self, from: data) else { return }
-        records = decoded
+        let validate: (Data) -> Bool = { data in
+            (try? JSONDecoder().decode([SourceRecord].self, from: data)) != nil
+        }
+        var decoded: [SourceRecord]?
+        if let data = StateFiles.load("records.json", validate: validate) {
+            decoded = try? JSONDecoder().decode([SourceRecord].self, from: data)
+        }
+        if decoded == nil, let legacy = UserDefaults.standard.data(forKey: recordsKey) {
+            decoded = try? JSONDecoder().decode([SourceRecord].self, from: legacy)
+        }
+        guard let decoded else { return }
+        // Repair pass: drop unusable entries, dedupe IDs.
+        var seen: Set<UUID> = []
+        records = decoded.filter { record in
+            guard seen.insert(record.id).inserted else { return false }
+            if record.isLocalFile { return true }
+            guard let url = record.url, url.scheme == "https" || url.scheme == "http" else { return false }
+            return true
+        }
+        // Persist the repaired/migrated state in the new format.
+        saveRecords()
+    }
+
+    private func saveDispatchRecords() {
+        guard let data = try? JSONEncoder().encode(dispatchRecords) else { return }
+        StateFiles.write(data, to: "dispatch.json")
+        UserDefaults.standard.set(data, forKey: dispatchKey)
     }
 
     private func loadDispatchRecords() {
-        guard let data = UserDefaults.standard.data(forKey: dispatchKey),
-              let decoded = try? JSONDecoder().decode([String: DispatchRecord].self, from: data) else { return }
-        dispatchRecords = decoded
+        let validate: (Data) -> Bool = { data in
+            (try? JSONDecoder().decode([String: DispatchRecord].self, from: data)) != nil
+        }
+        if let data = StateFiles.load("dispatch.json", validate: validate),
+           let decoded = try? JSONDecoder().decode([String: DispatchRecord].self, from: data) {
+            dispatchRecords = decoded
+            return
+        }
+        if let legacy = UserDefaults.standard.data(forKey: dispatchKey),
+           let decoded = try? JSONDecoder().decode([String: DispatchRecord].self, from: legacy) {
+            dispatchRecords = decoded
+            saveDispatchRecords()
+        }
+    }
+
+    private func saveMetadata() {
+        let encodable = Dictionary(uniqueKeysWithValues: metadata.map { ($0.key.uuidString, $0.value) })
+        guard let data = try? JSONEncoder().encode(encodable) else { return }
+        StateFiles.write(data, to: "metadata.json")
+    }
+
+    private func loadMetadata() {
+        let validate: (Data) -> Bool = { data in
+            (try? JSONDecoder().decode([String: SourceMetadata].self, from: data)) != nil
+        }
+        guard let data = StateFiles.load("metadata.json", validate: validate),
+              let decoded = try? JSONDecoder().decode([String: SourceMetadata].self, from: data) else { return }
+        metadata = Dictionary(decoded.compactMap { key, value in
+            UUID(uuidString: key).map { ($0, value) }
+        }, uniquingKeysWith: { _, new in new })
     }
 }

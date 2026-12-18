@@ -847,6 +847,10 @@ struct CatalogApp: Identifiable, Sendable {
     var alternates: [CatalogApp] = []
     /// Stable group identity ("bid:…" or "name:…|major"); ignore rules key on it.
     var groupKey: String = ""
+    /// Latest version date, parsed once at construction. Sorting must never
+    /// parse dates inside the comparator: with 22k entries the old
+    /// parse-per-comparison sort froze (and watchdog-killed) the app.
+    var latestDate: Date?
 
     init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?) {
         self.app = app
@@ -856,6 +860,7 @@ struct CatalogApp: Identifiable, Sendable {
         self.searchText = [app.name, app.bundleIdentifier, app.developerName ?? "", app.subtitle ?? ""]
             .joined(separator: " ")
             .lowercased()
+        self.latestDate = app.latest?.parsedDate
     }
 
     var id: String { app.bundleIdentifier + "|" + sourceID.uuidString }
@@ -968,16 +973,22 @@ enum CatalogSort: String {
         }
     }
 
+    /// Sorts using precomputed dates only (never parses inside the
+    /// comparator) with a total order (date → name → id) so the result is
+    /// a strict weak ordering on every input. Big lists should still use
+    /// SourceStore's precomputed indexes instead of sorting in a view.
     func sorted(_ entries: [CatalogApp]) -> [CatalogApp] {
         switch self {
         case .defaultOrder:
             return entries
         case .newest:
             return entries.sorted {
-                let a = $0.latest?.parsedDate ?? .distantPast
-                let b = $1.latest?.parsedDate ?? .distantPast
+                let a = $0.latestDate ?? .distantPast
+                let b = $1.latestDate ?? .distantPast
                 if a != b { return a > b }
-                return $0.app.name.localizedCompare($1.app.name) == .orderedAscending
+                let byName = $0.app.name.localizedCompare($1.app.name)
+                if byName != .orderedSame { return byName == .orderedAscending }
+                return $0.id < $1.id
             }
         }
     }

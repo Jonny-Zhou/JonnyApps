@@ -37,7 +37,14 @@ enum SourceBoxTab: Int, CaseIterable {
 struct RootView: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var pendingTab: SourceBoxTab?
     @State private var tab: SourceBoxTab = .sources
+    /// Resume recovery: returning from background could leave the page
+    /// crossfade stuck invisible (black screen). On becoming active we
+    /// force a visibility reset and rebuild the glass dock.
+    @State private var pagesVisible = true
+    @State private var resumeEpoch = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -53,6 +60,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             GlassDock(tab: $tab, updateCount: store.updates.count)
+                .id(resumeEpoch)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
         }
@@ -66,13 +74,34 @@ struct RootView: View {
             store.refreshInstalled()
             DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
         }
+        .onChange(of: pendingTab) { _, pending in
+            if let pending {
+                tab = pending
+                pendingTab = nil
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // Force the active page visible again on the next runloop and
+            // rebuild the glass dock: covers a crossfade left at opacity 0
+            // and a glass container that didn't re-render after resume.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { pagesVisible = false }
+            DispatchQueue.main.async {
+                var restore = Transaction()
+                restore.disablesAnimations = true
+                withTransaction(restore) { pagesVisible = true }
+                resumeEpoch += 1
+            }
+        }
     }
 
     private func page<Content: View>(_ item: SourceBoxTab, @ViewBuilder content: () -> Content) -> some View {
         let active = tab == item
         let direction: CGFloat = item.rawValue >= tab.rawValue ? 1 : -1
         return content()
-            .opacity(active ? 1 : 0)
+            .opacity(active && pagesVisible ? 1 : 0)
             .offset(x: active ? 0 : 18 * direction)
             .scaleEffect(active ? 1 : 0.985)
             .allowsHitTesting(active)

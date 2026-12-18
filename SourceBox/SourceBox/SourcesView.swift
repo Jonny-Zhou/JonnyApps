@@ -29,7 +29,7 @@ struct SourcesView: View {
                             } label: {
                                 Label("刷新", systemImage: "arrow.clockwise")
                             }
-                            if record.isStore || (store.payloads[record.id]?.isStore ?? false) {
+                            if store.isStoreSource(record) {
                                 Button {
                                     unlockRecord = record
                                 } label: {
@@ -128,7 +128,12 @@ struct SourceCard: View {
 
     var body: some View {
         let source = store.payloads[record.id]
-        let tint = source?.tintColor != nil ? Color(hex: source?.tintColor) : Color.fallbackTint(for: record.urlString)
+        // Metadata fallbacks keep name/icon/tint/count correct before the
+        // payload finishes loading (or if its cache is damaged).
+        let tintHex = store.sourceTint(for: record)
+        let tint = tintHex != nil ? Color(hex: tintHex) : Color.fallbackTint(for: record.urlString)
+        let hasData = source != nil || store.metadata[record.id] != nil
+        let appCount = store.appCount(for: record)
         HStack(spacing: 14) {
             if editMode {
                 Button {
@@ -145,25 +150,25 @@ struct SourceCard: View {
             // own touches).
             Button(action: onTap) {
                 HStack(spacing: 14) {
-                    SourceIconView(iconURL: source?.iconURL, name: source?.name ?? store.sourceName(for: record), size: 56)
+                    SourceIconView(iconURL: store.sourceIconURL(for: record), name: store.sourceName(for: record), size: 56)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(source?.name ?? store.sourceName(for: record))
+                        Text(store.sourceName(for: record))
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        if store.refreshing.contains(record.id), source != nil {
+                        if store.refreshing.contains(record.id), hasData {
                             // Cache-first: keep showing data while refreshing.
                             Text(refreshStatusText)
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.85))
                                 .lineLimit(1)
                         } else if let error = record.lastError {
-                            Text(source != nil ? "缓存数据 · 刷新失败（\(error)）" : error)
+                            Text(hasData ? "缓存数据 · 刷新失败（\(error)）" : error)
                                 .font(.system(size: 13))
                                 .foregroundStyle(.yellow)
                                 .lineLimit(1)
-                        } else if let source, source.isStore, source.lockedCount > 0 {
-                            Text("\(source.lockedCount) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))")
+                        } else if store.isStoreSource(record), store.lockedCount(for: record) > 0 {
+                            Text("\(store.lockedCount(for: record)) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.85))
                                 .lineLimit(1)
@@ -180,12 +185,12 @@ struct SourceCard: View {
             .buttonStyle(.plain)
             // Right column: app count on top, enable toggle below it.
             VStack(spacing: 6) {
-                if store.refreshing.contains(record.id) {
+                if store.refreshing.contains(record.id), appCount == nil {
                     ProgressView()
                         .tint(.white)
                         .frame(height: 30)
-                } else if let source {
-                    Text("\(source.apps.count)")
+                } else if let appCount {
+                    Text("\(appCount)")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(minWidth: 34)
@@ -218,18 +223,42 @@ struct AddSourceSheet: View {
     @State private var urlText = ""
     @State private var showScanner = false
     @State private var showImporter = false
+    @State private var importResults: [SourceImportResult] = []
+    @State private var importMessage: String?
+
+    private var detectedLinks: [String] { SourceLinkExtractor.extract(urlText) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("源地址") {
-                    TextField("https://…/apps.json", text: $urlText)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    ZStack(alignment: .topLeading) {
+                        if urlText.isEmpty {
+                            Text("粘贴一个或多个源链接（一行一个，或混在文字里）")
+                                .foregroundStyle(.tertiary)
+                                .padding(.top, 8)
+                                .padding(.leading, 4)
+                        }
+                        TextEditor(text: $urlText)
+                            .frame(minHeight: 88)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    if !detectedLinks.isEmpty {
+                        Text("识别到 \(detectedLinks.count) 个链接")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let importMessage {
+                        Text(importMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                     Button {
                         if let pasted = UIPasteboard.general.string {
                             urlText = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                            importMessage = nil
                         }
                     } label: {
                         Label("粘贴剪贴板", systemImage: "doc.on.clipboard")
@@ -248,11 +277,33 @@ struct AddSourceSheet: View {
                     }
                 }
                 Section {
-                    Button("添加") {
-                        store.addSource(urlString: urlText)
-                        if store.globalError == nil { dismiss() }
+                    Button(detectedLinks.count > 1 ? "添加全部（\(detectedLinks.count)）" : "添加") {
+                        importFromText()
                     }
-                    .disabled(urlText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if !importResults.isEmpty {
+                    Section("导入结果") {
+                        ForEach(importResults) { result in
+                            HStack(spacing: 10) {
+                                Image(systemName: resultIcon(result.outcome))
+                                    .foregroundStyle(resultColor(result.outcome))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(result.link)
+                                        .font(.system(size: 13))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Text(result.outcome.label)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        Text(importSummary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button("完成") { dismiss() }
+                    }
                 }
             }
             .navigationTitle("添加软件源")
@@ -284,6 +335,46 @@ struct AddSourceSheet: View {
                     store.globalError = error.localizedDescription
                 }
             }
+        }
+    }
+
+    private func importFromText() {
+        let results = store.addSources(fromText: urlText)
+        if results.isEmpty {
+            importMessage = "没有找到 http(s) 链接，请检查粘贴内容"
+            return
+        }
+        importMessage = nil
+        // Single clean add keeps the old one-tap flow; anything else
+        // (bulk, duplicates, failures) shows the per-link summary.
+        if results.count == 1, results[0].outcome == .added {
+            dismiss()
+            return
+        }
+        importResults = results
+        urlText = ""
+    }
+
+    private var importSummary: String {
+        let added = importResults.filter { $0.outcome == .added }.count
+        let existing = importResults.filter { $0.outcome == .existing }.count
+        let invalid = importResults.filter { if case .invalid = $0.outcome { return true }; return false }.count
+        return "成功添加 \(added) · 跳过已存在 \(existing) · 失败 \(invalid)"
+    }
+
+    private func resultIcon(_ outcome: SourceImportOutcome) -> String {
+        switch outcome {
+        case .added: return "checkmark.circle.fill"
+        case .existing: return "arrow.uturn.forward.circle.fill"
+        case .invalid: return "xmark.circle.fill"
+        }
+    }
+
+    private func resultColor(_ outcome: SourceImportOutcome) -> Color {
+        switch outcome {
+        case .added: return .green
+        case .existing: return .secondary
+        case .invalid: return .red
         }
     }
 }
@@ -343,32 +434,6 @@ struct SourceAppsView: View {
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
     private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
 
-    /// Merges same-app duplicates inside one source (e.g. two versions of
-    /// one store app) into a single row with the rest as alternates.
-    private static func grouped(_ entries: [CatalogApp]) -> [CatalogApp] {
-        var groups: [String: [CatalogApp]] = [:]
-        var order: [String] = []
-        for entry in entries {
-            let key = entry.app.isStoreApp
-                ? "name:" + CatalogApp.normalizedName(entry.app.name) + "|" + CatalogApp.majorVersion(entry.latest?.version)
-                : "bid:" + entry.app.bundleIdentifier
-            if groups[key] == nil { order.append(key) }
-            groups[key, default: []].append(entry)
-        }
-        return order.map { key in
-            let members = groups[key] ?? []
-            var primary = members.max { a, b in
-                let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
-                if sa.0 != sb.0 { return sa.0 < sb.0 }
-                if sa.1 != sb.1 { return sa.1 < sb.1 }
-                return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
-            } ?? members[0]
-            primary.groupKey = key
-            primary.alternates = members.filter { $0.id != primary.id }
-            return primary
-        }
-    }
-
     var body: some View {
         let source = store.payloads[sourceID]
         let record = store.records.first { $0.id == sourceID }
@@ -403,11 +468,9 @@ struct SourceAppsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    let entries = sort.sorted(Self.grouped(
-                        source.apps
-                            .filter { $0.latest != nil }
-                            .map { CatalogApp(app: $0, sourceID: sourceID, sourceName: source.name, sourceTint: source.tintColor) }
-                    ))
+                    // Precomputed off-main by the store (grouped + both
+                    // sort orders); switching sort is an instant swap.
+                    let entries = store.sourceEntries(sourceID, sort: sort)
                     if layout == .banner {
                         ForEach(entries.prefix(revealLimit)) { entry in
                             CatalogRow(entry: entry)
@@ -430,7 +493,8 @@ struct SourceAppsView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 110)
         }
-        .navigationTitle(source?.name ?? "软件源")
+        .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
+        .navigationTitle(source?.name ?? record.map { store.sourceName(for: $0) } ?? "软件源")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -7,18 +7,36 @@ struct AppsView: View {
     @State private var searchText = ""
     @State private var selectedSourceID: UUID?
     @State private var revealLimit = 240
+    /// Filtered rows, computed off the main actor from the store's
+    /// precomputed catalog indexes. Sorting never happens in the view:
+    /// switching 默认/最新 is an instant swap between two ready arrays.
+    /// (The old in-body filter+sort over 22k entries froze, then
+    /// watchdog-killed, the app on every sort switch.)
+    @State private var filtered: [CatalogApp] = []
+    @State private var filtering = false
 
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
     private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
 
-    private var filtered: [CatalogApp] {
+    private var filterKey: String {
+        "\(sortRaw)|\(searchText)|\(selectedSourceID?.uuidString ?? "")|\(store.catalogGeneration)"
+    }
+
+    private func recomputeFiltered() async {
+        let base = sort == .newest ? store.catalogNewest : store.catalog
         let query = searchText.lowercased()
-        let base = store.catalog.filter { entry in
-            if let selectedSourceID, entry.sourceID != selectedSourceID { return false }
-            if query.isEmpty { return true }
-            return entry.searchText.contains(query)
-        }
-        return sort.sorted(base)
+        let selected = selectedSourceID
+        filtering = true
+        let result = await Task.detached(priority: .userInitiated) {
+            base.filter { entry in
+                if let selected, entry.sourceID != selected { return false }
+                if query.isEmpty { return true }
+                return entry.searchText.contains(query)
+            }
+        }.value
+        guard !Task.isCancelled else { return }
+        filtered = result
+        filtering = false
     }
 
     var body: some View {
@@ -29,6 +47,10 @@ struct AppsView: View {
                         Text("软件")
                             .font(.system(size: 38, weight: .bold))
                         Spacer()
+                        if store.catalogUpdating || filtering {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
                         SortToggleButton()
                         LayoutToggleButton()
                     }
@@ -36,7 +58,7 @@ struct AppsView: View {
                     searchField
                     filterChips
                     if filtered.isEmpty {
-                        EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试")
+                        EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: store.catalogUpdating ? "正在整理软件目录…" : (searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试"))
                     } else if layout == .banner {
                         LazyVStack(spacing: 10) {
                             ForEach(filtered.prefix(revealLimit)) { entry in
@@ -62,6 +84,10 @@ struct AppsView: View {
             }
             .onChange(of: searchText) { _, _ in revealLimit = 240 }
             .onChange(of: selectedSourceID) { _, _ in revealLimit = 240 }
+            .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
+            .task(id: filterKey) {
+                await recomputeFiltered()
+            }
         }
     }
 

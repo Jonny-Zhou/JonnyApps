@@ -34,8 +34,39 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     var finishedAt: Date?
     /// Index into the mirror candidate list chosen by the speed probe.
     var candidateIndex: Int?
+    /// True for jobs created from a pasted/shared link (no catalog entry).
+    /// Their placeholder identity is replaced by the IPA's real bundle ID,
+    /// name, and version after download. Optional so jobs saved by older
+    /// builds still decode.
+    var isLinkDownload: Bool?
+    /// True when the job updates SourceBox itself. Self-updates never
+    /// replace in-process: the downloaded IPA is handed to the zContainer
+    /// host (Zeus silent + terminateRunning + relaunch), which terminates
+    /// this guest, swaps the bundle, and relaunches the box. Optional so
+    /// jobs saved by older builds still decode.
+    var isSelfUpdate: Bool?
 
     var url: URL? { URL(string: urlString) }
+
+    var selfUpdate: Bool { isSelfUpdate == true || bundleIdentifier == SelfUpdate.bundleID }
+}
+
+/// SourceBox's own identity, for self-update detection and reconciliation.
+enum SelfUpdate {
+    static var bundleID: String { Bundle.main.bundleIdentifier ?? "com.jonny.sourcebox" }
+    static var currentVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+    static var currentBuild: String? {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+    }
+
+    /// Whether the running build already is the job's target version.
+    static func isCurrent(version: String, build: String?) -> Bool {
+        guard VersionCompare.compare(version, currentVersion) == .orderedSame else { return false }
+        guard let build, let currentBuild else { return true }
+        return build == currentBuild
+    }
 }
 
 struct SegmentState: Codable, Sendable {
@@ -175,12 +206,146 @@ final class DownloadEngine: NSObject, ObservableObject {
             zeusRequestID: nil,
             createdAt: Date(),
             finishedAt: nil,
-            candidateIndex: nil
+            candidateIndex: nil,
+            isLinkDownload: false,
+            isSelfUpdate: app.app.bundleIdentifier == SelfUpdate.bundleID
         )
         jobs.insert(job, at: 0)
         try? FileManager.default.createDirectory(at: jobDirectory(job.id), withIntermediateDirectories: true)
         saveJobs()
         pumpQueue()
+    }
+
+    /// Enqueues a download from a pasted/shared IPA link. Identity starts
+    /// as a URL-derived placeholder and is replaced by the IPA's real
+    /// bundle ID/name/version once the file lands (see finalize).
+    func enqueueLink(url: URL, name: String, version: String?) {
+        let bundleID = LinkDownloadParser.syntheticID(for: url)
+        let siblings = jobs.filter { $0.bundleIdentifier == bundleID || $0.urlString == url.absoluteString }
+        if siblings.contains(where: { $0.state == .downloading || $0.state == .queued || $0.state == .paused }) {
+            return
+        }
+        if let done = siblings.first(where: { $0.state == .completed }) {
+            if done.dispatchState == .succeeded { return }
+            onJobCompleted?(done)
+            return
+        }
+        for stale in siblings where stale.state == .failed {
+            try? FileManager.default.removeItem(at: jobDirectory(stale.id))
+            jobs.removeAll { $0.id == stale.id }
+        }
+        let job = DownloadJob(
+            id: UUID(),
+            bundleIdentifier: bundleID,
+            appName: name,
+            version: version ?? "未知版本",
+            build: nil,
+            urlString: url.absoluteString,
+            totalBytes: 0,
+            state: .queued,
+            errorMessage: nil,
+            dispatchState: .notDispatched,
+            dispatchMessage: nil,
+            zeusRequestID: nil,
+            createdAt: Date(),
+            finishedAt: nil,
+            candidateIndex: nil,
+            isLinkDownload: true,
+            isSelfUpdate: false
+        )
+        jobs.insert(job, at: 0)
+        try? FileManager.default.createDirectory(at: jobDirectory(job.id), withIntermediateDirectories: true)
+        saveJobs()
+        pumpQueue()
+    }
+
+    /// Imports an IPA file handed to SourceBox (Files share / open-in):
+    /// copies it in as an already-completed link job and dispatches.
+    func enqueueLocalFile(_ fileURL: URL) {
+        let accessing = fileURL.startAccessingSecurityScopedResource()
+        defer { if accessing { fileURL.stopAccessingSecurityScopedResource() } }
+        let job = DownloadJob(
+            id: UUID(),
+            bundleIdentifier: LinkDownloadParser.syntheticID(for: fileURL),
+            appName: fileURL.deletingPathExtension().lastPathComponent,
+            version: "未知版本",
+            build: nil,
+            urlString: fileURL.absoluteString,
+            totalBytes: 0,
+            state: .queued,
+            errorMessage: nil,
+            dispatchState: .notDispatched,
+            dispatchMessage: nil,
+            zeusRequestID: nil,
+            createdAt: Date(),
+            finishedAt: nil,
+            candidateIndex: nil,
+            isLinkDownload: true,
+            isSelfUpdate: false
+        )
+        jobs.insert(job, at: 0)
+        let directory = jobDirectory(job.id)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.copyItem(at: fileURL, to: finalFileURL(job))
+        } catch {
+            update(job.id) { $0.state = .failed; $0.errorMessage = "文件导入失败：\(error.localizedDescription)" }
+            saveJobs()
+            return
+        }
+        let size = (try? FileManager.default.attributesOfItem(atPath: finalFileURL(job).path))?[.size] as? NSNumber
+        update(job.id) {
+            $0.state = .completed
+            $0.totalBytes = size?.int64Value ?? 0
+            $0.finishedAt = Date()
+        }
+        applyIPAIdentity(jobID: job.id)
+        progress[job.id] = 1
+        saveJobs()
+        if let done = jobs.first(where: { $0.id == job.id }), done.dispatchState != .succeeded {
+            onJobCompleted?(done)
+        }
+    }
+
+    /// Replaces a link job's placeholder identity with the downloaded
+    /// IPA's real bundle ID/name/version. When the same app+version was
+    /// already installed through a catalog download, the link job is
+    /// marked installed instead of dispatching a duplicate.
+    private func applyIPAIdentity(jobID: UUID) {
+        guard let job = jobs.first(where: { $0.id == jobID }), job.isLinkDownload == true,
+              let info = IPAInspector.inspect(finalFileURL(job)) else { return }
+        update(jobID) {
+            if let bid = info.bundleIdentifier, !bid.isEmpty { $0.bundleIdentifier = bid }
+            if let name = info.name, !name.isEmpty { $0.appName = name }
+            if let version = info.version, !version.isEmpty { $0.version = version }
+            if let build = info.build, !build.isEmpty { $0.build = build }
+            if $0.bundleIdentifier == SelfUpdate.bundleID { $0.isSelfUpdate = true }
+        }
+        guard let updated = jobs.first(where: { $0.id == jobID }) else { return }
+        // A link download of SourceBox itself becomes a self-update: the
+        // host performs the swap. Already-current builds need no dispatch.
+        if updated.selfUpdate {
+            if SelfUpdate.isCurrent(version: updated.version, build: updated.build) {
+                update(jobID) {
+                    $0.dispatchState = .succeeded
+                    $0.dispatchMessage = "已是当前版本，无需更新"
+                }
+            }
+            return
+        }
+        let installedSibling = jobs.first {
+            $0.id != jobID && $0.bundleIdentifier == updated.bundleIdentifier
+                && $0.version == updated.version && $0.state == .completed
+                && $0.dispatchState == .succeeded
+        }
+        if installedSibling != nil {
+            update(jobID) {
+                $0.dispatchState = .succeeded
+                $0.dispatchMessage = "相同版本已在容器中"
+            }
+        } else {
+            removeSiblings(of: updated)
+        }
     }
 
     func pause(_ job: DownloadJob) {
@@ -555,8 +720,11 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         progress[jobID] = 1
         speeds[jobID] = nil
+        // Link jobs learn their real identity from the IPA itself before
+        // dispatch (catalog jobs keep the source-provided identity).
+        applyIPAIdentity(jobID: jobID)
         saveJobs()
-        if let done = jobs.first(where: { $0.id == jobID }) {
+        if let done = jobs.first(where: { $0.id == jobID }), done.dispatchState != .succeeded {
             onJobCompleted?(done)
         }
         pumpQueue()
@@ -604,12 +772,27 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     private func saveJobs() {
         guard let data = try? JSONEncoder().encode(jobs) else { return }
+        // Keep the previous good copy so a crash mid-write can't wipe the
+        // download list (same last-good policy as SourceStore state).
+        let backup = downloadsRoot.appending(path: "jobs.json.bak", directoryHint: .notDirectory)
+        if FileManager.default.fileExists(atPath: jobsFile.path) {
+            try? FileManager.default.removeItem(at: backup)
+            try? FileManager.default.copyItem(at: jobsFile, to: backup)
+        }
         try? data.write(to: jobsFile, options: [.atomic])
     }
 
     private func loadJobs() {
-        guard let data = try? Data(contentsOf: jobsFile),
-              let decoded = try? JSONDecoder().decode([DownloadJob].self, from: data) else { return }
+        let backup = downloadsRoot.appending(path: "jobs.json.bak", directoryHint: .notDirectory)
+        var decoded: [DownloadJob]?
+        for candidate in [jobsFile, backup] {
+            if let data = try? Data(contentsOf: candidate),
+               let value = try? JSONDecoder().decode([DownloadJob].self, from: data) {
+                decoded = value
+                break
+            }
+        }
+        guard let decoded else { return }
         // Collapse duplicates from older builds: one record per app+version,
         // keeping the most-advanced state (installed > completed > active).
         func rank(_ job: DownloadJob) -> Int {

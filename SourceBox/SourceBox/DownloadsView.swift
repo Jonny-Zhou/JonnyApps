@@ -3,8 +3,14 @@ import SwiftUI
 struct DownloadsView: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
+    @AppStorage("sourcebox.clipboardPromptedChange") private var clipboardPromptedChange: Int = -1
     @State private var shareJob: DownloadJob?
+    @State private var showLinkSheet = false
+    @State private var linkInitialText = ""
+    @State private var clipboardHasLink = false
+    @State private var clipboardError: String?
 
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
 
@@ -28,18 +34,38 @@ struct DownloadsView: View {
                         Text("下载")
                             .font(.system(size: 38, weight: .bold))
                         Spacer()
+                        LayoutToggleButton()
+                    }
+                    .padding(.top, 6)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            linkInitialText = ""
+                            showLinkSheet = true
+                        } label: {
+                            Label("链接下载", systemImage: "link")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .background(Color(red: 0.0, green: 0.45, blue: 0.95), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
                         if !completed.isEmpty {
                             Button("清除已完成") {
                                 downloads.clearFinished()
                             }
                             .font(.subheadline)
                         }
-                        LayoutToggleButton()
                     }
-                    .padding(.top, 6)
+
+                    if clipboardHasLink {
+                        clipboardBanner
+                    }
 
                     if downloads.jobs.isEmpty {
-                        EmptyStateView(symbol: "icloud.and.arrow.down", title: "暂无下载", message: "在软件页点安装，下载会显示在这里")
+                        EmptyStateView(symbol: "icloud.and.arrow.down", title: "暂无下载", message: "在软件页点安装，或点上方「链接下载」粘贴 IPA 链接")
                     }
 
                     if layout == .banner {
@@ -89,6 +115,80 @@ struct DownloadsView: View {
             .sheet(item: $shareJob) { job in
                 ShareSheet(items: [downloads.finalFileURL(job)])
             }
+            .sheet(isPresented: $showLinkSheet) {
+                LinkDownloadSheet(initialText: linkInitialText)
+            }
+            .onAppear { checkClipboard() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { checkClipboard() }
+            }
+        }
+    }
+
+    /// Clipboard link prompt: pattern detection first (no paste-permission
+    /// prompt); the clipboard text itself is only read after the user taps.
+    private var clipboardBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "doc.on.clipboard")
+                .font(.system(size: 18))
+                .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.95))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("剪贴板里可能有下载链接")
+                    .font(.system(size: 15, weight: .semibold))
+                if let clipboardError {
+                    Text(clipboardError)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                }
+            }
+            Spacer()
+            Button("查看") { openClipboardLink() }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color(red: 0.0, green: 0.45, blue: 0.95))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color(red: 0.88, green: 0.93, blue: 1.0), in: Capsule())
+                .buttonStyle(.plain)
+            Button {
+                clipboardPromptedChange = UIPasteboard.general.changeCount
+                clipboardHasLink = false
+                clipboardError = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func checkClipboard() {
+        guard UIPasteboard.general.changeCount != clipboardPromptedChange else { return }
+        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
+            Task { @MainActor in
+                if case .success(let patterns) = result, patterns.contains(.probableWebURL) {
+                    clipboardHasLink = true
+                }
+            }
+        }
+    }
+
+    private func openClipboardLink() {
+        clipboardPromptedChange = UIPasteboard.general.changeCount
+        guard let pasted = UIPasteboard.general.string else {
+            clipboardHasLink = false
+            return
+        }
+        switch LinkDownloadParser.parse(pasted) {
+        case .success:
+            clipboardHasLink = false
+            clipboardError = nil
+            linkInitialText = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+            showLinkSheet = true
+        case .failure(let error):
+            clipboardError = error.userMessage
         }
     }
 
@@ -189,7 +289,7 @@ struct DownloadsView: View {
             }
             HStack(spacing: 10) {
                 if job.dispatchState != .succeeded {
-                    smallButton("发送安装") {
+                    smallButton(job.selfUpdate ? "交给宿主更新" : "发送安装") {
                         Task { await DispatchCoordinator.shared.dispatch(job: job, store: store, downloads: downloads) }
                     }
                 }
@@ -286,7 +386,7 @@ struct DownloadsView: View {
             }
             HStack(spacing: 10) {
                 if job.dispatchState != .succeeded {
-                    smallButton("发送安装") {
+                    smallButton(job.selfUpdate ? "交给宿主更新" : "发送安装") {
                         Task { await DispatchCoordinator.shared.dispatch(job: job, store: store, downloads: downloads) }
                     }
                 }
@@ -305,7 +405,7 @@ struct DownloadsView: View {
         let (text, color): (String, Color) = {
             switch job.dispatchState {
             case .succeeded: return ("已安装", .green)
-            case .waitingResult: return ("等待确认", .orange)
+            case .waitingResult: return (job.selfUpdate ? "等待宿主更新" : "等待确认", .orange)
             case .dispatching: return ("发送中", .orange)
             case .failed: return ("发送失败", .red)
             case .notDispatched: return ("待发送", .secondary)
@@ -363,6 +463,14 @@ final class DispatchCoordinator {
     }
 
     private func dispatchOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
+        if job.selfUpdate {
+            await dispatchSelfOnce(job: job, store: store, downloads: downloads)
+            return
+        }
+        if job.isLinkDownload == true {
+            await dispatchLinkOnce(job: job, store: store, downloads: downloads)
+            return
+        }
         guard let entry = store.catalog.flatMap({ $0.groupMembers }).first(where: { $0.app.bundleIdentifier == job.bundleIdentifier }),
               let version = entry.app.versions.first(where: { $0.version == job.version }) ?? entry.latest else {
             downloads.updateDispatch(job.id, state: .failed, message: "找不到对应软件信息，请刷新源后重试")
@@ -389,6 +497,61 @@ final class DispatchCoordinator {
         }
     }
 
+    /// Self-update: hand the downloaded IPA to the zContainer host, which
+    /// terminates this guest, swaps the bundle, and relaunches the box.
+    /// The job stays in waitingResult across the termination; the new
+    /// build reconciles it on launch (see checkPendingResults).
+    private func dispatchSelfOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
+        if SelfUpdate.isCurrent(version: job.version, build: job.build) {
+            downloads.updateDispatch(job.id, state: .succeeded, message: "已是当前版本，无需更新")
+            return
+        }
+        downloads.updateDispatch(job.id, state: .dispatching, message: "正在交给 zContainer 更新盒子…")
+        let outcome = await ContainerBridge.shared.dispatchSelfUpdate(
+            fileURL: downloads.finalFileURL(job),
+            version: job.version,
+            build: job.build,
+            installed: store.installed[SelfUpdate.bundleID]
+        )
+        switch outcome {
+        case .sentToZeus(let requestID):
+            downloads.updateDispatch(job.id, state: .waitingResult, message: "已交给 zContainer：盒子将关闭，更新完成后自动重新打开", zeusRequestID: requestID)
+            startPolling(store: store, downloads: downloads)
+        case .failed(let message):
+            downloads.updateDispatch(job.id, state: .failed, message: message)
+        default:
+            downloads.updateDispatch(job.id, state: .failed, message: "自更新未能交给 zContainer，请重试")
+        }
+    }
+
+    /// Link jobs dispatch on their IPA-derived identity (no catalog row).
+    private func dispatchLinkOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
+        downloads.updateDispatch(job.id, state: .dispatching, message: "正在发送到容器…")
+        let realBID = job.bundleIdentifier.hasPrefix("sb.link.") ? nil : job.bundleIdentifier
+        let outcome = await ContainerBridge.shared.dispatchLink(
+            fileURL: downloads.finalFileURL(job),
+            bundleID: realBID,
+            name: job.appName,
+            installed: realBID.flatMap { store.installed[$0] },
+            version: job.version,
+            build: job.build
+        )
+        switch outcome {
+        case .sentToZeus(let requestID):
+            downloads.updateDispatch(job.id, state: .waitingResult, message: outcome.message, zeusRequestID: requestID)
+            startPolling(store: store, downloads: downloads)
+        case .openedDeepLink(let container):
+            downloads.updateDispatch(job.id, state: .succeeded, message: outcome.message)
+            if let realBID {
+                store.recordDispatch(bundleID: realBID, version: job.version, build: job.build, container: container.displayName, succeeded: true)
+            }
+        case .shared:
+            downloads.updateDispatch(job.id, state: .succeeded, message: outcome.message)
+        case .failed(let message):
+            downloads.updateDispatch(job.id, state: .failed, message: message)
+        }
+    }
+
     private func indicatesRunning(_ result: ZeusResultPayload) -> Bool {
         let outcome = result.outcome.lowercased()
         if outcome.contains("running") { return true }
@@ -399,6 +562,21 @@ final class DispatchCoordinator {
     func checkPendingResults(store: SourceStore, downloads: DownloadEngine) {
         var anyPending = false
         for job in downloads.jobs where job.dispatchState == .waitingResult {
+            // Self-update reconciliation: after the host swaps the bundle
+            // and relaunches the box, the running build itself is the
+            // proof of success — even if the Result file never landed.
+            if job.selfUpdate, SelfUpdate.isCurrent(version: job.version, build: job.build) {
+                runningRetries[job.id] = nil
+                downloads.updateDispatch(job.id, state: .succeeded, message: "盒子已更新到 \(job.version)")
+                store.recordDispatch(
+                    bundleID: SelfUpdate.bundleID,
+                    version: job.version,
+                    build: job.build,
+                    container: "zContainer",
+                    succeeded: true
+                )
+                continue
+            }
             guard let requestID = job.zeusRequestID else { continue }
             if let result = ContainerBridge.shared.zeusResult(requestID: requestID) {
                 if result.succeeded {
@@ -452,7 +630,11 @@ final class DispatchCoordinator {
                 checkPendingResults(store: store, downloads: downloads)
             }
             for job in downloads.jobs where job.dispatchState == .waitingResult {
-                downloads.updateDispatch(job.id, state: .failed, message: "等待 zContainer 结果超时，可点发送安装重试")
+                if job.selfUpdate, SelfUpdate.isCurrent(version: job.version, build: job.build) {
+                    downloads.updateDispatch(job.id, state: .succeeded, message: "盒子已更新到 \(job.version)")
+                } else {
+                    downloads.updateDispatch(job.id, state: .failed, message: job.selfUpdate ? "等待 zContainer 完成自更新超时，可点「交给宿主更新」重试" : "等待 zContainer 结果超时，可点发送安装重试")
+                }
             }
         }
     }

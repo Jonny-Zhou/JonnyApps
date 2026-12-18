@@ -403,25 +403,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.9",
-      "versionDate": "2026-12-18T14:18:50Z",
-      "versionDescription": "更新时间：2026-12-18 22:18\n\n修复：\n- 模块列表：齿轮按钮移到开关左侧、与箭头相邻，模块名称完整显示不再截断\n- 悬浮按钮：桌面、设置、SideStore 与其他应用共用同一个位置，拖动后各处同步；设置与 SideStore 始终保留悬浮按钮，开关只控制桌面与应用\n- 模块更新：进入模块设置自动检查并弹窗提醒；启动与进入设置时后台检查，桌面设置图标与模块管理入口带更新角标\n- 更新已安装应用时进度显示在原图标上，不再另出一个「加载中」占位图标；点按正在更新的图标可取消\n- 互动壁纸：背景与静态层完整合成显示，壁纸页预览与桌面一致；长按桌面不再出现色块\n\n更新：\n- 配合 SourceBox：支持静默安装与更新运行中的应用（先退出再替换）；SourceBox 自更新后自动重新打开\n- 向应用提供本机 UDID（只读），供解锁类源自动填充",
+      "version": "2.0.0.10",
+      "versionDate": "2026-12-18T16:35:33Z",
+      "versionDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 悬浮按钮在桌面与设置页拖动哆嗦、乱跑：改用与客体一致的绝对定位拖动，松手按速度吸附贴边；设置页跟随悬浮按钮开关\n- 桌面图标圆角外有方形深色底：图标源头遮罩，圆角外不再露底\n- 互动壁纸背景不显示：粒子颜色归位，背景层正常渲染；只使用主屏幕部分，锁屏与休眠部分不再混入\n- 互动壁纸同名重复：按包内容识别，重复导入不再出现两行\n\n更新：\n- 模块列表排版：名称单行显示，齿轮与开关不再拥挤；模块设置页分组卡片化，手动检查更新直达更新弹窗\n- 壁纸页：互动壁纸改小网格预览，点按切换、长按删除；「恢复默认壁纸」移到调暗开关下方\n- 从应用返回桌面壁纸不再黑一帧\n\n优化：\n- 悬浮按钮拖动手感与客体一致：可拖过 Dock 区，松手再吸附",
+      "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11183114,
+      "size": 11272102,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.9",
-          "date": "2026-12-18T14:18:50Z",
-          "localizedDescription": "更新时间：2026-12-18 22:18\n\n修复：\n- 模块列表：齿轮按钮移到开关左侧、与箭头相邻，模块名称完整显示不再截断\n- 悬浮按钮：桌面、设置、SideStore 与其他应用共用同一个位置，拖动后各处同步；设置与 SideStore 始终保留悬浮按钮，开关只控制桌面与应用\n- 模块更新：进入模块设置自动检查并弹窗提醒；启动与进入设置时后台检查，桌面设置图标与模块管理入口带更新角标\n- 更新已安装应用时进度显示在原图标上，不再另出一个「加载中」占位图标；点按正在更新的图标可取消\n- 互动壁纸：背景与静态层完整合成显示，壁纸页预览与桌面一致；长按桌面不再出现色块\n\n更新：\n- 配合 SourceBox：支持静默安装与更新运行中的应用（先退出再替换）；SourceBox 自更新后自动重新打开\n- 向应用提供本机 UDID（只读），供解锁类源自动填充",
+          "version": "2.0.0.10",
+          "date": "2026-12-18T16:35:33Z",
+          "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11183114,
+          "size": 11272102,
           "minOSVersion": "17.0"
         }
       ],
@@ -430,11 +430,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.9",
-              "date": "2026-12-18T14:18:50Z",
-              "localizedDescription": "更新时间：2026-12-18 22:18\n\n修复：\n- 模块列表：齿轮按钮移到开关左侧、与箭头相邻，模块名称完整显示不再截断\n- 悬浮按钮：桌面、设置、SideStore 与其他应用共用同一个位置，拖动后各处同步；设置与 SideStore 始终保留悬浮按钮，开关只控制桌面与应用\n- 模块更新：进入模块设置自动检查并弹窗提醒；启动与进入设置时后台检查，桌面设置图标与模块管理入口带更新角标\n- 更新已安装应用时进度显示在原图标上，不再另出一个「加载中」占位图标；点按正在更新的图标可取消\n- 互动壁纸：背景与静态层完整合成显示，壁纸页预览与桌面一致；长按桌面不再出现色块\n\n更新：\n- 配合 SourceBox：支持静默安装与更新运行中的应用（先退出再替换）；SourceBox 自更新后自动重新打开\n- 向应用提供本机 UDID（只读），供解锁类源自动填充",
+              "version": "2.0.0.10",
+              "date": "2026-12-18T16:35:33Z",
+              "localizedDescription": "更新时间：2026-12-19 00:35\n\n修复：\n- SideStore 汉化：模块在 SideStore 内稳定生效，设置子页的英文残留一并修复\n- 悬浮按钮：桌面上恢复显示并可点按、拖动；桌面、设置、SideStore 与应用共用同一个位置\n- 进入与退出 SideStore：不再闪过系统桌面与纯壁纸，过渡一步到位\n- Anisette 服务器：每行显示延迟，移除多余的「第 N 项」文字\n- 嵌套运行 zContainer 时闪退修复\n- 重新配对后 UDID 自动刷新，无需重启 zContainer\n\n更新：\n- 模块更新胶囊加大，点按直接更新，完成后可一键关闭运行中的应用使新模块生效\n- 桌面新增更新提示：模块或 zContainer 有新版本时在桌面提醒，可忽略本次、新版再提醒\n- 模块角标换 iOS 规格；桌面图标支持应用角标显示\n- 后台下载：应用切到后台后下载继续，完成后自动接回处理\n- SourceBox 自更新：经典模式下也能完整退出替换，更新失败自动重新打开\n\n优化：\n- 进入 SideStore 与返回桌面的速度提升",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11183114,
+              "size": 11272102,
               "minOSVersion": "17.0"
             }
           ]

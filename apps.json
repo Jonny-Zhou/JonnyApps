@@ -322,25 +322,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.6",
-      "versionDate": "2026-12-18T09:12:43Z",
-      "versionDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
+      "version": "2.0.0.7",
+      "versionDate": "2026-12-18T10:33:27Z",
+      "versionDescription": "更新时间：2026-12-18 18:33\n\n更新：\n- 模块设置：模块列表新增设置入口，在线更新、自定义词表、诊断日志统一管理\n- 模块更新在 zContainer 内完成下载与签名，模块行有更新标记\n- 分享面板新增 SideStore 入口，IPA 可直接交 SideStore 签名安装\n- Anisette 服务器列表显示每台延迟，点延迟可重新探测\n\n修复：\n- 悬浮按钮在桌面与设置页拖动乱跑：跟随手指，松手才贴边\n- 长按关闭全部应用不再闪回 iPhone 主屏幕\n- SideStore 设置移除无用的显示段\n- 文件安装的应用在我的应用里补齐图标\n\n优化：\n- Anisette 延迟探测只在页面可见时运行，结果缓存复用",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
+      "localizedDescription": "更新时间：2026-12-18 18:33\n\n更新：\n- 模块设置：模块列表新增设置入口，在线更新、自定义词表、诊断日志统一管理\n- 模块更新在 zContainer 内完成下载与签名，模块行有更新标记\n- 分享面板新增 SideStore 入口，IPA 可直接交 SideStore 签名安装\n- Anisette 服务器列表显示每台延迟，点延迟可重新探测\n\n修复：\n- 悬浮按钮在桌面与设置页拖动乱跑：跟随手指，松手才贴边\n- 长按关闭全部应用不再闪回 iPhone 主屏幕\n- SideStore 设置移除无用的显示段\n- 文件安装的应用在我的应用里补齐图标\n\n优化：\n- Anisette 延迟探测只在页面可见时运行，结果缓存复用",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11034595,
+      "size": 11092210,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.6",
-          "date": "2026-12-18T09:12:43Z",
-          "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
+          "version": "2.0.0.7",
+          "date": "2026-12-18T10:33:27Z",
+          "localizedDescription": "更新时间：2026-12-18 18:33\n\n更新：\n- 模块设置：模块列表新增设置入口，在线更新、自定义词表、诊断日志统一管理\n- 模块更新在 zContainer 内完成下载与签名，模块行有更新标记\n- 分享面板新增 SideStore 入口，IPA 可直接交 SideStore 签名安装\n- Anisette 服务器列表显示每台延迟，点延迟可重新探测\n\n修复：\n- 悬浮按钮在桌面与设置页拖动乱跑：跟随手指，松手才贴边\n- 长按关闭全部应用不再闪回 iPhone 主屏幕\n- SideStore 设置移除无用的显示段\n- 文件安装的应用在我的应用里补齐图标\n\n优化：\n- Anisette 延迟探测只在页面可见时运行，结果缓存复用",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11034595,
+          "size": 11092210,
           "minOSVersion": "17.0"
         }
       ],
@@ -349,11 +349,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.6",
-              "date": "2026-12-18T09:12:43Z",
-              "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
+              "version": "2.0.0.7",
+              "date": "2026-12-18T10:33:27Z",
+              "localizedDescription": "更新时间：2026-12-18 18:33\n\n更新：\n- 模块设置：模块列表新增设置入口，在线更新、自定义词表、诊断日志统一管理\n- 模块更新在 zContainer 内完成下载与签名，模块行有更新标记\n- 分享面板新增 SideStore 入口，IPA 可直接交 SideStore 签名安装\n- Anisette 服务器列表显示每台延迟，点延迟可重新探测\n\n修复：\n- 悬浮按钮在桌面与设置页拖动乱跑：跟随手指，松手才贴边\n- 长按关闭全部应用不再闪回 iPhone 主屏幕\n- SideStore 设置移除无用的显示段\n- 文件安装的应用在我的应用里补齐图标\n\n优化：\n- Anisette 延迟探测只在页面可见时运行，结果缓存复用",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11034595,
+              "size": 11092210,
               "minOSVersion": "17.0"
             }
           ]

@@ -502,25 +502,31 @@ struct StatePillButton: View {
         )
     }
 
-    /// Install-phase capsule: the host reports no install %, so this
-    /// is an indeterminate sweep with the elapsed time — the capsule
-    /// stays up from download-complete until the host result flips
-    /// it to 已安装 or 安装失败. Ticks once a second via TimelineView
-    /// (no engine republishing needed).
+    /// Install-phase capsule: the host reports no install %, so the
+    /// fill is an AltStore-style left→right indeterminate progress:
+    /// it only ever grows (fast at first, easing toward a 92% cap)
+    /// and never shrinks or oscillates. The old triangle-wave sweep
+    /// (0.25→0.75→0.25) visibly ran backwards on every 1s tick.
+    /// Ticks once a second via TimelineView; the fill glides
+    /// linearly between ticks so motion stays continuous.
     private func installingCapsule(since: Date) -> some View {
         TimelineView(.periodic(from: since, by: 1)) { context in
             let elapsed = max(0, context.date.timeIntervalSince(since))
-            // Indeterminate sweep: fill oscillates so the capsule
-            // visibly lives without pretending to know a %.
-            let phase = (elapsed.truncatingRemainder(dividingBy: 2.4)) / 2.4
-            let sweep = 0.25 + 0.5 * (phase < 0.5 ? phase * 2 : (1 - phase) * 2)
             ProgressCapsuleView(
-                progress: sweep,
+                progress: Self.installFill(elapsed: elapsed),
                 text: "安装中… \(Format.elapsed(elapsed))",
                 width: 118,
-                height: 30
+                height: 30,
+                fillAnimation: .linear(duration: 1.0)
             )
         }
+    }
+
+    /// Monotonic indeterminate fill: 0.92·(1−e^(−t/7)). Strictly
+    /// increasing for t ≥ 0, bounded by the 92% cap so it never
+    /// claims completion before the host result arrives.
+    static func installFill(elapsed: TimeInterval) -> Double {
+        0.92 * (1 - exp(-max(0, elapsed) / 7))
     }
 
     /// Download capsule with a liquid fill rising left→right with progress.
@@ -565,6 +571,10 @@ struct ProgressCapsuleView: View {
     var filledTextColor: Color = .white
     var width: CGFloat? = nil
     var height: CGFloat = 30
+    /// How the fill width animates when progress changes. The
+    /// installing capsule passes a 1s linear glide matched to its
+    /// 1s tick so the fill moves continuously left→right.
+    var fillAnimation: Animation = .easeInOut(duration: 0.3)
 
     private var clamped: Double { min(max(progress, 0), 1) }
 
@@ -577,12 +587,13 @@ struct ProgressCapsuleView: View {
                     .fill(fillColor)
                     .frame(width: fillWidth)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .animation(.easeInOut(duration: 0.3), value: clamped)
+                    .animation(fillAnimation, value: clamped)
                 label(color: .primary, in: geo.size)
                 label(color: filledTextColor, in: geo.size)
                     .mask(alignment: .leading) {
                         Rectangle().frame(width: fillWidth, height: geo.size.height)
                     }
+                    .animation(fillAnimation, value: clamped)
             }
             .clipShape(Capsule())
         }

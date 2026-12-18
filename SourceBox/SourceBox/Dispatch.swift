@@ -153,7 +153,7 @@ final class ContainerBridge {
         return InstalledScan(apps: result, hasAuthoritativeSource: hasAuthoritativeSource, contradictedRecordBIDs: contradicted)
     }
 
-    private func recordInstalledApp(_ record: DispatchRecord) -> InstalledApp {
+    nonisolated private func recordInstalledApp(_ record: DispatchRecord) -> InstalledApp {
         InstalledApp(
             bundleIdentifier: record.bundleIdentifier,
             name: record.bundleIdentifier,

@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.11",
+          "buildVersion": "15",
+          "date": "2026-12-18T19:04:25Z",
+          "localizedDescription": "更新时间：2026-12-19 02:52\n\n修复\n- 进度胶囊百分比与速度文字在浅色和深色模式下都清晰可读\n- 点击更新后胶囊立即显示测速中，不再停留在更新二字\n- 卸载软件后不再错误显示已安装\n\n优化\n- 回到前台与安装完成后自动刷新已安装状态",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 864528,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.10",
           "buildVersion": "14",
           "date": "2026-12-18T18:15:13Z",
@@ -198,11 +207,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.10",
-      "versionDate": "2026-12-18T18:15:13Z",
-      "versionDescription": "更新时间：2026-12-19 02:07\n\n修复\n- 下载一直 0 字节时自动切换单流重试，不再卡在 0% 无提示\n- 线路切换只切到探活通过的线路，不再转到死镜像\n- 服务器 ETag 抖动不再误判文件变化整任务重开\n\n优化\n- 直连优先，镜像只作兜底\n- 下载卡片显示线路状态提示\n- 新增下载诊断日志",
+      "version": "1.0.11",
+      "versionDate": "2026-12-18T19:04:25Z",
+      "versionDescription": "更新时间：2026-12-19 02:52\n\n修复\n- 进度胶囊百分比与速度文字在浅色和深色模式下都清晰可读\n- 点击更新后胶囊立即显示测速中，不再停留在更新二字\n- 卸载软件后不再错误显示已安装\n\n优化\n- 回到前台与安装完成后自动刷新已安装状态",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 861660,
+      "size": 864528,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

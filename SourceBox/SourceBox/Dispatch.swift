@@ -289,7 +289,27 @@ final class ContainerBridge {
 
     // MARK: Zeus group
 
+    private var cachedZeusGroupRoot: URL??
+    private let zeusRootLock = NSLock()
+
     func zeusGroupRoot() -> URL? {
+        // Resolved once per process: container lookups + manifest
+        // existence checks ran on every installed scan (tab switch,
+        // foreground, refresh), all on the caller's thread.
+        zeusRootLock.lock()
+        if let cached = cachedZeusGroupRoot {
+            zeusRootLock.unlock()
+            return cached
+        }
+        zeusRootLock.unlock()
+        let resolved = resolveZeusGroupRoot()
+        zeusRootLock.lock()
+        cachedZeusGroupRoot = resolved
+        zeusRootLock.unlock()
+        return resolved
+    }
+
+    private func resolveZeusGroupRoot() -> URL? {
         let fm = FileManager.default
         var firstContainer: URL?
         for candidate in zeusGroupCandidates() {

@@ -1305,7 +1305,7 @@ final class SourceStore: ObservableObject {
         // state may have changed (e.g. an uninstall on the host
         // desktop): rescan installed apps immediately, before
         // the network refresh, and again when it lands.
-        refreshInstalled()
+        refreshInstalled(force: true)
         let targets = records.filter { $0.enabled && !$0.isLocalFile }
         await withTaskGroup(of: Void.self) { group in
             var iterator = targets.makeIterator()
@@ -1321,7 +1321,7 @@ final class SourceStore: ObservableObject {
                 enqueueNext()
             }
         }
-        refreshInstalled()
+        refreshInstalled(force: true)
     }
 
     /// UDID that applies to a source: per-source override, else global.
@@ -1842,17 +1842,42 @@ final class SourceStore: ObservableObject {
 
     // MARK: Installed state
 
-    func refreshInstalled() {
-        let scan = ContainerBridge.shared.scanInstalledApps(records: dispatchRecords)
-        installed = scan.apps
-        // Records an authoritative scan contradicts are deleted
-        // for good: left in place, a later scan whose sources
-        // transiently fail would resurrect the uninstalled app.
-        if scan.hasAuthoritativeSource, !scan.contradictedRecordBIDs.isEmpty {
-            for bid in scan.contradictedRecordBIDs {
-                dispatchRecords.removeValue(forKey: bid)
+    private var installedScanInFlight = false
+    private var lastInstalledScanAt: Date?
+
+    /// Rescans the host installed set. The scan itself (app-group
+    /// container lookups, manifest decode, guest Applications
+    /// enumeration + per-bundle Info.plist reads) runs off the main
+    /// actor: it used to run synchronously on every tab switch,
+    /// foreground return, and refresh, and at 20k+ catalog size the
+    /// publish + rebuild churn around it read as a hang. Results
+    /// publish only when the installed set actually changed, and
+    /// unforced scans throttle to one per 1.5s.
+    func refreshInstalled(force: Bool = false) {
+        let now = Date()
+        if !force, let last = lastInstalledScanAt, now.timeIntervalSince(last) < 1.5 { return }
+        guard !installedScanInFlight else { return }
+        installedScanInFlight = true
+        lastInstalledScanAt = now
+        let records = dispatchRecords
+        Task.detached(priority: .utility) {
+            let scan = ContainerBridge.shared.scanInstalledApps(records: records)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.installedScanInFlight = false
+                if self.installed != scan.apps {
+                    self.installed = scan.apps
+                }
+                // Records an authoritative scan contradicts are deleted
+                // for good: left in place, a later scan whose sources
+                // transiently fail would resurrect the uninstalled app.
+                if scan.hasAuthoritativeSource, !scan.contradictedRecordBIDs.isEmpty {
+                    for bid in scan.contradictedRecordBIDs {
+                        self.dispatchRecords.removeValue(forKey: bid)
+                    }
+                    self.saveDispatchRecords()
+                }
             }
-            saveDispatchRecords()
         }
     }
 
@@ -1879,7 +1904,7 @@ final class SourceStore: ObservableObject {
             )
             verifyInstalledInBackground(bundleID: bundleID)
         }
-        refreshInstalled()
+        refreshInstalled(force: true)
     }
 
     /// Polls the host installed list briefly after an install so the

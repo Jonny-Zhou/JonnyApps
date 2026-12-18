@@ -73,6 +73,54 @@ check("fresh dispatch resets", next_started_at("failed", "dispatching", "OLD") =
 check("waiting->dispatching keeps", next_started_at("waitingResult", "dispatching", "OLD") == "OLD")
 check("dispatching->waiting keeps", next_started_at("dispatching", "waitingResult", "OLD") == "OLD")
 
+# 8. Regression (1.0.11 bisect): installed-scan publish/throttle rules.
+def scan_decision(now, last, in_flight, force):
+    if not force and last is not None and now - last < 1.5:
+        return "throttled"
+    if in_flight:
+        return "inflight"
+    return "scan"
+
+check("tab-switch scan throttled", scan_decision(100.5, 100.0, False, False) == "throttled")
+check("forced scan bypasses throttle", scan_decision(100.5, 100.0, False, True) == "scan")
+check("in-flight scan not duplicated", scan_decision(200.0, 100.0, True, True) == "inflight")
+check("stale scan proceeds", scan_decision(102.0, 100.0, False, False) == "scan")
+
+def publish_decision(old, new):
+    return "publish" if old != new else "skip"
+
+check("unchanged installed set does not publish", publish_decision({"a": 1}, {"a": 1}) == "skip")
+check("changed installed set publishes", publish_decision({"a": 1}, {"a": 2}) == "publish")
+
+# 9. activeJob early-exit equivalence with the old filter version.
+def active_old(jobs, bid, version):
+    active = [j for j in jobs if j["bid"] == bid and j["state"] in ("downloading", "queued", "paused")]
+    if version:
+        for j in active:
+            if j["version"] == version:
+                return j
+    return active[0] if active else None
+
+def active_new(jobs, bid, version):
+    if version:
+        for j in jobs:
+            if j["bid"] == bid and j["version"] == version and j["state"] in ("downloading", "queued", "paused"):
+                return j
+    for j in jobs:
+        if j["bid"] == bid and j["state"] in ("downloading", "queued", "paused"):
+            return j
+    return None
+
+sample = [
+    {"bid": "x", "version": "1.0", "state": "completed"},
+    {"bid": "x", "version": "2.0", "state": "paused"},
+    {"bid": "x", "version": "2.0", "state": "downloading"},
+    {"bid": "y", "version": "1.0", "state": "downloading"},
+]
+check("activeJob exact-version parity", active_old(sample, "x", "2.0") == active_new(sample, "x", "2.0"))
+check("activeJob any-version parity", active_old(sample, "x", None) == active_new(sample, "x", None))
+check("activeJob miss parity", active_old(sample, "z", "1.0") == active_new(sample, "z", "1.0"))
+
 failed = [n for n, c in tests if not c]
 print(f"\nfixes_114: {len(tests)-len(failed)}/{len(tests)} passed")
 sys.exit(1 if failed else 0)

@@ -809,43 +809,57 @@ final class DownloadEngine: NSObject, ObservableObject {
     /// recorded version drift apart (grouped alternates, link-job
     /// identity replacement). Exact-version matches win.
     func activeJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
-        let active = jobs.filter {
-            $0.bundleIdentifier == bundleID
+        // Early-exit scans, no filtered-array allocation: this runs
+        // per visible row per render (installState, capsule speed),
+        // and the 1.0.11 filter-based version allocated on every call.
+        if let version, let exact = jobs.first(where: {
+            $0.bundleIdentifier == bundleID && $0.version == version
                 && ($0.state == .downloading || $0.state == .queued || $0.state == .paused)
-        }
-        if let version, let exact = active.first(where: { $0.version == version }) {
+        }) {
             return exact
         }
-        return active.first
+        return jobs.first(where: {
+            $0.bundleIdentifier == bundleID
+                && ($0.state == .downloading || $0.state == .queued || $0.state == .paused)
+        })
     }
 
     /// A finished download whose install is in flight at the host.
     /// The catalog capsule keys off this so it stays up as 安装中…
     /// instead of falling back to 安装/更新 the moment bytes land.
     func installingJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
-        let installing = jobs.filter {
+        if let version, let exact = jobs.first(where: {
+            $0.bundleIdentifier == bundleID && $0.version == version
+                && $0.state == .completed
+                && ($0.dispatchState == .dispatching || $0.dispatchState == .waitingResult)
+        }) {
+            return exact
+        }
+        return jobs.first(where: {
             $0.bundleIdentifier == bundleID
                 && $0.state == .completed
                 && ($0.dispatchState == .dispatching || $0.dispatchState == .waitingResult)
-        }
-        if let version, let exact = installing.first(where: { $0.version == version }) {
-            return exact
-        }
-        return installing.first
+        })
     }
 
     /// The most recent finished download whose install failed; its
     /// message is the visible failure reason and a tap retries it.
     func failedInstallJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
-        let failed = jobs.filter {
-            $0.bundleIdentifier == bundleID
-                && $0.state == .completed
-                && $0.dispatchState == .failed
-        }
-        if let version, let exact = failed.first(where: { $0.version == version }) {
+        if let version, let exact = jobs.first(where: {
+            $0.bundleIdentifier == bundleID && $0.version == version
+                && $0.state == .completed && $0.dispatchState == .failed
+        }) {
             return exact
         }
-        return failed.max { ($0.dispatchStartedAt ?? $0.createdAt) < ($1.dispatchStartedAt ?? $1.createdAt) }
+        var best: DownloadJob?
+        for job in jobs where job.bundleIdentifier == bundleID && job.state == .completed && job.dispatchState == .failed {
+            if let current = best,
+               (current.dispatchStartedAt ?? current.createdAt) >= (job.dispatchStartedAt ?? job.createdAt) {
+                continue
+            }
+            best = job
+        }
+        return best
     }
 
     func downloadedBytes(_ job: DownloadJob) -> Int64 {

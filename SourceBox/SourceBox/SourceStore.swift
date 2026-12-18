@@ -323,12 +323,27 @@ final class SourceStore: ObservableObject {
 
     private var builtCache: [UUID: BuiltSource] = [:]
 
+    /// Per-source grouped entry pairs (default + newest order),
+    /// cached in memory by the same stamp as the built entries:
+    /// grouping + two sorts per source used to rerun for every
+    /// source on every rebuild, so a refresh burst over 25k
+    /// entries kept the CPU saturated and the UI stuck.
+    struct CachedPair: Sendable {
+        var stamp: String
+        var pair: SourceEntryPair
+    }
+    private var pairCache: [UUID: CachedPair] = [:]
+
     /// On-disk merged-catalog snapshot: 软件 renders this instantly on
     /// launch while payloads parse and the incremental rebuild runs.
+    /// Per-source pairs are NOT persisted (they duplicated every
+    /// entry twice more; at 25k entries the snapshot reached
+    /// hundreds of MB and its encode/decode churn starved the UI).
+    /// Pairs recompute in the first merge-only rebuild after load.
     private struct PersistedCatalog: Codable {
         var version: Int
         var catalog: [CatalogApp]
-        var sourcePairs: [UUID: SourceEntryPair]
+        var sourcePairs: [UUID: SourceEntryPair]?
         var filteredCounts: [UUID: Int]
         var unlockStats: [UUID: UnlockStats]
         var builtCache: [UUID: BuiltSource]
@@ -370,10 +385,42 @@ final class SourceStore: ObservableObject {
 
     /// Unlock accounting for a source: rebuild-published stats when
     /// available, else a payload-direct estimate (junk-filtered basis).
+    /// The estimate is memoized per payload stamp and computed
+    /// off-main for large sources — the uncached version re-judged
+    /// every app on the main thread on every render until the
+    /// first rebuild landed.
+    private var unlockEstimateCache: [UUID: (stamp: String, stats: UnlockStats)] = [:]
+    private var unlockEstimatesInFlight: Set<String> = []
+
     func unlockStats(for record: SourceRecord) -> UnlockStats {
         scheduleRebuildIfNeeded()
         if let stats = cachedUnlockStats[record.id] { return stats }
         guard let source = payloads[record.id] else { return UnlockStats(downloadable: 0, locked: 0) }
+        let stamp = "\(source.apps.count)|\(record.lastFetchedAt?.timeIntervalSince1970 ?? 0)"
+        if let cached = unlockEstimateCache[record.id], cached.stamp == stamp {
+            return cached.stats
+        }
+        if source.apps.count > 1500 {
+            let key = record.id.uuidString + "|" + stamp
+            if !unlockEstimatesInFlight.contains(key) {
+                unlockEstimatesInFlight.insert(key)
+                Task { @MainActor in
+                    let stats = await Task.detached(priority: .userInitiated) {
+                        Self.estimateUnlockStats(source: source)
+                    }.value
+                    unlockEstimatesInFlight.remove(key)
+                    unlockEstimateCache[record.id] = (stamp, stats)
+                    catalogGeneration += 1
+                }
+            }
+            return unlockEstimateCache[record.id]?.stats ?? UnlockStats(downloadable: 0, locked: 0)
+        }
+        let stats = Self.estimateUnlockStats(source: source)
+        unlockEstimateCache[record.id] = (stamp, stats)
+        return stats
+    }
+
+    private nonisolated static func estimateUnlockStats(source: AltSource) -> UnlockStats {
         var downloadable = 0
         var locked = 0
         for app in source.apps where JunkFilter.reason(for: app) == nil {
@@ -427,9 +474,12 @@ final class SourceStore: ObservableObject {
     }
 
     /// Per-source entries for the detail page: the precomputed pair when
-    /// the rebuild has landed, otherwise built synchronously from the
-    /// cached payload so the page renders its apps immediately — a
-    /// failed or pending refresh must never blank a cached source.
+    /// the rebuild has landed, otherwise built from the cached payload
+    /// so the page renders its apps immediately — a failed or pending
+    /// refresh must never blank a cached source. Small sources build
+    /// synchronously (sub-frame); large ones build off-main and swap
+    /// in via a generation bump — a synchronous 20k-entry build inside
+    /// a view body froze the UI for seconds.
     func sourceEntriesOrFallback(_ sourceID: UUID, sort: CatalogSort) -> [CatalogApp] {
         scheduleRebuildIfNeeded()
         if let pair = cachedSourceEntries[sourceID] {
@@ -441,6 +491,10 @@ final class SourceStore: ObservableObject {
         if let cached = fallbackEntryCache[sourceID], cached.stamp == stamp {
             return sort == .newest ? cached.pair.newest : cached.pair.defaultOrder
         }
+        if source.apps.count > 1500 {
+            buildFallbackEntriesAsync(record: record, source: source, stamp: stamp)
+            return []
+        }
         let built = Self.buildSourceEntries(
             record: record, source: source, showFiltered: showFilteredEntries
         )
@@ -451,6 +505,33 @@ final class SourceStore: ObservableObject {
         )
         fallbackEntryCache[sourceID] = (stamp, pair)
         return sort == .newest ? pair.newest : pair.defaultOrder
+    }
+
+    private var fallbackBuildsInFlight: Set<String> = []
+
+    /// True while a large source's detail entries build off-main.
+    func isPreparingEntries(_ sourceID: UUID) -> Bool {
+        fallbackBuildsInFlight.contains { $0.hasPrefix(sourceID.uuidString) }
+    }
+
+    private func buildFallbackEntriesAsync(record: SourceRecord, source: AltSource, stamp: String) {
+        let key = record.id.uuidString + "|" + stamp
+        guard !fallbackBuildsInFlight.contains(key) else { return }
+        fallbackBuildsInFlight.insert(key)
+        let showFiltered = showFilteredEntries
+        Task { @MainActor in
+            let pair = await Task.detached(priority: .userInitiated) {
+                let built = Self.buildSourceEntries(record: record, source: source, showFiltered: showFiltered)
+                let grouped = Self.dedupedByID(Self.groupedWithinSource(built.entries))
+                return SourceEntryPair(
+                    defaultOrder: grouped,
+                    newest: Self.dedupedByID(CatalogSort.newest.sorted(grouped))
+                )
+            }.value
+            fallbackBuildsInFlight.remove(key)
+            fallbackEntryCache[record.id] = (stamp, pair)
+            catalogGeneration += 1
+        }
     }
 
     var updates: [CatalogApp] {
@@ -521,10 +602,14 @@ final class SourceStore: ObservableObject {
     private func scheduleRebuildIfNeeded() {
         // Called from view bodies via the catalog accessors: only flip a
         // plain flag synchronously; published state changes happen in the
-        // deferred begin step, never during a view update.
+        // deferred begin step, never during a view update. The short
+        // coalescing delay collapses dirty bursts (several sources
+        // landing together, installed-state flips) into one rebuild
+        // instead of a chain of full 25k merges.
         guard catalogDirty, !rebuildScheduled else { return }
         rebuildScheduled = true
         Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
             self.beginRebuild()
         }
     }
@@ -545,7 +630,8 @@ final class SourceStore: ObservableObject {
             ignoredAppKeys: ignoredAppKeys,
             skippedVersions: skippedVersions,
             showFiltered: showFilteredEntries,
-            builtCache: builtCache
+            builtCache: builtCache,
+            pairCache: pairCache
         )
         rebuildTask = Task { @MainActor in
             let result = await Self.computeCatalog(snapshot)
@@ -565,8 +651,13 @@ final class SourceStore: ObservableObject {
             cachedFilteredCounts = result.filteredCounts
             cachedUnlockStats = result.unlockStats
             builtCache = result.builtCache
+            pairCache = result.pairCache
             catalogGeneration += 1
-            persistCatalogSnapshot()
+            // Persist only the settled state: encoding the snapshot
+            // after every rebuild in a refresh burst kept a core
+            // busy writing hundreds of MB for intermediate states
+            // nobody would ever launch from.
+            if !catalogDirty { persistCatalogSnapshot() }
             IconBadgeSync.sync(count: badgeUpdateCount)
             if catalogDirty { scheduleRebuildIfNeeded() }
         }
@@ -580,6 +671,7 @@ final class SourceStore: ObservableObject {
         var skippedVersions: [String: String]
         var showFiltered: Bool
         var builtCache: [UUID: BuiltSource]
+        var pairCache: [UUID: CachedPair]
     }
 
     /// Fingerprint of everything one source's built entries depend
@@ -596,7 +688,7 @@ final class SourceStore: ObservableObject {
         let snapshot = PersistedCatalog(
             version: 1,
             catalog: cachedCatalog,
-            sourcePairs: cachedSourceEntries,
+            sourcePairs: nil,
             filteredCounts: cachedFilteredCounts,
             unlockStats: cachedUnlockStats,
             builtCache: builtCache
@@ -613,21 +705,30 @@ final class SourceStore: ObservableObject {
     /// then the incremental rebuild swaps in fresh data.
     private func loadPersistedCatalog() async {
         let url = catalogSnapshotURL
-        let loaded = await Task.detached(priority: .userInitiated) { () -> PersistedCatalog? in
-            guard let data = try? Data(contentsOf: url) else { return nil }
-            return try? JSONDecoder().decode(PersistedCatalog.self, from: data)
+        let installedSnapshot = installed
+        let ignoredSnapshot = ignoredAppKeys
+        let skippedSnapshot = skippedVersions
+        // Decode, newest sort, and update classification all run
+        // off-main: at 25k entries the sort+classify alone used
+        // to block the first frame for hundreds of milliseconds.
+        let loaded = await Task.detached(priority: .userInitiated) { () -> (PersistedCatalog, [CatalogApp], (updates: [CatalogApp], upToDate: [CatalogApp], ignored: [CatalogApp]))? in
+            guard let data = try? Data(contentsOf: url),
+                  let persisted = try? JSONDecoder().decode(PersistedCatalog.self, from: data),
+                  persisted.version == 1, !persisted.catalog.isEmpty else { return nil }
+            let newest = CatalogSort.newest.sorted(persisted.catalog)
+            let classified = Self.classifyUpdates(
+                catalog: persisted.catalog, installed: installedSnapshot,
+                ignoredAppKeys: ignoredSnapshot, skippedVersions: skippedSnapshot
+            )
+            return (persisted, newest, classified)
         }.value
-        guard let loaded, loaded.version == 1, !loaded.catalog.isEmpty else { return }
+        guard let (loaded, newest, classified) = loaded else { return }
         cachedCatalog = loaded.catalog
-        cachedCatalogNewest = CatalogSort.newest.sorted(loaded.catalog)
-        cachedSourceEntries = loaded.sourcePairs
+        cachedCatalogNewest = newest
+        cachedSourceEntries = loaded.sourcePairs ?? [:]
         cachedFilteredCounts = loaded.filteredCounts
         cachedUnlockStats = loaded.unlockStats
         builtCache = loaded.builtCache
-        let classified = Self.classifyUpdates(
-            catalog: loaded.catalog, installed: installed,
-            ignoredAppKeys: ignoredAppKeys, skippedVersions: skippedVersions
-        )
         cachedUpdates = classified.updates
         cachedUpToDate = classified.upToDate
         cachedIgnored = classified.ignored
@@ -684,6 +785,7 @@ final class SourceStore: ObservableObject {
         var filteredCounts: [UUID: Int]
         var unlockStats: [UUID: UnlockStats]
         var builtCache: [UUID: BuiltSource]
+        var pairCache: [UUID: CachedPair]
     }
 
     /// Catalog computation (off the main thread): per-source builds
@@ -720,10 +822,46 @@ final class SourceStore: ObservableObject {
             }
             for (id, built) in rebuilt { builtBySource[id] = built }
         }
+        // Per-source grouped pairs: cached by stamp, so an unchanged
+        // source never re-groups or re-sorts across rebuilds. Pairs
+        // build from the unstamped entries (local flatIndex orders
+        // identically within one source).
+        var pairCache = snapshot.pairCache
+        var sourcePairs: [UUID: SourceEntryPair] = [:]
+        var pairMisses: [(id: UUID, stamp: String, entries: [CatalogApp])] = []
+        for record in snapshot.records where record.enabled {
+            guard let built = builtBySource[record.id] else { continue }
+            if let cached = pairCache[record.id], cached.stamp == built.stamp {
+                sourcePairs[record.id] = cached.pair
+            } else {
+                pairMisses.append((record.id, built.stamp, built.entries))
+            }
+        }
+        if !pairMisses.isEmpty {
+            let builtPairs = await withTaskGroup(of: (UUID, CachedPair).self) { group in
+                for miss in pairMisses {
+                    group.addTask {
+                        let grouped = dedupedByID(groupedWithinSource(miss.entries))
+                        let pair = SourceEntryPair(
+                            defaultOrder: grouped,
+                            newest: dedupedByID(CatalogSort.newest.sorted(grouped))
+                        )
+                        return (miss.id, CachedPair(stamp: miss.stamp, pair: pair))
+                    }
+                }
+                var out: [(UUID, CachedPair)] = []
+                for await pair in group { out.append(pair) }
+                return out
+            }
+            for (id, cached) in builtPairs {
+                pairCache[id] = cached
+                sourcePairs[id] = cached.pair
+            }
+        }
         // Flatten in the user's source order, stamping rank + global
         // flat index onto copies (cached builds stay rank-free).
         var entries: [CatalogApp] = []
-        var perSource: [UUID: [CatalogApp]] = [:]
+        entries.reserveCapacity(builtBySource.values.reduce(0) { $0 + $1.entries.count })
         var filteredCounts: [UUID: Int] = [:]
         var unlockStats: [UUID: UnlockStats] = [:]
         var rank = 0
@@ -740,7 +878,6 @@ final class SourceStore: ObservableObject {
             entries.append(contentsOf: stamped)
             filteredCounts[record.id] = built.hidden
             unlockStats[record.id] = built.stats
-            perSource[record.id] = stamped
         }
         var groups: [String: [CatalogApp]] = [:]
         var bidGroupByName: [String: String] = [:]
@@ -789,14 +926,6 @@ final class SourceStore: ObservableObject {
             catalog: catalog, installed: snapshot.installed,
             ignoredAppKeys: snapshot.ignoredAppKeys, skippedVersions: snapshot.skippedVersions
         )
-        var sourcePairs: [UUID: SourceEntryPair] = [:]
-        for (sourceID, sourceEntries) in perSource {
-            let grouped = dedupedByID(groupedWithinSource(sourceEntries))
-            sourcePairs[sourceID] = SourceEntryPair(
-                defaultOrder: grouped,
-                newest: dedupedByID(CatalogSort.newest.sorted(grouped))
-            )
-        }
         return CatalogResult(
             catalog: catalog,
             catalogNewest: catalogNewest,
@@ -806,7 +935,8 @@ final class SourceStore: ObservableObject {
             sourceEntries: sourcePairs,
             filteredCounts: filteredCounts,
             unlockStats: unlockStats,
-            builtCache: builtBySource
+            builtCache: builtBySource,
+            pairCache: pairCache
         )
     }
 
@@ -825,10 +955,10 @@ final class SourceStore: ObservableObject {
         var nameVersionCounts: [String: Int] = [:]
         for app in source.apps {
             var reason = JunkFilter.reason(for: app)
+            let nameKey = CatalogApp.normalizedName(app.name)
             if reason == nil, let latest = app.latest {
                 // Duplicate spam: identical listings repeated, or the
                 // same name+version flooded past three copies.
-                let nameKey = CatalogApp.normalizedName(app.name)
                 let exactKey = nameKey + "|" + latest.version
                     + "|" + String(latest.size ?? -1) + "|" + (app.iconURL ?? "")
                 let floodKey = nameKey + "|" + latest.version
@@ -844,7 +974,7 @@ final class SourceStore: ObservableObject {
                 if app.locked { locked += 1 }
             }
             guard app.latest != nil else { continue }
-            var entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
+            var entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor, precomputedNameKey: nameKey)
             // Local index within this source; the merge pass stamps
             // rank + global flat index onto copies.
             entry.flatIndex = built.count
@@ -1008,26 +1138,32 @@ final class SourceStore: ObservableObject {
     }
 
     func addLocalSource(data: Data, suggestedName: String) {
-        do {
-            let source = try SourceParser.parse(data, fallbackName: suggestedName)
-            let record = SourceRecord(
-                id: UUID(),
-                urlString: "local://" + suggestedName,
-                isLocalFile: true,
-                enabled: true,
-                addedAt: Date(),
-                lastFetchedAt: Date(),
-                lastError: nil
-            )
-            records.append(record)
-            payloads[record.id] = source
-            updateMetadata(for: record.id, source: source)
-            writeCache(data, for: record.id)
-            saveRecords()
-        } catch let parseError as SourceParseError {
-            globalError = "导入失败：\(parseError.userMessage)"
-        } catch {
-            globalError = "导入失败：不是有效的 AltSource JSON（\(error.localizedDescription)）"
+        // Parsing a 20k-app source takes long enough to freeze the
+        // UI on the main thread; parse off-main, land on main.
+        Task { @MainActor in
+            do {
+                let source = try await Task.detached(priority: .userInitiated) {
+                    try SourceParser.parse(data, fallbackName: suggestedName)
+                }.value
+                let record = SourceRecord(
+                    id: UUID(),
+                    urlString: "local://" + suggestedName,
+                    isLocalFile: true,
+                    enabled: true,
+                    addedAt: Date(),
+                    lastFetchedAt: Date(),
+                    lastError: nil
+                )
+                records.append(record)
+                payloads[record.id] = source
+                updateMetadata(for: record.id, source: source)
+                writeCache(data, for: record.id)
+                saveRecords()
+            } catch let parseError as SourceParseError {
+                globalError = "导入失败：\(parseError.userMessage)"
+            } catch {
+                globalError = "导入失败：不是有效的 AltSource JSON（\(error.localizedDescription)）"
+            }
         }
     }
 
@@ -1036,7 +1172,9 @@ final class SourceStore: ObservableObject {
         payloads[record.id] = nil
         metadata[record.id] = nil
         builtCache[record.id] = nil
+        pairCache[record.id] = nil
         fallbackEntryCache[record.id] = nil
+        unlockEstimateCache[record.id] = nil
         saveMetadata()
         try? FileManager.default.removeItem(at: cacheURL(for: record.id))
         try? FileManager.default.removeItem(at: cacheBackupURL(for: record.id))
@@ -1369,7 +1507,21 @@ final class SourceStore: ObservableObject {
             }.value
             payloads[id] = source
             updateMetadata(for: id, source: source)
-            writeCache(data, for: id)
+            // Cache persistence (copy + atomic write of a payload
+            // that can be tens of MB) runs off-main; the in-memory
+            // payload is already live.
+            let cacheData = data
+            let cacheID = id
+            Task.detached(priority: .background) { [cacheRoot] in
+                let fm = FileManager.default
+                let main = cacheRoot.appending(path: cacheID.uuidString + ".json", directoryHint: .notDirectory)
+                let backup = cacheRoot.appending(path: cacheID.uuidString + ".json.bak", directoryHint: .notDirectory)
+                if fm.fileExists(atPath: main.path) {
+                    try? fm.removeItem(at: backup)
+                    try? fm.copyItem(at: main, to: backup)
+                }
+                try? cacheData.write(to: main, options: [.atomic])
+            }
             if let i = records.firstIndex(where: { $0.id == id }) {
                 records[i].lastFetchedAt = Date()
                 records[i].lastError = nil

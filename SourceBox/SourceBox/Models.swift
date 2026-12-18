@@ -954,7 +954,7 @@ struct CatalogApp: Identifiable, Sendable, Codable {
     var versionNumbers: [Int]
     var versionSuffix: String
 
-    init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?) {
+    init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?, precomputedNameKey: String? = nil) {
         self.app = app
         self.sourceID = sourceID
         self.sourceName = sourceName
@@ -963,7 +963,7 @@ struct CatalogApp: Identifiable, Sendable, Codable {
             .joined(separator: " ")
             .lowercased()
         self.latestDate = app.latest?.parsedDate
-        self.nameKey = Self.normalizedName(app.name)
+        self.nameKey = precomputedNameKey ?? Self.normalizedName(app.name)
         let parsed = VersionCompare.components(app.latest?.version ?? "")
         self.versionNumbers = parsed.numbers
         self.versionSuffix = parsed.suffix
@@ -1247,13 +1247,18 @@ enum CatalogSort: String {
         case .defaultOrder:
             return entries
         case .newest:
-            return entries.sorted {
-                let a = $0.latestDate ?? .distantPast
-                let b = $1.latestDate ?? .distantPast
-                if a != b { return a > b }
-                if $0.nameKey != $1.nameKey { return $0.nameKey < $1.nameKey }
-                return $0.id < $1.id
-            }
+            // Decorate once: `id` is a computed string (bundle ID +
+            // source UUID), so building it inside the comparator
+            // allocates two strings per comparison — ~800k
+            // allocations on a 25k sort.
+            return entries
+                .map { (date: $0.latestDate ?? .distantPast, name: $0.nameKey, id: $0.id, entry: $0) }
+                .sorted {
+                    if $0.date != $1.date { return $0.date > $1.date }
+                    if $0.name != $1.name { return $0.name < $1.name }
+                    return $0.id < $1.id
+                }
+                .map(\.entry)
         }
     }
 }

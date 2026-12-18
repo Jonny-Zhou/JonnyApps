@@ -204,7 +204,7 @@ final class ContainerBridge {
     /// Nil when the manifest is unreadable/undecodable (no
     /// authoritative answer); a decoded manifest is authoritative
     /// even when its app list is empty.
-    func zeusInstalledApps() -> ZeusApps? {
+    private func zeusInstalledApps() -> ZeusApps? {
         guard let root = zeusGroupRoot() else { return nil }
         let manifestURL = root
             .appending(path: "zContainer", directoryHint: .isDirectory)

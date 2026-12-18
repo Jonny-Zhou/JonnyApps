@@ -702,7 +702,7 @@ struct SourceAppsView: View {
                     // from the cached payload — never a blank page.
                     let entries = store.sourceEntriesOrFallback(sourceID, sort: sort)
                     if entries.isEmpty {
-                        if store.catalogUpdating {
+                        if store.catalogUpdating || store.isPreparingEntries(sourceID) {
                             HStack(spacing: 10) {
                                 ProgressView()
                                 Text("正在整理软件列表…")

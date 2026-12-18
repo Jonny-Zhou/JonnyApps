@@ -412,25 +412,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.5",
-      "versionDate": "2026-12-18T07:47:36Z",
-      "versionDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
+      "version": "2.0.0.6",
+      "versionDate": "2026-12-18T09:12:43Z",
+      "versionDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
+      "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11012264,
+      "size": 11034595,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.5",
-          "date": "2026-12-18T07:47:36Z",
-          "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
+          "version": "2.0.0.6",
+          "date": "2026-12-18T09:12:43Z",
+          "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11012264,
+          "size": 11034595,
           "minOSVersion": "17.0"
         }
       ],
@@ -439,11 +439,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.5",
-              "date": "2026-12-18T07:47:36Z",
-              "localizedDescription": "更新时间：2026-12-18 15:47\n\n新增：\n- 互动壁纸：设置-壁纸下方可导入 tendies 壁纸包，桌面直接播放分层动画与粒子效果\n\n修复：\n- 模块导入或启用后自动签名，手动拷贝的模块也会自动处理，不再需要手动点签名\n- SideStore 新闻页真正移除\n- Anisette 服务器页新增连接状态区\n- 悬浮按钮在设置页显示，设置页默认开启\n- 锁屏状态下钥匙串访问、后台任务等稳定性修复\n\n优化：\n- 壁纸在被应用大面积遮挡时自动暂停，更省电\n- LivePhoto 壁纸播一遍后停在静帧\n- 视频壁纸播放分辨率与帧率封顶\n- 日志写入优化，减少发热",
+              "version": "2.0.0.6",
+              "date": "2026-12-18T09:12:43Z",
+              "localizedDescription": "更新时间：2026-12-18 17:12\n\n修复：\n- 从应用切回桌面后偶发卡在壁纸页、无响应：启动与回前台时校验状态，异常时自动回到桌面\n- 悬浮按钮改为全局只有一个：设置页常驻显示，其他界面跟随开关；可拖动换边，点击回桌面不再弹回应用\n- 模块签名失败不再卡住启动：自动清理签名临时文件，失败模块跳过并记录\n- 诊断日志统一收进 Documents/Logs 文件夹\n\n优化：\n- 启动与回桌面更稳，异常模块不再锁死容器\n- 日志写入与后台活动收敛，减少发热",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11012264,
+              "size": 11034595,
               "minOSVersion": "17.0"
             }
           ]

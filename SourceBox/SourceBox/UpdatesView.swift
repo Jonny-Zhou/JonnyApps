@@ -1,0 +1,84 @@
+import SwiftUI
+
+struct UpdatesView: View {
+    @EnvironmentObject private var store: SourceStore
+    @EnvironmentObject private var downloads: DownloadEngine
+    @State private var showUpToDate = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("更新")
+                        .font(.system(size: 38, weight: .bold))
+                        .padding(.top, 6)
+                    if store.updates.isEmpty {
+                        EmptyStateView(symbol: "checkmark.circle", title: "已是最新", message: "容器里已安装的软件没有可用更新")
+                    } else {
+                        BigActionButton(title: "全部更新（\(store.updates.count)）") {
+                            for entry in store.updates {
+                                if let latest = entry.latest {
+                                    downloads.enqueue(app: entry, version: latest)
+                                }
+                            }
+                        }
+                        ForEach(store.updates) { entry in
+                            updateRow(entry)
+                        }
+                    }
+                    if !store.upToDate.isEmpty {
+                        DisclosureGroup(isExpanded: $showUpToDate) {
+                            VStack(spacing: 10) {
+                                ForEach(store.upToDate) { entry in
+                                    CatalogRow(entry: entry)
+                                }
+                            }
+                            .padding(.top, 8)
+                        } label: {
+                            Text("已是最新（\(store.upToDate.count)）")
+                                .font(.headline)
+                        }
+                        .padding(.top, 6)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 110)
+            }
+            .navigationBarHidden(true)
+            .refreshable {
+                await store.refreshAll(force: true)
+            }
+        }
+    }
+
+    private func updateRow(_ entry: CatalogApp) -> some View {
+        let installed = store.installed[entry.app.bundleIdentifier]
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                AppIconView(iconURL: entry.app.iconURL, name: entry.app.name, tint: entry.app.tintColor ?? entry.sourceTint, size: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.app.name)
+                        .font(.system(size: 16, weight: .semibold))
+                        .lineLimit(1)
+                    Text("\(installed?.version ?? "?") → \(entry.latest?.version ?? "?") · \(Format.bytes(entry.latest?.size))")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                StatePillButton(state: store.installState(for: entry, downloads: downloads)) {
+                    if let latest = entry.latest {
+                        downloads.enqueue(app: entry, version: latest)
+                    }
+                }
+            }
+            if let notes = entry.latest?.localizedDescription, !notes.isEmpty {
+                Text(notes)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}

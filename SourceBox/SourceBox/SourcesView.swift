@@ -8,6 +8,23 @@ struct SourcesView: View {
     @State private var showAdd = false
     @State private var selectedSource: UUID?
     @State private var unlockRecord: SourceRecord?
+    /// Working order while editing; committed on 完成 (exit saves).
+    @State private var draftOrder: [UUID] = []
+    @State private var draggingID: UUID?
+    @State private var dragTranslation: CGFloat = 0
+    @State private var dragStartIndex = 0
+
+    /// Card height (96) + stack spacing (14): one reorder step.
+    private let rowStep: CGFloat = 110
+
+    private var displayedRecords: [SourceRecord] {
+        guard editMode == .active, !draftOrder.isEmpty else { return store.records }
+        let byID = Dictionary(uniqueKeysWithValues: store.records.map { ($0.id, $0) })
+        var ordered = draftOrder.compactMap { byID[$0] }
+        let placed = Set(ordered.map { $0.id })
+        ordered += store.records.filter { !placed.contains($0.id) }
+        return ordered
+    }
 
     var body: some View {
         NavigationStack {
@@ -17,38 +34,51 @@ struct SourcesView: View {
                     if store.records.isEmpty {
                         EmptyStateView(symbol: "books.vertical", title: "还没有软件源", message: "点左上角 + 添加一个 AltSource 源地址")
                     }
-                    ForEach(store.records) { record in
-                        SourceCard(record: record, editMode: editMode == .active) {
+                    ForEach(displayedRecords) { record in
+                        SourceCard(
+                            record: record,
+                            editMode: editMode == .active,
+                            onDrag: { value in dragChanged(record, value) },
+                            onDragEnd: { dragEnded() }
+                        ) {
                             if editMode != .active, record.enabled {
                                 selectedSource = record.id
                             }
                         }
+                        .offset(y: dragOffset(for: record))
+                        .scaleEffect(draggingID == record.id ? 1.02 : 1)
+                        .shadow(color: .black.opacity(draggingID == record.id ? 0.25 : 0), radius: 12, y: 6)
+                        .zIndex(draggingID == record.id ? 1 : 0)
                         .contextMenu {
-                            Button {
-                                Task { await store.refreshSource(record.id, force: true) }
-                            } label: {
-                                Label("刷新", systemImage: "arrow.clockwise")
-                            }
-                            if store.isStoreSource(record) {
+                            if editMode != .active {
                                 Button {
-                                    unlockRecord = record
+                                    Task { await store.refreshSource(record.id, force: true) }
                                 } label: {
-                                    Label("UDID 解锁", systemImage: "lock.open")
+                                    Label("刷新", systemImage: "arrow.clockwise")
                                 }
-                            }
-                            Button {
-                                UIPasteboard.general.string = record.urlString
-                            } label: {
-                                Label("复制地址", systemImage: "doc.on.doc")
-                            }
-                            Button(role: .destructive) {
-                                store.deleteSource(record)
-                            } label: {
-                                Label("删除", systemImage: "trash")
+                                if store.isStoreSource(record) {
+                                    Button {
+                                        unlockRecord = record
+                                    } label: {
+                                        Label("UDID 解锁", systemImage: "lock.open")
+                                    }
+                                }
+                                Button {
+                                    UIPasteboard.general.string = record.urlString
+                                } label: {
+                                    Label("复制地址", systemImage: "doc.on.doc")
+                                }
+                                Button(role: .destructive) {
+                                    store.deleteSource(record)
+                                } label: {
+                                    Label("删除", systemImage: "trash")
+                                }
                             }
                         }
                     }
-                    Text("点按源查看软件 · 开关可暂停使用该源 · 长按更多操作")
+                    Text(editMode == .active
+                         ? "拖动右侧手柄调整顺序 · 点「完成」保存"
+                         : "点按源查看软件 · 开关可暂停使用该源 · 长按更多操作")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)
@@ -93,8 +123,8 @@ struct SourcesView: View {
                 }
                 .buttonStyle(.plain)
                 Spacer()
-                Button(editMode == .active ? "完成" : "Edit") {
-                    withAnimation { editMode = editMode == .active ? .inactive : .active }
+                Button(editMode == .active ? "完成" : "编辑") {
+                    toggleEditMode()
                 }
                 .font(.system(size: 16, weight: .medium))
                 .padding(.horizontal, 18)
@@ -111,12 +141,63 @@ struct SourcesView: View {
         }
         .padding(.top, 6)
     }
+
+    // MARK: Drag reorder (edit mode)
+
+    private func toggleEditMode() {
+        withAnimation(.snappy(duration: 0.25)) {
+            if editMode == .active {
+                // Exit saves the order.
+                store.applySourceOrder(draftOrder)
+                draftOrder = []
+                draggingID = nil
+                dragTranslation = 0
+                editMode = .inactive
+            } else {
+                draftOrder = store.records.map { $0.id }
+                editMode = .active
+            }
+        }
+    }
+
+    private func dragChanged(_ record: SourceRecord, _ value: DragGesture.Value) {
+        if draggingID == nil {
+            draggingID = record.id
+            dragStartIndex = draftOrder.firstIndex(of: record.id) ?? 0
+        }
+        guard draggingID == record.id else { return }
+        dragTranslation = value.translation.height
+        guard let current = draftOrder.firstIndex(of: record.id) else { return }
+        let target = min(max(dragStartIndex + Int((dragTranslation / rowStep).rounded()), 0), draftOrder.count - 1)
+        if target != current {
+            withAnimation(.snappy(duration: 0.2)) {
+                draftOrder.move(fromOffsets: IndexSet(integer: current), toOffset: target > current ? target + 1 : target)
+            }
+        }
+    }
+
+    private func dragEnded() {
+        withAnimation(.snappy(duration: 0.2)) {
+            draggingID = nil
+            dragTranslation = 0
+        }
+    }
+
+    /// The dragged card sticks to the finger: its layout slot already
+    /// moved by whole rows, so the offset only carries the remainder.
+    private func dragOffset(for record: SourceRecord) -> CGFloat {
+        guard draggingID == record.id,
+              let current = draftOrder.firstIndex(of: record.id) else { return 0 }
+        return dragTranslation - CGFloat(current - dragStartIndex) * rowStep
+    }
 }
 
 struct SourceCard: View {
     @EnvironmentObject private var store: SourceStore
     var record: SourceRecord
     var editMode: Bool
+    var onDrag: (DragGesture.Value) -> Void = { _ in }
+    var onDragEnd: () -> Void = {}
     var onTap: () -> Void
 
     private var refreshStatusText: String {
@@ -124,6 +205,12 @@ struct SourceCard: View {
             return "缓存数据 · 刷新中 \(Int(progress * 100))%"
         }
         return "缓存数据 · 刷新中…"
+    }
+
+    /// " · 已过滤 N 个" when this source carries hidden junk entries.
+    private var filteredSuffix: String {
+        let count = store.filteredCount(for: record)
+        return count > 0 ? " · 已过滤 \(count) 个" : ""
     }
 
     var body: some View {
@@ -168,14 +255,15 @@ struct SourceCard: View {
                                 .foregroundStyle(.yellow)
                                 .lineLimit(1)
                         } else if store.isStoreSource(record), store.lockedCount(for: record) > 0 {
-                            Text("\(store.lockedCount(for: record)) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))")
+                            Text("\(store.lockedCount(for: record)) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.85))
                                 .lineLimit(1)
                         } else {
-                            Text(SourceBoxDate.relative(record.lastFetchedAt))
+                            Text("\(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)")
                                 .font(.system(size: 14))
                                 .foregroundStyle(.white.opacity(0.75))
+                                .lineLimit(1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -183,6 +271,19 @@ struct SourceCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            if editMode {
+                // Drag handle (edit mode): drag to reorder, 完成 saves.
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 44, height: 64)
+                    .contentShape(Rectangle())
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { onDrag($0) }
+                            .onEnded { _ in onDragEnd() }
+                    )
+            } else {
             // Right column: app count on top, enable toggle below it.
             VStack(spacing: 6) {
                 if store.refreshing.contains(record.id), appCount == nil {
@@ -208,6 +309,7 @@ struct SourceCard: View {
                 .tint(.green)
                 .scaleEffect(0.78)
                 .frame(height: 26)
+            }
             }
         }
         .padding(.horizontal, 18)
@@ -467,6 +569,22 @@ struct SourceAppsView: View {
                         Text(description)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                    }
+                    if let record, store.filteredCount(for: record) > 0 {
+                        HStack(spacing: 10) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                                .foregroundStyle(.secondary)
+                            Text("已过滤 \(store.filteredCount(for: record)) 个垃圾条目")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Toggle("显示已过滤", isOn: $store.showFilteredEntries)
+                                .font(.system(size: 14))
+                                .fixedSize()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     // Precomputed off-main by the store (grouped + both
                     // sort orders); switching sort is an instant swap.

@@ -221,6 +221,9 @@ struct CatalogRow: View {
         if entry.alternates.count > 0 {
             text += " · \(entry.alternates.count + 1) 个源"
         }
+        if let junkReason = entry.junkReason {
+            text += " · 已过滤（\(junkReason)）"
+        }
         return text
     }
 }
@@ -260,6 +263,9 @@ struct CatalogGridCell: View {
         var text = "\(latest.version) · \(Format.bytes(latest.size))"
         if entry.alternates.count > 0 {
             text += " · \(entry.alternates.count + 1) 个源"
+        }
+        if let junkReason = entry.junkReason {
+            text += " · 已过滤（\(junkReason)）"
         }
         return text
     }

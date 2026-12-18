@@ -254,8 +254,28 @@ final class SourceStore: ObservableObject {
     private let ignoredAppsKey = "sourcebox.ignoredApps.v1"
     private let skippedVersionsKey = "sourcebox.skippedVersions.v1"
 
+    /// Junk-filter visibility: hidden entries stay out of every list
+    /// unless the user opts to show them (persisted).
+    @Published var showFilteredEntries: Bool = false {
+        didSet {
+            UserDefaults.standard.set(showFilteredEntries, forKey: showFilteredKey)
+            catalogDirty = true
+            scheduleRebuildIfNeeded()
+        }
+    }
+    private let showFilteredKey = "sourcebox.showFiltered.v1"
+    /// Per-source hidden-entry counts from the last catalog rebuild.
+    private var cachedFilteredCounts: [UUID: Int] = [:]
+
+    /// Hidden junk entries in a source (0 before the first rebuild lands).
+    func filteredCount(for record: SourceRecord) -> Int {
+        scheduleRebuildIfNeeded()
+        return cachedFilteredCounts[record.id] ?? 0
+    }
+
     init() {
         deviceUDID = UserDefaults.standard.string(forKey: udidKey) ?? ""
+        showFilteredEntries = UserDefaults.standard.bool(forKey: showFilteredKey)
         ignoredAppKeys = Set(UserDefaults.standard.stringArray(forKey: ignoredAppsKey) ?? [])
         skippedVersions = UserDefaults.standard.dictionary(forKey: skippedVersionsKey) as? [String: String] ?? [:]
         loadRecords()
@@ -370,7 +390,8 @@ final class SourceStore: ObservableObject {
             payloads: payloads,
             installed: installed,
             ignoredAppKeys: ignoredAppKeys,
-            skippedVersions: skippedVersions
+            skippedVersions: skippedVersions,
+            showFiltered: showFilteredEntries
         )
         rebuildTask = Task { @MainActor in
             let result = await Task.detached(priority: .userInitiated) {
@@ -389,6 +410,7 @@ final class SourceStore: ObservableObject {
             cachedUpToDate = result.upToDate
             cachedIgnored = result.ignored
             cachedSourceEntries = result.sourceEntries
+            cachedFilteredCounts = result.filteredCounts
             catalogGeneration += 1
             if catalogDirty { scheduleRebuildIfNeeded() }
         }
@@ -400,6 +422,7 @@ final class SourceStore: ObservableObject {
         var installed: [String: InstalledApp]
         var ignoredAppKeys: Set<String>
         var skippedVersions: [String: String]
+        var showFiltered: Bool
     }
 
     private struct CatalogResult: Sendable {
@@ -409,6 +432,7 @@ final class SourceStore: ObservableObject {
         var upToDate: [CatalogApp]
         var ignored: [CatalogApp]
         var sourceEntries: [UUID: SourceEntryPair]
+        var filteredCounts: [UUID: Int]
     }
 
     /// Pure catalog computation (runs off the main thread): cross-source
@@ -416,20 +440,49 @@ final class SourceStore: ObservableObject {
     /// classification. All outputs are deduped by row ID so SwiftUI lists
     /// never see duplicate identities.
     private nonisolated static func computeCatalog(_ snapshot: CatalogSnapshot) -> CatalogResult {
-        // Flatten every enabled source's apps, then group the same app
-        // across sources into one entry (bundle ID when present; UDID-store
-        // apps by cleaned name + major version, joining a bundle-ID group
-        // when name and version line match).
+        // Flatten every enabled source's apps in the user's source order,
+        // judging junk per entry (ads, placeholders, dead listings,
+        // duplicate spam), then group the same app across sources into
+        // one entry (bundle ID when present; UDID-store apps by cleaned
+        // name + major version, joining a bundle-ID group when name and
+        // version line match). Hidden entries stay out unless the user
+        // opted to show filtered entries.
         var entries: [CatalogApp] = []
         var perSource: [UUID: [CatalogApp]] = [:]
+        var filteredCounts: [UUID: Int] = [:]
+        var rank = 0
         for record in snapshot.records where record.enabled {
+            defer { rank += 1 }
             guard let source = snapshot.payloads[record.id] else { continue }
             var sourceEntries: [CatalogApp] = []
-            for app in source.apps where app.latest != nil {
-                let entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
-                entries.append(entry)
-                sourceEntries.append(entry)
+            var hidden = 0
+            var exactSeen: Set<String> = []
+            var nameVersionCounts: [String: Int] = [:]
+            for app in source.apps {
+                var reason = JunkFilter.reason(for: app)
+                if reason == nil, let latest = app.latest {
+                    // Duplicate spam: identical listings repeated, or the
+                    // same name+version flooded past three copies.
+                    let exactKey = CatalogApp.normalizedName(app.name) + "|" + latest.version
+                        + "|" + String(latest.size ?? -1) + "|" + (app.iconURL ?? "")
+                    let floodKey = CatalogApp.normalizedName(app.name) + "|" + latest.version
+                    nameVersionCounts[floodKey, default: 0] += 1
+                    if !exactSeen.insert(exactKey).inserted || (nameVersionCounts[floodKey] ?? 0) > 3 {
+                        reason = .duplicateSpam
+                    }
+                }
+                if reason != nil { hidden += 1 }
+                guard app.latest != nil else { continue }
+                var entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
+                entry.sourceRank = rank
+                entry.flatIndex = entries.count
+                entry.junkReason = reason?.label
+                if reason == nil || snapshot.showFiltered {
+                    entries.append(entry)
+                    sourceEntries.append(entry)
+                }
             }
+            filteredCounts[record.id] = hidden
             perSource[record.id] = sourceEntries
         }
         var groups: [String: [CatalogApp]] = [:]
@@ -455,12 +508,23 @@ final class SourceStore: ObservableObject {
         for (key, members) in groups {
             guard var primary = primaryEntry(members) else { continue }
             primary.groupKey = key
+            // Alternates follow the user's source order, newest first
+            // within one source.
             primary.alternates = members
                 .filter { $0.id != primary.id }
-                .sorted { VersionCompare.compare($0.latest?.version ?? "", $1.latest?.version ?? "") == .orderedDescending }
+                .sorted {
+                    if $0.sourceRank != $1.sourceRank { return $0.sourceRank < $1.sourceRank }
+                    let byVersion = VersionCompare.compare($0.latest?.version ?? "", $1.latest?.version ?? "")
+                    if byVersion != .orderedSame { return byVersion == .orderedDescending }
+                    return $0.flatIndex < $1.flatIndex
+                }
             primaries.append(primary)
         }
+        // Default aggregation order follows the user's source order:
+        // primary's source first, then its place inside that source.
         let catalog = dedupedByID(primaries.sorted {
+            if $0.sourceRank != $1.sourceRank { return $0.sourceRank < $1.sourceRank }
+            if $0.flatIndex != $1.flatIndex { return $0.flatIndex < $1.flatIndex }
             let byName = $0.app.name.localizedCompare($1.app.name)
             if byName != .orderedSame { return byName == .orderedAscending }
             return $0.id < $1.id
@@ -504,7 +568,8 @@ final class SourceStore: ObservableObject {
             updates: upd,
             upToDate: fresh,
             ignored: ignored,
-            sourceEntries: sourcePairs
+            sourceEntries: sourcePairs,
+            filteredCounts: filteredCounts
         )
     }
 
@@ -515,7 +580,9 @@ final class SourceStore: ObservableObject {
             if sa.1 != sb.1 { return sa.1 < sb.1 }
             let byVersion = VersionCompare.compare(sa.2, sb.2)
             if byVersion != .orderedSame { return byVersion == .orderedAscending }
-            return a.id < b.id
+            // Equal scores: the earlier source in the user's order wins.
+            if a.sourceRank != b.sourceRank { return a.sourceRank > b.sourceRank }
+            return a.flatIndex > b.flatIndex
         }
     }
 
@@ -696,14 +763,32 @@ final class SourceStore: ObservableObject {
         saveRecords()
     }
 
+    /// Commits a drag-reordered source order (edit mode saves on exit).
+    /// Records missing from `ids` (added mid-edit) keep their relative
+    /// order at the end. The new order persists and drives catalog
+    /// aggregation ordering via the rebuild `records` triggers.
+    func applySourceOrder(_ ids: [UUID]) {
+        let byID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
+        var ordered = ids.compactMap { byID[$0] }
+        let placed = Set(ordered.map { $0.id })
+        ordered += records.filter { !placed.contains($0.id) }
+        guard ordered.map({ $0.id }) != records.map({ $0.id }) else { return }
+        records = ordered
+        saveRecords()
+    }
+
     func sourceName(for record: SourceRecord) -> String {
         payloads[record.id]?.name ?? metadata[record.id]?.name ?? record.url?.host ?? record.urlString
     }
 
     /// App count for cards: live payload first, persisted metadata next,
-    /// so counts never vanish while payloads reload.
+    /// so counts never vanish while payloads reload. Hidden junk entries
+    /// don't count (the card notes how many were filtered separately).
     func appCount(for record: SourceRecord) -> Int? {
-        payloads[record.id]?.apps.count ?? metadata[record.id]?.appCount
+        guard let total = payloads[record.id]?.apps.count ?? metadata[record.id]?.appCount else {
+            return nil
+        }
+        return max(0, total - (cachedFilteredCounts[record.id] ?? 0))
     }
 
     func sourceIconURL(for record: SourceRecord) -> String? {

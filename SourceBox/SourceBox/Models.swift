@@ -847,6 +847,15 @@ struct CatalogApp: Identifiable, Sendable {
     var alternates: [CatalogApp] = []
     /// Stable group identity ("bid:…" or "name:…|major"); ignore rules key on it.
     var groupKey: String = ""
+    /// Position of this entry's source in the user's source order
+    /// (0 = first source). Aggregation ordering follows it.
+    var sourceRank: Int = 0
+    /// Position in the flattened cross-source entry list (source order,
+    /// then the source's own order). Tie-breaks ordering deterministically.
+    var flatIndex: Int = 0
+    /// Why JunkFilter hid this entry (nil = clean). Hidden entries only
+    /// reach the catalog when the user opts to show filtered entries.
+    var junkReason: String? = nil
     /// Latest version date, parsed once at construction. Sorting must never
     /// parse dates inside the comparator: with 22k entries the old
     /// parse-per-comparison sort froze (and watchdog-killed) the app.
@@ -871,13 +880,17 @@ struct CatalogApp: Identifiable, Sendable {
     var groupLocked: Bool { groupMembers.allSatisfy { $0.locked } }
 
     /// Member to download from: downloadable first, then newest version,
-    /// then real bundle-ID sources over UDID stores.
+    /// then real bundle-ID sources over UDID stores. Equal scores go to
+    /// the earlier source in the user's source order.
     var bestEntry: CatalogApp {
         groupMembers.max { a, b in
             let sa = Self.entryScore(a), sb = Self.entryScore(b)
             if sa.0 != sb.0 { return sa.0 < sb.0 }
             if sa.1 != sb.1 { return sa.1 < sb.1 }
-            return VersionCompare.compare(sa.2, sb.2) == .orderedAscending
+            let byVersion = VersionCompare.compare(sa.2, sb.2)
+            if byVersion != .orderedSame { return byVersion == .orderedAscending }
+            if a.sourceRank != b.sourceRank { return a.sourceRank > b.sourceRank }
+            return a.flatIndex > b.flatIndex
         } ?? self
     }
 
@@ -914,6 +927,88 @@ struct CatalogApp: Identifiable, Sendable {
         guard let fa = ca.first, let fb = cb.first, fa == fb else { return false }
         if ca.count > 1, cb.count > 1 { return ca[1] == cb[1] }
         return true
+    }
+}
+
+/// Why an entry was hidden as junk (ads, placeholders, dead listings).
+enum JunkReason: String, Sendable {
+    case missingVersion
+    case noDownloadURL
+    case zeroSize
+    case placeholder
+    case advertisement
+    case duplicateSpam
+
+    var label: String {
+        switch self {
+        case .missingVersion: return "无版本"
+        case .noDownloadURL: return "无下载链接"
+        case .zeroSize: return "大小为 0"
+        case .placeholder: return "占位条目"
+        case .advertisement: return "推广广告"
+        case .duplicateSpam: return "重复刷屏"
+        }
+    }
+}
+
+/// Filters junk listings out of source catalogs (Jonny 22:29): ads,
+/// placeholder/test entries, entries without a usable download URL,
+/// zero-size or version-less entries. UDID-store entries waiting for
+/// unlock are NOT junk — their URLs are withheld by design. Duplicate
+/// spam needs per-source context and is judged in SourceStore.
+enum JunkFilter {
+    static func reason(for app: AltApp) -> JunkReason? {
+        let name = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return .placeholder }
+        if isPlaceholderName(name) { return .placeholder }
+        if isAdvertisement(app) { return .advertisement }
+        guard let latest = app.latest,
+              !latest.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .missingVersion
+        }
+        let awaitingUnlock = app.locked || latest.locked
+        if !awaitingUnlock {
+            let hasValidURL = app.versions.contains { version in
+                version.isDownloadable && isValidDownloadURL(version.downloadURL)
+            }
+            if !hasValidURL { return .noDownloadURL }
+        }
+        if latest.size == 0 { return .zeroSize }
+        return nil
+    }
+
+    static func isValidDownloadURL(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              url.host != nil else { return false }
+        return true
+    }
+
+    private static func isPlaceholderName(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        if lower.contains("测试") || lower.contains("占位") || lower.contains("placeholder") {
+            return true
+        }
+        let exact: Set<String> = ["test", "demo", "示例", "样本", "未命名", "unknown", "null", "暂无"]
+        if exact.contains(lower) { return true }
+        // "test" as a standalone word only, so TestFlight & friends survive.
+        return lower.range(of: #"(?<![a-z])test(?![a-z])"#, options: .regularExpression) != nil
+    }
+
+    private static func isAdvertisement(_ app: AltApp) -> Bool {
+        let haystack = app.name + " " + (app.subtitle ?? "")
+        let lower = haystack.lowercased()
+        // Ad blockers legitimately carry 广告 in their names.
+        let blockerContext = ["拦截", "屏蔽", "去广告", "无广告", "过滤", "净化"].contains { lower.contains($0) }
+        let tokens = [
+            "推广", "加群", "进群", "联系客服", "客服微信", "微信客服", "加微信",
+            "qq群", "扫码进群", "兼职", "刷单", "日赚", "月入", "免费领取",
+            "领取红包", "博彩", "赌博", "代理加盟", "招代理", "加vx",
+        ]
+        if tokens.contains(where: { lower.contains($0) }) { return true }
+        if !blockerContext, lower.contains("广告") { return true }
+        return false
     }
 }
 
@@ -961,7 +1056,8 @@ enum CatalogLayout: String {
 
 /// Sort order for 软件 + source detail lists (persisted via @AppStorage).
 enum CatalogSort: String {
-    /// Existing default order （软件： name order; source detail: source order).
+    /// Default order follows the user's source order （软件： source order,
+    /// then the source's own order; source detail: the source's own order).
     case defaultOrder
     /// Newest version date first.
     case newest

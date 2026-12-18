@@ -466,25 +466,25 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.15",
-      "versionDate": "2026-12-18T20:20:42Z",
-      "versionDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
+      "version": "2.0.0.16",
+      "versionDate": "2026-12-18T21:01:29Z",
+      "versionDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
+      "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11333989,
+      "size": 11445978,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
         {
-          "version": "2.0.0.15",
-          "date": "2026-12-18T20:20:42Z",
-          "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
+          "version": "2.0.0.16",
+          "date": "2026-12-18T21:01:29Z",
+          "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
           "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11333989,
+          "size": 11445978,
           "minOSVersion": "17.0"
         }
       ],
@@ -493,11 +493,11 @@
           "track": "stable",
           "releases": [
             {
-              "version": "2.0.0.15",
-              "date": "2026-12-18T20:20:42Z",
-              "localizedDescription": "更新时间：2026-12-19 04:20\n\n修复：\n- SideStore 打开后掉回桌面：经典启动恢复双发打开，启动交接回到 2.0.0.9 的稳定形态，点 SideStore 能正常进入并续签",
+              "version": "2.0.0.16",
+              "date": "2026-12-18T21:01:29Z",
+              "localizedDescription": "更新时间：2026-12-19 05:01\n\n新增：\n- APK 支持第一步：通过文件安装、通过链接安装可直接安装 APK，自动识别 IPA 与 APK；APK 应用上桌面，图标带安卓绿折角标\n- APK 应用点开通过 Husk 打开（未装 Husk 会提示获取），长按菜单可切换 Husk / Andarium，应用设置可看包名、版本并清除数据\n\n优化：\n- 安装菜单「通过 IPA 文件安装」改名为「通过文件安装」，编辑菜单、设置长按、设置→添加 App 三处入口统一支持 IPA 与 APK\n- 设置图标新增更新角标：zContainer 更新、汉化词表更新与模块更新合并计数；设置→通用新增「软件更新」，可检查并打开更新\n- SideStore 的 Anisette 页状态行改为整行胶囊，与下方服务器列表对齐；服务器延迟去掉胶囊底，改为圆点加数值右对齐\n\n修复：\n- 汉化词表更新写入位置修正：词表写到翻译模块实际读取的宿主 Documents，更新后真正生效（此前写进 SideStore 容器未被读取）\n- 客体语言继承：语言设为「自动」的客体（如 Husk）正确继承系统语言，不再回退英文\n- 桌面更新横幅下移避开状态栏，换液态玻璃样式并加关闭按钮\n- 更新页「在 Classic 中打开更新源」改用 Classic 专属链接，不再被 AltStore PAL 拦截",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11333989,
+              "size": 11445978,
               "minOSVersion": "17.0"
             }
           ]

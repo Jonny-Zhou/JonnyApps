@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.2",
+          "buildVersion": "3",
+          "date": "2026-12-18T13:22:06Z",
+          "localizedDescription": "更新时间：2026-12-18 21:20\n\n更新\n- 支持 91/聚合 UDID 自签源：锁定软件显示需解锁，填 UDID 解锁后可下载\n- 源卡片新增启用开关，关掉的源不参与软件聚合与更新检查\n- 软件/更新/下载三页可切换横幅与双列列表，设置三页同步\n\n优化\n- 图标缓存与降采样、源数据增量校验、大源懒加载，打开更快\n- 下载胶囊动态填充进度，页面切换改为顺滑过渡\n- 安装静默派发，更新运行中的应用自动关闭后重试，下载记录去重",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 457062,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.1",
           "buildVersion": "2",
           "date": "2026-12-18T12:37:07Z",
@@ -108,11 +117,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.1",
-      "versionDate": "2026-12-18T12:37:07Z",
-      "versionDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 软件源解析改为容错模式：兼容旧式平铺格式、字符串/数字混写、别名键，单个坏条目只跳过不拖垮整个源\n- 网页地址、Cydia/Sileo 源给出明确提示，不再只报格式不正确\n- 粘贴 GitHub 链接或 altstore:// 链接自动转成源地址\n\n优化：\n- 底部 Dock 改为连体液态玻璃栏，选中胶囊滑动形变",
+      "version": "1.0.2",
+      "versionDate": "2026-12-18T13:22:06Z",
+      "versionDescription": "更新时间：2026-12-18 21:20\n\n更新\n- 支持 91/聚合 UDID 自签源：锁定软件显示需解锁，填 UDID 解锁后可下载\n- 源卡片新增启用开关，关掉的源不参与软件聚合与更新检查\n- 软件/更新/下载三页可切换横幅与双列列表，设置三页同步\n\n优化\n- 图标缓存与降采样、源数据增量校验、大源懒加载，打开更快\n- 下载胶囊动态填充进度，页面切换改为顺滑过渡\n- 安装静默派发，更新运行中的应用自动关闭后重试，下载记录去重",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 360105,
+      "size": 457062,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

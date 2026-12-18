@@ -332,7 +332,7 @@ final class DownloadEngine: NSObject, ObservableObject {
     /// Background handoff tasks by taskIdentifier.
     private var backgroundTasks: [Int: BackgroundTaskInfo] = [:]
 
-    private struct BackgroundTaskInfo {
+    private struct BackgroundTaskInfo: Codable {
         var jobID: UUID
         var segment: Int
         var from: Int64
@@ -442,6 +442,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         backgroundSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         domainLearning = DomainLearningStore(directory: downloadsRoot)
         loadJobs()
+        pickUpBackgroundManifest()
         reattachBackgroundTasks()
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -1966,7 +1967,124 @@ final class DownloadEngine: NSObject, ObservableObject {
                 task.resume()
             }
         }
+        // Persist task identities: when the zContainer host courier
+        // receives a finished background task instead of this guest
+        // (foreground classic guest / wake timeout), its manifest
+        // carries only the taskIdentifier — this map is how the
+        // pickup knows which segment range the file belongs to.
+        var map = loadBackgroundTaskMap()
+        for (taskID, info) in backgroundTasks { map[String(taskID)] = info }
+        saveBackgroundTaskMap(map)
         saveJobs()
+    }
+
+    private var backgroundTaskMapFile: URL {
+        downloadsRoot.appending(path: "bg-tasks.json", directoryHint: .notDirectory)
+    }
+
+    private func loadBackgroundTaskMap() -> [String: BackgroundTaskInfo] {
+        guard let data = try? Data(contentsOf: backgroundTaskMapFile),
+              let map = try? JSONDecoder().decode([String: BackgroundTaskInfo].self, from: data) else { return [:] }
+        return map
+    }
+
+    private func saveBackgroundTaskMap(_ map: [String: BackgroundTaskInfo]) {
+        guard let data = try? JSONEncoder().encode(map) else { return }
+        try? data.write(to: backgroundTaskMapFile, options: [.atomic])
+    }
+
+    /// Picks up background downloads the zContainer host courier
+    /// received on this guest's behalf (ZC 2.0.0.10
+    /// BackgroundSessionRouter): finished files sit in the shared
+    /// group's BackgroundDownloads inbox with a manifest.json.
+    /// Each entry merges into its segment range; consumed entries
+    /// and files are removed. Runs on launch and foreground
+    /// return. Standalone installs (no host) simply find nothing.
+    private func pickUpBackgroundManifest() {
+        guard let groupRoot = ContainerBridge.shared.zeusGroupRoot() else { return }
+        let inbox = groupRoot.appending(path: "BackgroundDownloads", directoryHint: .isDirectory)
+        let manifestURL = inbox.appending(path: "manifest.json", directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: manifestURL),
+              let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+        let sessionID = "com.jonny.sourcebox.downloads"
+        var taskMap = loadBackgroundTaskMap()
+        var consumed: Set<Int> = []
+        for entry in entries where (entry["sessionID"] as? String) == sessionID {
+            guard let taskID = entry["taskID"] as? Int else { continue }
+            let fileRelative = entry["file"] as? String
+            let status = entry["statusCode"] as? Int ?? 0
+            if let fileRelative, status < 400 {
+                let fileURL = groupRoot.appending(path: fileRelative, directoryHint: .notDirectory)
+                if let fileData = try? Data(contentsOf: fileURL) {
+                    var info = taskMap[String(taskID)]
+                    if let found = info, !jobs.contains(where: { $0.id == found.jobID }) {
+                        info = nil
+                    }
+                    if info == nil {
+                        info = fallbackManifestMatch(entry: entry, byteCount: Int64(fileData.count))
+                    }
+                    if let info {
+                        mergeBackgroundRange(info: info, data: fileData)
+                    }
+                    // Merged or stale (job gone / segment already
+                    // complete via the guest-wake path): consume.
+                    try? FileManager.default.removeItem(at: fileURL)
+                }
+                consumed.insert(taskID)
+            } else if let fileRelative, status == 404 || status == 410 {
+                let fileURL = groupRoot.appending(path: fileRelative, directoryHint: .notDirectory)
+                try? FileManager.default.removeItem(at: fileURL)
+                if let info = taskMap[String(taskID)], jobs.contains(where: { $0.id == info.jobID }) {
+                    fail(info.jobID, message: Self.httpErrorMessage(status))
+                }
+                consumed.insert(taskID)
+            } else {
+                // Error entry or other HTTP status: the segment
+                // stays incomplete and the foreground engine
+                // retries it; just consume the entry.
+                if let fileRelative {
+                    try? FileManager.default.removeItem(at: groupRoot.appending(path: fileRelative, directoryHint: .notDirectory))
+                }
+                consumed.insert(taskID)
+            }
+            taskMap[String(taskID)] = nil
+        }
+        guard !consumed.isEmpty else { return }
+        saveBackgroundTaskMap(taskMap)
+        // Rewrite the manifest without our consumed entries,
+        // re-reading first so entries the host appended meanwhile
+        // survive.
+        if let fresh = try? Data(contentsOf: manifestURL),
+           let freshEntries = try? JSONSerialization.jsonObject(with: fresh) as? [[String: Any]] {
+            let kept = freshEntries.filter { entry in
+                guard (entry["sessionID"] as? String) == sessionID,
+                      let taskID = entry["taskID"] as? Int else { return true }
+                return !consumed.contains(taskID)
+            }
+            if let encoded = try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys]) {
+                try? encoded.write(to: manifestURL, options: .atomic)
+            }
+        }
+    }
+
+    /// Manifest match when the persisted task map has no entry
+    /// (tasks created before the map existed): same final URL and
+    /// a missing range of exactly the file's byte count.
+    private func fallbackManifestMatch(entry: [String: Any], byteCount: Int64) -> BackgroundTaskInfo? {
+        guard let url = entry["url"] as? String else { return nil }
+        for job in jobs where job.state == .downloading {
+            guard job.finalURLString == url || job.urlString == url else { continue }
+            let segments = runtimes[job.id]?.segments ?? loadSegments(job.id)
+            for range in ResumePlanner.missingRanges(segments: segments) {
+                if range.to >= range.from, range.to - range.from + 1 == byteCount {
+                    return BackgroundTaskInfo(jobID: job.id, segment: range.segment, from: range.from, to: range.to)
+                }
+                if range.to < 0 {
+                    return BackgroundTaskInfo(jobID: job.id, segment: range.segment, from: range.from, to: range.to)
+                }
+            }
+        }
+        return nil
     }
 
     private func cancelBackgroundTasks(jobID: UUID) {
@@ -1984,6 +2102,9 @@ final class DownloadEngine: NSObject, ObservableObject {
     /// bytes are already in the map), foreground runtimes restart
     /// from the persisted segment map.
     func resumeAfterForeground() {
+        // Courier-delivered background ranges first: they merge
+        // into the map before runtimes restart from it.
+        pickUpBackgroundManifest()
         backgroundSession.getAllTasks { [weak self] all in
             Task { @MainActor in
                 guard let self else { return }

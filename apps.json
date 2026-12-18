@@ -88,6 +88,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.16",
+          "buildVersion": "20",
+          "date": "2026-12-18T21:13:40Z",
+          "localizedDescription": "更新时间：2026-12-19 05:11\n\n优化\n- 源详情右上角改为与软件页相同的两个独立胶囊（排序 + 布局切换）\n- 软件页与源详情页纵向对齐：标题、按钮行与首行卡片同一基线，切换不再上下错层\n- 更新、下载、源管理页标题同步对齐",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 896445,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.15",
           "buildVersion": "19",
           "date": "2026-12-18T20:13:37Z",
@@ -243,11 +252,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.15",
-      "versionDate": "2026-12-18T20:13:37Z",
-      "versionDescription": "更新时间：2026-12-19 04:12\n\n修复\n- 下载失败（如 HTTP 404）不再只在下载页显示：软件、更新、详情页胶囊统一显示红色「失败 · 重试」并附失败原因，点按直接重试",
+      "version": "1.0.16",
+      "versionDate": "2026-12-18T21:13:40Z",
+      "versionDescription": "更新时间：2026-12-19 05:11\n\n优化\n- 源详情右上角改为与软件页相同的两个独立胶囊（排序 + 布局切换）\n- 软件页与源详情页纵向对齐：标题、按钮行与首行卡片同一基线，切换不再上下错层\n- 更新、下载、源管理页标题同步对齐",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 898517,
+      "size": 896445,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png"
     },
     {

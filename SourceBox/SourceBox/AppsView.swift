@@ -2,6 +2,9 @@ import SwiftUI
 
 struct AppsView: View {
     @EnvironmentObject private var store: SourceStore
+    /// Dock re-tap counter: scrolls this page to top (no nav stack
+    /// to pop on this tab).
+    var retapCount: Int = 0
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
     @State private var searchText = ""
@@ -37,13 +40,15 @@ struct AppsView: View {
         guard !Task.isCancelled else { return }
         filtered = result
         filtering = false
+        IconCache.shared.prefetch(result.prefix(240).compactMap { $0.app.iconURL })
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
+                    TabTopAnchor()
+                    HStack(spacing: 10) {
                         Text("软件")
                             .font(.system(size: 38, weight: .bold))
                         Spacer()
@@ -55,6 +60,19 @@ struct AppsView: View {
                         LayoutToggleButton()
                     }
                     .padding(.top, 6)
+                    if !store.refreshing.isEmpty {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text("正在刷新 \(store.refreshing.count) 个软件源…")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
                     searchField
                     filterChips
                     if filtered.isEmpty {
@@ -82,6 +100,7 @@ struct AppsView: View {
             .refreshable {
                 await store.refreshAll(force: true)
             }
+            .tabRetapScroll(retapCount: retapCount)
             .onChange(of: searchText) { _, _ in revealLimit = 240 }
             .onChange(of: selectedSourceID) { _, _ in revealLimit = 240 }
             .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
@@ -95,7 +114,11 @@ struct AppsView: View {
     private var revealSentinel: some View {
         if filtered.count > revealLimit {
             Color.clear.frame(height: 1)
-                .onAppear { revealLimit += 240 }
+                .onAppear {
+                    // Warm the next chunk's icons before they scroll in.
+                    IconCache.shared.prefetch(filtered[revealLimit..<min(filtered.count, revealLimit + 240)].compactMap { $0.app.iconURL })
+                    revealLimit += 240
+                }
         }
     }
 
@@ -157,8 +180,29 @@ struct EntryActionButton: View {
     var entry: CatalogApp
     @State private var showUnlock = false
 
+    private var activeJob: DownloadJob? {
+        for member in entry.groupMembers {
+            if let latest = member.latest,
+               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version),
+               job.state == .downloading || job.state == .paused || job.state == .queued {
+                return job
+            }
+        }
+        return nil
+    }
+
     var body: some View {
-        StatePillButton(state: store.installState(for: entry, downloads: downloads), speed: currentSpeed) {
+        StatePillButton(state: store.installState(for: entry, downloads: downloads), speed: currentSpeed, action: {
+            // Tap on a transfer capsule toggles pause/resume; cancel
+            // lives on long-press.
+            if let job = activeJob {
+                switch job.state {
+                case .downloading, .queued: downloads.pause(job)
+                case .paused: downloads.resume(job)
+                default: break
+                }
+                return
+            }
             if entry.groupLocked {
                 showUnlock = true
             } else {
@@ -167,7 +211,7 @@ struct EntryActionButton: View {
                     downloads.enqueue(app: target, version: latest)
                 }
             }
-        }
+        }, cancelAction: activeJob.map { job in { downloads.cancel(job) } })
         .sheet(isPresented: $showUnlock) {
             if let record = store.records.first(where: { $0.id == entry.bestEntry.sourceID }) {
                 UnlockSheet(record: record)
@@ -216,11 +260,8 @@ struct CatalogRow: View {
 
     private var subtitle: String {
         let best = entry.bestEntry
-        guard let latest = best.latest else { return entry.sourceName }
-        var text = "\(latest.version) · \(Format.bytes(latest.size))"
-        if entry.alternates.count > 0 {
-            text += " · \(entry.alternates.count + 1) 个源"
-        }
+        guard let latest = best.latest else { return entry.sourceSummary }
+        var text = "\(latest.version) · \(Format.bytes(latest.size)) · \(entry.sourceSummary)"
         if let junkReason = entry.junkReason {
             text += " · 已过滤（\(junkReason)）"
         }
@@ -259,11 +300,8 @@ struct CatalogGridCell: View {
 
     private var subtitle: String {
         let best = entry.bestEntry
-        guard let latest = best.latest else { return entry.sourceName }
-        var text = "\(latest.version) · \(Format.bytes(latest.size))"
-        if entry.alternates.count > 0 {
-            text += " · \(entry.alternates.count + 1) 个源"
-        }
+        guard let latest = best.latest else { return entry.sourceSummary }
+        var text = "\(latest.version) · \(Format.bytes(latest.size)) · \(entry.sourceSummary)"
         if let junkReason = entry.junkReason {
             text += " · 已过滤（\(junkReason)）"
         }

@@ -132,24 +132,38 @@ private func normalizedDate(_ raw: String?) -> String? {
 // parenthesis （日本版） is kept because it distinguishes variants.
 
 enum StoreNameCleaner {
-    /// "91Sign官方源-解锁更多好玩的app" → "91Sign"; "聚合自签源" → "聚合".
+    /// Marketing tokens that mark a name segment as an ad tail.
+    private static let marketingTokens = [
+        "解锁", "广告", "推广", "卡密", "客服", "更多好玩", "福利",
+        "加群", "微信", "公众号", "联系", "下载更多", "免费下载",
+    ]
+
+    /// "91Sign官方源-解锁更多好玩的app" → "91Sign官方源"; "聚合自签源" stays.
+    /// Only marketing tails after a separator are stripped; the base name
+    /// (including 源-type suffixes like 官方源/自签源/软件源） is kept whole.
     static func sourceName(_ raw: String) -> String {
-        var name = raw.trimmingCharacters(in: .whitespaces)
-        if let idx = name.firstIndex(where: { "-—–|｜丨".contains($0) }) {
-            let head = String(name[..<idx]).trimmingCharacters(in: .whitespaces)
-            if head.count >= 2 { name = head }
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return raw }
+        var segments = trimmed
+            .split(whereSeparator: { "-—–|｜丨·•".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard segments.count > 1 else { return trimmed }
+        let originalCount = segments.count
+        // Drop trailing marketing segments; stop at the first real one.
+        while segments.count > 1, let last = segments.last,
+              marketingTokens.contains(where: { last.contains($0) }) {
+            segments.removeLast()
         }
-        let suffixes = ["官方源", "自签源", "签名源", "官方", "自签", "源"]
-        var changed = true
-        while changed {
-            changed = false
-            for suffix in suffixes where name.hasSuffix(suffix) && name.count > suffix.count {
-                name = String(name.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
-                changed = true
-                break
-            }
+        // A marketing segment in the middle taints everything after it.
+        if let cut = segments.firstIndex(where: { segment in
+            segment != segments.first && marketingTokens.contains(where: { segment.contains($0) })
+        }) {
+            segments = Array(segments[..<cut])
         }
-        return name.isEmpty ? raw : name
+        guard segments.count != originalCount else { return trimmed }
+        let joined = segments.joined(separator: "-")
+        return joined.isEmpty ? trimmed : joined
     }
 
     /// Strips trailing version/date segments from a store app name, returning
@@ -343,7 +357,7 @@ struct AltSource: Decodable, Sendable {
     }
 }
 
-struct AltApp: Decodable, Sendable, Identifiable {
+struct AltApp: Codable, Sendable, Identifiable {
     var name: String
     var bundleIdentifier: String
     var developerName: String?
@@ -385,6 +399,24 @@ struct AltApp: Decodable, Sendable, Identifiable {
         case version, buildVersion, versionDate, date, downloadURL, downloadUrl, size, minOSVersion
         // UDID self-sign store fields.
         case lock
+        // Persisted-catalog round-trip only (absent in real sources).
+        case locked, isStoreApp
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(bundleIdentifier, forKey: .bundleIdentifier)
+        try c.encodeIfPresent(developerName, forKey: .developerName)
+        try c.encodeIfPresent(subtitle, forKey: .subtitle)
+        try c.encodeIfPresent(localizedDescription, forKey: .localizedDescription)
+        try c.encodeIfPresent(iconURL, forKey: .iconURL)
+        try c.encodeIfPresent(tintColor, forKey: .tintColor)
+        try c.encodeIfPresent(category, forKey: .category)
+        try c.encode(versions, forKey: .versions)
+        try c.encode(screenshotURLs, forKey: .screenshotURLs)
+        try c.encode(locked, forKey: .locked)
+        try c.encode(isStoreApp, forKey: .isStoreApp)
     }
 
     init(from decoder: Decoder) throws {
@@ -460,6 +492,13 @@ struct AltApp: Decodable, Sendable, Identifiable {
             }
         }
         versions = decodedVersions
+        // Stores keep lock=1 on every app even after the UDID is bound;
+        // what changes on binding is the download URL appearing. An app
+        // whose latest version carries a usable URL is unlocked, whatever
+        // the lock flag says — otherwise bound stores still read 需解锁.
+        if let latest = decodedVersions.first, JunkFilter.isValidDownloadURL(latest.downloadURL) {
+            locked = false
+        }
 
         if isStoreApp, let appName {
             // Display name without the store's version/date tail. The
@@ -488,6 +527,15 @@ struct AltApp: Decodable, Sendable, Identifiable {
         screenshotURLs = Self.decodeScreenshots(c, key: .screenshotURLs)
             ?? Self.decodeScreenshots(c, key: .screenshots)
             ?? []
+
+        // Persisted-catalog round-trip: stored flags win over the
+        // source-shape heuristics above (absent in real sources).
+        if let stored = (try? c.decodeIfPresent(Bool.self, forKey: .locked)) ?? nil {
+            locked = stored
+        }
+        if let stored = (try? c.decodeIfPresent(Bool.self, forKey: .isStoreApp)) ?? nil {
+            isStoreApp = stored
+        }
     }
 
     private struct ScreenshotObject: Decodable {
@@ -520,7 +568,7 @@ struct AltApp: Decodable, Sendable, Identifiable {
     }
 }
 
-struct AltVersion: Decodable, Sendable, Identifiable {
+struct AltVersion: Codable, Sendable, Identifiable {
     var version: String
     var buildVersion: String?
     var date: String?
@@ -554,6 +602,19 @@ struct AltVersion: Decodable, Sendable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case version, buildVersion, date, downloadURL, downloadUrl, size
         case localizedDescription, versionDescription, minOSVersion
+        case locked
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(version, forKey: .version)
+        try c.encodeIfPresent(buildVersion, forKey: .buildVersion)
+        try c.encodeIfPresent(date, forKey: .date)
+        try c.encode(downloadURL, forKey: .downloadURL)
+        try c.encodeIfPresent(size, forKey: .size)
+        try c.encodeIfPresent(localizedDescription, forKey: .localizedDescription)
+        try c.encodeIfPresent(minOSVersion, forKey: .minOSVersion)
+        try c.encode(locked, forKey: .locked)
     }
 
     init(from decoder: Decoder) throws {
@@ -570,6 +631,10 @@ struct AltVersion: Decodable, Sendable, Identifiable {
         localizedDescription = c.flexibleString(forKey: .localizedDescription)
             ?? c.flexibleString(forKey: .versionDescription)
         minOSVersion = c.flexibleString(forKey: .minOSVersion)
+        // Persisted-catalog round-trip (absent in real sources).
+        if let stored = (try? c.decodeIfPresent(Bool.self, forKey: .locked)) ?? nil {
+            locked = stored
+        }
     }
 }
 
@@ -713,7 +778,21 @@ enum VersionCompare {
         }
     }
 
-    private static func components(_ version: String) -> (numbers: [Int], suffix: String) {
+    /// Compares precomputed version keys (no re-parsing in sorts).
+    static func compareKeys(_ a: CatalogApp, _ b: CatalogApp) -> ComparisonResult {
+        let count = max(a.versionNumbers.count, b.versionNumbers.count)
+        for i in 0..<count {
+            let x = i < a.versionNumbers.count ? a.versionNumbers[i] : 0
+            let y = i < b.versionNumbers.count ? b.versionNumbers[i] : 0
+            if x != y { return x < y ? .orderedAscending : .orderedDescending }
+        }
+        if a.versionSuffix == b.versionSuffix { return .orderedSame }
+        if a.versionSuffix.isEmpty { return .orderedDescending }
+        if b.versionSuffix.isEmpty { return .orderedAscending }
+        return a.versionSuffix < b.versionSuffix ? .orderedAscending : .orderedDescending
+    }
+
+    static func components(_ version: String) -> (numbers: [Int], suffix: String) {
         let trimmed = version.trimmingCharacters(in: .whitespaces)
         var numbers: [Int] = []
         var suffix = ""
@@ -741,6 +820,10 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     var addedAt: Date
     var lastFetchedAt: Date?
     var lastError: String?
+    /// Full refresh-failure detail (error code, reason, hosts tried),
+    /// shown untruncated from the card's long-press menu and the
+    /// source detail page. `lastError` stays the short card label.
+    var lastErrorDetail: String?
     /// Per-source UDID override for UDID self-sign stores (nil → global UDID).
     var udid: String?
     /// Conditional-request validators for cheap refreshes.
@@ -752,6 +835,8 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     var unlockCode: String?
     /// Size of the last fetched payload; large sources get longer timeouts.
     var lastBytes: Int64?
+    /// User-chosen display name (nil → the source's own cleaned name).
+    var customName: String?
 
     var url: URL? { URL(string: urlString) }
 
@@ -759,7 +844,7 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     // udid/etag/isStore fields) still load instead of wiping the list.
     private enum CodingKeys: String, CodingKey {
         case id, urlString, isLocalFile, enabled, addedAt, lastFetchedAt, lastError
-        case udid, etag, lastModified, isStore, unlockCode, lastBytes
+        case udid, etag, lastModified, isStore, unlockCode, lastBytes, lastErrorDetail, customName
     }
 
     init(from decoder: Decoder) throws {
@@ -777,6 +862,8 @@ struct SourceRecord: Codable, Identifiable, Sendable {
         isStore = try c.decodeIfPresent(Bool.self, forKey: .isStore) ?? false
         unlockCode = try c.decodeIfPresent(String.self, forKey: .unlockCode)
         lastBytes = try c.decodeIfPresent(Int64.self, forKey: .lastBytes)
+        lastErrorDetail = try c.decodeIfPresent(String.self, forKey: .lastErrorDetail)
+        customName = try c.decodeIfPresent(String.self, forKey: .customName)
     }
 
     init(id: UUID, urlString: String, isLocalFile: Bool, enabled: Bool, addedAt: Date,
@@ -796,7 +883,7 @@ struct SourceRecord: Codable, Identifiable, Sendable {
     }
 }
 
-struct InstalledApp: Sendable, Identifiable {
+struct InstalledApp: Sendable, Identifiable, Equatable {
     var bundleIdentifier: String
     var name: String
     var version: String?
@@ -806,7 +893,7 @@ struct InstalledApp: Sendable, Identifiable {
 
     var id: String { bundleIdentifier }
 
-    enum Origin: String, Sendable {
+    enum Origin: String, Sendable, Equatable {
         case zContainer
         case liveContainer
         case record
@@ -835,7 +922,7 @@ struct DispatchRecord: Codable, Sendable {
 /// `alternates`, lists show one row, and the detail page offers a source
 /// picker. Grouping matches by bundle ID when present; UDID-store apps
 /// (no bundle ID) match by cleaned name + major version.
-struct CatalogApp: Identifiable, Sendable {
+struct CatalogApp: Identifiable, Sendable, Codable {
     var app: AltApp
     var sourceID: UUID
     var sourceName: String
@@ -860,6 +947,12 @@ struct CatalogApp: Identifiable, Sendable {
     /// parse dates inside the comparator: with 22k entries the old
     /// parse-per-comparison sort froze (and watchdog-killed) the app.
     var latestDate: Date?
+    /// Precomputed grouping/sort keys: normalized name and parsed
+    /// version components, so merges and sorts never re-derive them
+    /// per comparison.
+    var nameKey: String
+    var versionNumbers: [Int]
+    var versionSuffix: String
 
     init(app: AltApp, sourceID: UUID, sourceName: String, sourceTint: String?) {
         self.app = app
@@ -870,6 +963,10 @@ struct CatalogApp: Identifiable, Sendable {
             .joined(separator: " ")
             .lowercased()
         self.latestDate = app.latest?.parsedDate
+        self.nameKey = Self.normalizedName(app.name)
+        let parsed = VersionCompare.components(app.latest?.version ?? "")
+        self.versionNumbers = parsed.numbers
+        self.versionSuffix = parsed.suffix
     }
 
     var id: String { app.bundleIdentifier + "|" + sourceID.uuidString }
@@ -879,6 +976,16 @@ struct CatalogApp: Identifiable, Sendable {
     var groupMembers: [CatalogApp] { [self] + alternates }
     var groupLocked: Bool { groupMembers.allSatisfy { $0.locked } }
 
+    /// Card-facing source label: the best entry's source name, plus
+    /// the distinct source count when several sources carry the app
+    /// ("91Sign官方源 · 3 个源"). A bare "N 个源" hid which source
+    /// would actually serve the download.
+    var sourceSummary: String {
+        let distinct = Set(groupMembers.map { $0.sourceID }).count
+        let primary = bestEntry.sourceName
+        return distinct > 1 ? "\(primary) · \(distinct) 个源" : primary
+    }
+
     /// Member to download from: downloadable first, then newest version,
     /// then real bundle-ID sources over UDID stores. Equal scores go to
     /// the earlier source in the user's source order.
@@ -887,7 +994,7 @@ struct CatalogApp: Identifiable, Sendable {
             let sa = Self.entryScore(a), sb = Self.entryScore(b)
             if sa.0 != sb.0 { return sa.0 < sb.0 }
             if sa.1 != sb.1 { return sa.1 < sb.1 }
-            let byVersion = VersionCompare.compare(sa.2, sb.2)
+            let byVersion = VersionCompare.compareKeys(a, b)
             if byVersion != .orderedSame { return byVersion == .orderedAscending }
             if a.sourceRank != b.sourceRank { return a.sourceRank > b.sourceRank }
             return a.flatIndex > b.flatIndex
@@ -937,6 +1044,7 @@ enum JunkReason: String, Sendable {
     case zeroSize
     case placeholder
     case advertisement
+    case certSpam
     case duplicateSpam
 
     var label: String {
@@ -946,25 +1054,33 @@ enum JunkReason: String, Sendable {
         case .zeroSize: return "大小为 0"
         case .placeholder: return "占位条目"
         case .advertisement: return "推广广告"
+        case .certSpam: return "证书贩卖"
         case .duplicateSpam: return "重复刷屏"
         }
     }
 }
 
 /// Filters junk listings out of source catalogs (Jonny 22:29): ads,
-/// placeholder/test entries, entries without a usable download URL,
-/// zero-size or version-less entries. UDID-store entries waiting for
-/// unlock are NOT junk — their URLs are withheld by design. Duplicate
-/// spam needs per-source context and is judged in SourceStore.
+/// placeholder/test entries, certificate-selling listings, entries
+/// without a usable download URL, zero-size or version-less entries.
+/// UDID-store entries waiting for unlock are NOT junk — their URLs
+/// are withheld by design. Duplicate spam needs per-source context
+/// and is judged in SourceStore.
 enum JunkFilter {
     static func reason(for app: AltApp) -> JunkReason? {
         let name = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .placeholder }
         if isPlaceholderName(name) { return .placeholder }
+        if isCertSpam(app) { return .certSpam }
         if isAdvertisement(app) { return .advertisement }
         guard let latest = app.latest,
               !latest.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .missingVersion
+        }
+        // Store spam listings carry the meme placeholder version
+        // (measured on 聚合： exactly the 公告/P12/爱锋 entries).
+        if app.isStoreApp, memeVersions.contains(latest.version.trimmingCharacters(in: .whitespaces)) {
+            return .placeholder
         }
         let awaitingUnlock = app.locked || latest.locked
         if !awaitingUnlock {
@@ -1005,10 +1121,57 @@ enum JunkFilter {
             "推广", "加群", "进群", "联系客服", "客服微信", "微信客服", "加微信",
             "qq群", "扫码进群", "兼职", "刷单", "日赚", "月入", "免费领取",
             "领取红包", "博彩", "赌博", "代理加盟", "招代理", "加vx",
+            "点下载", "点击下载",
         ]
         if tokens.contains(where: { lower.contains($0) }) { return true }
         if !blockerContext, lower.contains("广告") { return true }
+        // Store announcement listings (【公告】点下载联系客服…): 公告
+        // counts only in announcement dress — bracketed, or paired with
+        // a download/customer-service lure — so a real app mentioning
+        // 公告 in passing survives.
+        if lower.contains("公告"),
+           lower.contains("【") || lower.contains("[") || lower.contains("下载") || lower.contains("客服") {
+            return true
+        }
         return false
+    }
+
+    /// Placeholder versions store spam lists under (114514 meme).
+    private static let memeVersions: Set<String> = ["114514", "114.514"]
+
+    /// Certificate-selling listings in UDID stores (Jonny 22:52):
+    /// P12个人证书， 爱锋助手二次认证已破解 and kin. Judged on
+    /// name + subtitle only — descriptions legitimately mention
+    /// certificates as a feature. Bare 证书 never matches: store
+    /// catalogs mark real apps （证书）/（证书版） (Surge, Shadowrocket,
+    /// WQFiles…) and signing tools （签名工具） are real software.
+    /// AltSource entries carrying a real bundle ID and a real size
+    /// are exempt: a published tool is not store spam.
+    private static func isCertSpam(_ app: AltApp) -> Bool {
+        if hasRealIdentity(app) { return false }
+        let lower = (app.name + " " + (app.subtitle ?? "")).lowercased()
+        let saleTokens = [
+            "p12", "个人证书", "企业证书", "证书购买", "购买证书", "出售证书",
+            "证书出售", "卖证书", "证书批发", "批发证书", "证书零售", "共享证书",
+            "独享证书", "证书定制", "定制证书", "证书卡密", "卡密证书",
+            "二次认证", "爱锋助手",
+        ]
+        if saleTokens.contains(where: { lower.contains($0) }) { return true }
+        // 已破解 alone is a claim real cracked apps also make in other
+        // words （破解版）; it reads as cert spam only next to the
+        // certificate/verification vocabulary.
+        if lower.contains("已破解"),
+           ["认证", "证书", "爱锋", "签名", "助手", "p12"].contains(where: { lower.contains($0) }) {
+            return true
+        }
+        return false
+    }
+
+    /// A real published identity: a source-provided bundle ID (not a
+    /// synthesized store ID) and a nonzero latest size.
+    private static func hasRealIdentity(_ app: AltApp) -> Bool {
+        guard !app.isStoreApp, !app.bundleIdentifier.hasPrefix("sb.store.") else { return false }
+        return (app.latest?.size ?? 0) > 0
     }
 }
 
@@ -1017,6 +1180,7 @@ enum AppInstallState: Equatable {
     case installed
     case updateAvailable(installedVersion: String)
     case downloading(progress: Double)
+    case paused(progress: Double)
     case queued
     case locked
 
@@ -1026,6 +1190,7 @@ enum AppInstallState: Equatable {
         case .installed: return "已安装"
         case .updateAvailable: return "更新"
         case .downloading: return "下载中"
+        case .paused: return "已暂停"
         case .queued: return "等待中"
         case .locked: return "需解锁"
         }
@@ -1033,7 +1198,7 @@ enum AppInstallState: Equatable {
 
     var isActionable: Bool {
         switch self {
-        case .notInstalled, .updateAvailable, .locked: return true
+        case .notInstalled, .updateAvailable, .locked, .downloading, .paused, .queued: return true
         default: return false
         }
     }
@@ -1082,8 +1247,7 @@ enum CatalogSort: String {
                 let a = $0.latestDate ?? .distantPast
                 let b = $1.latestDate ?? .distantPast
                 if a != b { return a > b }
-                let byName = $0.app.name.localizedCompare($1.app.name)
-                if byName != .orderedSame { return byName == .orderedAscending }
+                if $0.nameKey != $1.nameKey { return $0.nameKey < $1.nameKey }
                 return $0.id < $1.id
             }
         }

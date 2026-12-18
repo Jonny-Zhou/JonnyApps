@@ -4,15 +4,20 @@ import VisionKit
 
 struct SourcesView: View {
     @EnvironmentObject private var store: SourceStore
+    /// Dock re-tap counter for this tab (scroll-to-top, then pop).
+    var retapCount: Int = 0
     @State private var editMode: EditMode = .inactive
     @State private var showAdd = false
     @State private var selectedSource: UUID?
     @State private var unlockRecord: SourceRecord?
+    @State private var editRecord: SourceRecord?
+    @State private var errorRecord: SourceRecord?
     /// Working order while editing; committed on 完成 (exit saves).
     @State private var draftOrder: [UUID] = []
     @State private var draggingID: UUID?
     @State private var dragTranslation: CGFloat = 0
     @State private var dragStartIndex = 0
+    @State private var dragTargetIndex = 0
 
     /// Card height (96) + stack spacing (14): one reorder step.
     private let rowStep: CGFloat = 110
@@ -30,6 +35,7 @@ struct SourcesView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
+                    TabTopAnchor()
                     header
                     if store.records.isEmpty {
                         EmptyStateView(symbol: "books.vertical", title: "还没有软件源", message: "点左上角 + 添加一个 AltSource 源地址")
@@ -48,33 +54,17 @@ struct SourcesView: View {
                         .offset(y: dragOffset(for: record))
                         .scaleEffect(draggingID == record.id ? 1.02 : 1)
                         .shadow(color: .black.opacity(draggingID == record.id ? 0.25 : 0), radius: 12, y: 6)
-                        .zIndex(draggingID == record.id ? 1 : 0)
-                        .contextMenu {
-                            if editMode != .active {
-                                Button {
-                                    Task { await store.refreshSource(record.id, force: true) }
-                                } label: {
-                                    Label("刷新", systemImage: "arrow.clockwise")
-                                }
-                                if store.isStoreSource(record) {
-                                    Button {
-                                        unlockRecord = record
-                                    } label: {
-                                        Label("UDID 解锁", systemImage: "lock.open")
-                                    }
-                                }
-                                Button {
-                                    UIPasteboard.general.string = record.urlString
-                                } label: {
-                                    Label("复制地址", systemImage: "doc.on.doc")
-                                }
-                                Button(role: .destructive) {
-                                    store.deleteSource(record)
-                                } label: {
-                                    Label("删除", systemImage: "trash")
-                                }
-                            }
-                        }
+                        .zIndex(draggingID == record.id ? 2 : 0)
+                        .animation(.snappy(duration: 0.2), value: dragTargetIndex)
+                        .modifier(SourceCardMenu(
+                            enabled: editMode != .active,
+                            hasError: record.lastError != nil,
+                            onCopy: { UIPasteboard.general.string = record.urlString },
+                            onEdit: { editRecord = record },
+                            onRefresh: { Task { await store.refreshSource(record.id, force: true) } },
+                            onErrorDetail: { errorRecord = record },
+                            onDelete: { store.deleteSource(record) }
+                        ))
                     }
                     Text(editMode == .active
                          ? "拖动右侧手柄调整顺序 · 点「完成」保存"
@@ -89,12 +79,24 @@ struct SourcesView: View {
             .sheet(item: $unlockRecord) { record in
                 UnlockSheet(record: record)
             }
+            .sheet(item: $editRecord) { record in
+                EditSourceSheet(record: record)
+            }
+            .sheet(item: $errorRecord) { record in
+                RefreshErrorSheet(record: record)
+            }
             .refreshable {
                 await store.refreshAll(force: true)
             }
+            // Re-tap: scroll to top; at the top this page already is
+            // the tab root. While a detail page is pushed it owns
+            // the re-tap (scroll detail top, then pop back here).
+            .tabRetapScroll(retapCount: retapCount, enabled: selectedSource == nil)
             .navigationBarHidden(true)
             .navigationDestination(item: $selectedSource) { sourceID in
-                SourceAppsView(sourceID: sourceID)
+                SourceAppsView(sourceID: sourceID, retapCount: retapCount) {
+                    withAnimation { selectedSource = nil }
+                }
             }
             .sheet(isPresented: $showAdd) {
                 AddSourceSheet()
@@ -160,35 +162,98 @@ struct SourcesView: View {
         }
     }
 
+    /// Drag reorder, rebuilt around one rule: the data order never
+    /// changes mid-drag. The dragged card is a single lifted view that
+    /// follows the finger by offset; cards between the start and target
+    /// slots shift one row via animated offset, opening the gap the
+    /// dragged card will land in. The move commits once, on release.
+    /// (The old build mutated draftOrder mid-drag and compensated with a
+    /// remainder offset — layout and offset fought, double-rendering
+    /// the card and overlapping neighbours.)
     private func dragChanged(_ record: SourceRecord, _ value: DragGesture.Value) {
         if draggingID == nil {
             draggingID = record.id
             dragStartIndex = draftOrder.firstIndex(of: record.id) ?? 0
+            dragTargetIndex = dragStartIndex
         }
         guard draggingID == record.id else { return }
         dragTranslation = value.translation.height
-        guard let current = draftOrder.firstIndex(of: record.id) else { return }
         let target = min(max(dragStartIndex + Int((dragTranslation / rowStep).rounded()), 0), draftOrder.count - 1)
-        if target != current {
-            withAnimation(.snappy(duration: 0.2)) {
-                draftOrder.move(fromOffsets: IndexSet(integer: current), toOffset: target > current ? target + 1 : target)
-            }
+        if target != dragTargetIndex {
+            dragTargetIndex = target
         }
     }
 
     private func dragEnded() {
-        withAnimation(.snappy(duration: 0.2)) {
-            draggingID = nil
+        guard let draggingID else { return }
+        withAnimation(.snappy(duration: 0.22)) {
+            if dragTargetIndex != dragStartIndex,
+               let current = draftOrder.firstIndex(of: draggingID) {
+                draftOrder.move(
+                    fromOffsets: IndexSet(integer: current),
+                    toOffset: dragTargetIndex > current ? dragTargetIndex + 1 : dragTargetIndex
+                )
+            }
+            self.draggingID = nil
             dragTranslation = 0
+            dragTargetIndex = dragStartIndex
         }
     }
 
-    /// The dragged card sticks to the finger: its layout slot already
-    /// moved by whole rows, so the offset only carries the remainder.
+    /// Dragged card: full finger translation. Cards between start and
+    /// target: one row toward the start slot (animated by the
+    /// dragTargetIndex animation on the row). Everyone else: 0.
     private func dragOffset(for record: SourceRecord) -> CGFloat {
-        guard draggingID == record.id,
-              let current = draftOrder.firstIndex(of: record.id) else { return 0 }
-        return dragTranslation - CGFloat(current - dragStartIndex) * rowStep
+        guard let draggingID else { return 0 }
+        if record.id == draggingID { return dragTranslation }
+        guard let index = draftOrder.firstIndex(of: record.id) else { return 0 }
+        if dragTargetIndex > dragStartIndex, index > dragStartIndex, index <= dragTargetIndex {
+            return -rowStep
+        }
+        if dragTargetIndex < dragStartIndex, index < dragStartIndex, index >= dragTargetIndex {
+            return rowStep
+        }
+        return 0
+    }
+}
+
+/// Long-press menu for a source card. In edit mode the modifier returns
+/// the card untouched — registering a contextMenu with empty content
+/// still creates a preview interaction, which ghost-rendered the card
+/// during drags.
+private struct SourceCardMenu: ViewModifier {
+    var enabled: Bool
+    var hasError: Bool
+    var onCopy: () -> Void
+    var onEdit: () -> Void
+    var onRefresh: () -> Void
+    var onErrorDetail: () -> Void
+    var onDelete: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.contextMenu {
+                Button(action: onCopy) {
+                    Label("复制地址", systemImage: "doc.on.doc")
+                }
+                Button(action: onEdit) {
+                    Label("编辑", systemImage: "pencil")
+                }
+                Button(action: onRefresh) {
+                    Label("刷新", systemImage: "arrow.clockwise")
+                }
+                if hasError {
+                    Button(action: onErrorDetail) {
+                        Label("查看刷新错误", systemImage: "exclamationmark.triangle")
+                    }
+                }
+                Button(role: .destructive, action: onDelete) {
+                    Label("删除", systemImage: "trash")
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -199,6 +264,9 @@ struct SourceCard: View {
     var onDrag: (DragGesture.Value) -> Void = { _ in }
     var onDragEnd: () -> Void = {}
     var onTap: () -> Void
+
+    @State private var statusWidth: CGFloat = 0
+    @State private var showUpdated = false
 
     private var refreshStatusText: String {
         if let progress = store.refreshProgress[record.id] {
@@ -213,15 +281,46 @@ struct SourceCard: View {
         return count > 0 ? " · 已过滤 \(count) 个" : ""
     }
 
+    /// Second line of the card: refresh state first, then the transient
+    /// 已更新 confirmation, then failure / lock / freshness.
+    private var statusLine: (text: String, color: Color) {
+        let hasData = store.payloads[record.id] != nil || store.metadata[record.id] != nil
+        if store.refreshing.contains(record.id) {
+            return (hasData ? refreshStatusText : "刷新中…", .white.opacity(0.85))
+        }
+        if showUpdated, let finished = store.refreshFinishedAt[record.id] {
+            return ("已更新 \(Self.timeText(finished))\(filteredSuffix)", .white.opacity(0.9))
+        }
+        if let error = record.lastError {
+            return (hasData ? "缓存数据 · 刷新失败（\(error)）" : error, .yellow)
+        }
+        if store.isStoreSource(record), store.lockedCount(for: record) > 0 {
+            return ("\(store.lockedCount(for: record)) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)", .white.opacity(0.85))
+        }
+        return ("\(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)", .white.opacity(0.75))
+    }
+
+    private static func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    /// Third line: the source address (local files show their name).
+    private var urlLineText: String {
+        if record.isLocalFile {
+            return "本地文件 · \(record.urlString.replacingOccurrences(of: "local://", with: ""))"
+        }
+        return record.urlString
+    }
+
     var body: some View {
-        let source = store.payloads[record.id]
         // Metadata fallbacks keep name/icon/tint/count correct before the
         // payload finishes loading (or if its cache is damaged).
         let tintHex = store.sourceTint(for: record)
         let tint = tintHex != nil ? Color(hex: tintHex) : Color.fallbackTint(for: record.urlString)
-        let hasData = source != nil || store.metadata[record.id] != nil
         let appCount = store.appCount(for: record)
-        HStack(spacing: 14) {
+        HStack(alignment: .center, spacing: 14) {
             if editMode {
                 Button {
                     store.deleteSource(record)
@@ -238,39 +337,37 @@ struct SourceCard: View {
             Button(action: onTap) {
                 HStack(spacing: 14) {
                     SourceIconView(iconURL: store.sourceIconURL(for: record), name: store.sourceName(for: record), size: 56)
-                    VStack(alignment: .leading, spacing: 3) {
+                    // Three-line text block （名称 / 状态 / 链接）, vertically
+                    // centered against the icon.
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(store.sourceName(for: record))
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
-                        if store.refreshing.contains(record.id), hasData {
-                            // Cache-first: keep showing data while refreshing.
-                            Text(refreshStatusText)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .lineLimit(1)
-                        } else if let error = record.lastError {
-                            Text(hasData ? "缓存数据 · 刷新失败（\(error)）" : error)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.yellow)
-                                .lineLimit(1)
-                        } else if store.isStoreSource(record), store.lockedCount(for: record) > 0 {
-                            Text("\(store.lockedCount(for: record)) 个软件需解锁 · \(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .lineLimit(1)
-                        } else {
-                            Text("\(SourceBoxDate.relative(record.lastFetchedAt))\(filteredSuffix)")
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.75))
-                                .lineLimit(1)
-                        }
+                        Text(statusLine.text)
+                            .font(.system(size: 13))
+                            .foregroundStyle(statusLine.color)
+                            .lineLimit(1)
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.width
+                            } action: { width in
+                                statusWidth = width
+                            }
+                        // Address line: single line, tail-truncated to the
+                        // status line's width.
+                        Text(urlLineText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(width: statusWidth > 0 ? statusWidth : nil, alignment: .leading)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(editMode)
             if editMode {
                 // Drag handle (edit mode): drag to reorder, 完成 saves.
                 Image(systemName: "line.3.horizontal")
@@ -313,9 +410,15 @@ struct SourceCard: View {
             }
         }
         .padding(.horizontal, 18)
-        .frame(height: 96)
+        .frame(height: 96, alignment: .center)
         .background(tint.opacity(record.enabled ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .saturation(record.enabled ? 1 : 0.35)
+        .task(id: store.refreshFinishedAt[record.id]) {
+            guard store.refreshFinishedAt[record.id] != nil else { return }
+            showUpdated = true
+            try? await Task.sleep(for: .seconds(8))
+            showUpdated = false
+        }
     }
 }
 
@@ -530,8 +633,13 @@ struct SourceAppsView: View {
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @AppStorage("sourcebox.sortMode") private var sortRaw: String = CatalogSort.defaultOrder.rawValue
     var sourceID: UUID
+    /// Dock re-tap counter: scroll this detail page to top first,
+    /// then pop back to the sources root via onPopToRoot.
+    var retapCount: Int = 0
+    var onPopToRoot: () -> Void = {}
     @State private var revealLimit = 240
     @State private var showUnlock = false
+    @State private var showErrorDetail = false
 
     private var layout: CatalogLayout { CatalogLayout(rawValue: layoutRaw) ?? .banner }
     private var sort: CatalogSort { CatalogSort(rawValue: sortRaw) ?? .defaultOrder }
@@ -541,29 +649,90 @@ struct SourceAppsView: View {
         let record = store.records.first { $0.id == sourceID }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
+                TabTopAnchor()
                 if let source {
-                    if source.isStore, source.lockedCount > 0 {
+                    if store.refreshing.contains(sourceID) {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text(store.refreshProgress[sourceID].map { "正在刷新… \(Int($0 * 100))%" } ?? "正在刷新…")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    if let record, let error = record.lastError {
+                        // Cached data stays on screen; the failure is a
+                        // banner with the full reason one tap away.
                         HStack(spacing: 10) {
-                            Image(systemName: "lock.fill")
+                            Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(source.lockedCount) 个软件待解锁")
+                                Text("刷新失败（\(error)）")
                                     .font(.system(size: 15, weight: .semibold))
-                                Text("绑定 UDID 解锁后即可下载")
+                                Text("正在显示缓存数据")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button("去解锁") { showUnlock = true }
+                            Button("详情") { showErrorDetail = true }
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.orange)
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(Color.orange.opacity(0.14), in: Capsule())
                                 .buttonStyle(.plain)
+                            Button("重试") {
+                                Task { await store.refreshSource(sourceID, force: true) }
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                            .buttonStyle(.plain)
                         }
                         .padding(12)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    if source.isStore, let record {
+                        let stats = store.unlockStats(for: record)
+                        if stats.locked > 0 {
+                            HStack(spacing: 10) {
+                                Image(systemName: "lock.fill")
+                                    .foregroundStyle(.orange)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(stats.locked) 个软件待解锁")
+                                        .font(.system(size: 15, weight: .semibold))
+                                    Text(stats.downloadable > 0
+                                         ? "已绑定 · \(stats.downloadable) 个软件可下载"
+                                         : "绑定 UDID 解锁后即可下载")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("去解锁") { showUnlock = true }
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                                    .buttonStyle(.plain)
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        } else if stats.downloadable > 0 {
+                            HStack(spacing: 10) {
+                                Image(systemName: "lock.open.fill")
+                                    .foregroundStyle(.green)
+                                Text("已绑定 · \(stats.downloadable) 个软件可下载")
+                                    .font(.system(size: 15, weight: .semibold))
+                                Spacer()
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
                     }
                     if let description = source.description, !description.isEmpty {
                         Text(description)
@@ -588,7 +757,29 @@ struct SourceAppsView: View {
                     }
                     // Precomputed off-main by the store (grouped + both
                     // sort orders); switching sort is an instant swap.
-                    let entries = store.sourceEntries(sourceID, sort: sort)
+                    // Before the rebuild lands, entries build straight
+                    // from the cached payload — never a blank page.
+                    let entries = store.sourceEntriesOrFallback(sourceID, sort: sort)
+                    if entries.isEmpty {
+                        if store.catalogUpdating {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                Text("正在整理软件列表…")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 32)
+                        } else {
+                            EmptyStateView(
+                                symbol: "tray",
+                                title: "暂无可显示的软件",
+                                message: (record.map { store.filteredCount(for: $0) } ?? 0) > 0
+                                    ? "条目已被垃圾过滤隐藏，可打开上方「显示已过滤」查看"
+                                    : "这个源目前没有可显示的软件"
+                            )
+                        }
+                    }
                     if layout == .banner {
                         ForEach(entries.prefix(revealLimit)) { entry in
                             CatalogRow(entry: entry)
@@ -602,32 +793,203 @@ struct SourceAppsView: View {
                     }
                     if entries.count > revealLimit {
                         Color.clear.frame(height: 1)
-                            .onAppear { revealLimit += 240 }
+                            .onAppear {
+                                IconCache.shared.prefetch(entries[revealLimit..<min(entries.count, revealLimit + 240)].compactMap { $0.app.iconURL })
+                                revealLimit += 240
+                            }
                     }
+                } else if !store.cacheLoaded {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("正在载入缓存…")
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 48)
                 } else {
-                    EmptyStateView(symbol: "exclamationmark.triangle", title: "源数据不可用", message: record?.lastError ?? "请下拉刷新重试")
+                    VStack(spacing: 16) {
+                        EmptyStateView(
+                            symbol: "exclamationmark.triangle",
+                            title: "源数据不可用",
+                            message: record?.lastError.map { "刷新失败（\($0)），且没有可用缓存" } ?? "没有可用缓存，请刷新重试"
+                        )
+                        HStack(spacing: 12) {
+                            Button("重新刷新") {
+                                Task { await store.refreshSource(sourceID, force: true) }
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(Color.accentColor.opacity(0.16), in: Capsule())
+                            .buttonStyle(.plain)
+                            if record?.lastError != nil {
+                                Button("查看错误详情") { showErrorDetail = true }
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 9)
+                                    .background(Color.orange.opacity(0.16), in: Capsule())
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 110)
         }
         .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
-        .navigationTitle(source?.name ?? record.map { store.sourceName(for: $0) } ?? "软件源")
+        .task(id: store.catalogGeneration) {
+            IconCache.shared.prefetch(store.sourceEntriesOrFallback(sourceID, sort: sort).prefix(240).compactMap { $0.app.iconURL })
+        }
+        .navigationTitle(record.map { store.sourceName(for: $0) } ?? source?.name ?? "软件源")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
+            // Separate items: one shared item merges the two glass
+            // capsules into a single colliding blob.
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                    SortToggleButton()
-                    LayoutToggleButton()
-                }
+                SortToggleButton()
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                LayoutToggleButton()
             }
         }
         .refreshable {
             await store.refreshSource(sourceID, force: true)
         }
+        .tabRetapScroll(retapCount: retapCount, onPopToRoot: onPopToRoot)
         .sheet(isPresented: $showUnlock) {
             if let record {
                 UnlockSheet(record: record)
+            }
+        }
+        .sheet(isPresented: $showErrorDetail) {
+            if let record {
+                RefreshErrorSheet(record: record)
+            }
+        }
+    }
+}
+
+/// Full refresh-failure detail: error code, reason, every host tried.
+/// Copyable, with a retry that force-refreshes the source.
+struct RefreshErrorSheet: View {
+    @EnvironmentObject private var store: SourceStore
+    @Environment(\.dismiss) private var dismiss
+    var record: SourceRecord
+    @State private var copied = false
+
+    private var liveRecord: SourceRecord {
+        store.records.first { $0.id == record.id } ?? record
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.system(size: 22))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.sourceName(for: liveRecord))
+                                .font(.system(size: 17, weight: .semibold))
+                            Text(liveRecord.lastError ?? "刷新失败")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(liveRecord.lastErrorDetail ?? liveRecord.lastError ?? "没有更多详情")
+                        .font(.system(size: 13, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    HStack(spacing: 12) {
+                        Button {
+                            UIPasteboard.general.string = liveRecord.lastErrorDetail ?? liveRecord.lastError ?? ""
+                            copied = true
+                        } label: {
+                            Label(copied ? "已复制" : "复制详情", systemImage: copied ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 15, weight: .semibold))
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .background(Color.accentColor.opacity(0.16), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            Task { await store.refreshSource(record.id, force: true) }
+                            dismiss()
+                        } label: {
+                            Label("重新刷新", systemImage: "arrow.clockwise")
+                                .font(.system(size: 15, weight: .semibold))
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .background(Color.orange.opacity(0.16), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("刷新错误")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Edit a source: custom display name and address. Saving a new address
+/// force-refreshes; the cached payload stays visible until it lands.
+struct EditSourceSheet: View {
+    @EnvironmentObject private var store: SourceStore
+    @Environment(\.dismiss) private var dismiss
+    var record: SourceRecord
+    @State private var nameText: String = ""
+    @State private var urlText: String = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("源名称") {
+                    TextField(store.payloads[record.id]?.name ?? "自定义名称（留空用源自带名称）", text: $nameText)
+                        .autocorrectionDisabled()
+                }
+                Section("源地址") {
+                    TextField("https://…", text: $urlText)
+                        .autocapitalization(.none)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 14, design: .monospaced))
+                        .disabled(record.isLocalFile)
+                    if record.isLocalFile {
+                        Text("本地文件源不能改地址")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("编辑软件源")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        store.updateSource(record, customName: nameText, urlString: urlText)
+                        dismiss()
+                    }
+                    .disabled(urlText.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear {
+                nameText = record.customName ?? ""
+                urlText = record.urlString
             }
         }
     }

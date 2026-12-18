@@ -364,11 +364,50 @@ final class ContainerBridge {
         return (trimmed?.isEmpty == false) ? trimmed : nil
     }
 
+    /// Outcome of a host UDID request, typed so the UI can say the right
+    /// thing: hosts before 2.0.0.9 don't know the device-info request
+    /// kind and answer "无法读取 Zeus 发送的内容" — that is an upgrade
+    /// prompt, not a pairing problem.
+    enum HostUDIDResult {
+        case found(String)
+        case hostTooOld(hostVersion: String?)
+        case unavailable
+    }
+
+    /// The host version from zContainer/Apps.json (nil when unreadable).
+    func hostVersion() -> String? {
+        guard let root = zeusGroupRoot() else { return nil }
+        let url = root
+            .appending(path: "zContainer", directoryHint: .isDirectory)
+            .appending(path: "Apps.json", directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: url), data.count <= 1024 * 1024,
+              let manifest = try? JSONDecoder().decode(ZeusManifest.self, from: data) else { return nil }
+        return manifest.hostVersion
+    }
+
+    /// Whether the host predates the device-info channel (2.0.0.9).
+    /// Unknown versions are treated as current — the request result
+    /// decides then.
+    func hostPredatesDeviceInfo() -> Bool {
+        guard let version = hostVersion() else { return false }
+        let parts = version.split(separator: ".").map { Int($0) ?? 0 }
+        let required = [2, 0, 0, 9]
+        for i in 0..<max(parts.count, required.count) {
+            let have = i < parts.count ? parts[i] : 0
+            let need = i < required.count ? required[i] : 0
+            if have != need { return have < need }
+        }
+        return false
+    }
+
     /// Asks the host for the device UDID: returns the published value when
     /// present, otherwise sends a device-info Zeus request and polls.
-    func requestHostDeviceUDID() async -> String? {
-        if let existing = hostDeviceUDID() { return existing }
-        guard let root = zeusGroupRoot() else { return nil }
+    func requestHostDeviceUDID() async -> HostUDIDResult {
+        if let existing = hostDeviceUDID() { return .found(existing) }
+        if hostPredatesDeviceInfo() {
+            return .hostTooOld(hostVersion: hostVersion())
+        }
+        guard let root = zeusGroupRoot() else { return .unavailable }
         let fm = FileManager.default
         let requestID = UUID()
         let requestsRoot = root
@@ -401,16 +440,26 @@ final class ContainerBridge {
             try fm.moveItem(at: staging, to: final)
         } catch {
             try? fm.removeItem(at: staging)
-            return nil
+            return .unavailable
         }
         if let url = URL(string: "zcontainer://zeus-request?id=\(requestID.uuidString)") {
             _ = await UIApplication.shared.open(url)
         }
         for _ in 0..<12 {
             try? await Task.sleep(for: .seconds(1))
-            if let udid = hostDeviceUDID() { return udid }
+            if let udid = hostDeviceUDID() { return .found(udid) }
+            // A failed result with no DeviceInfo.json means the host
+            // couldn't answer: an unreadable failure is the pre-.9
+            // unknown-kind rejection; anything else is pairing state.
+            if let result = zeusResult(requestID: requestID),
+               !result.succeeded, result.outcome != "completed" {
+                if hostPredatesDeviceInfo() {
+                    return .hostTooOld(hostVersion: hostVersion())
+                }
+                return .unavailable
+            }
         }
-        return nil
+        return hostPredatesDeviceInfo() ? .hostTooOld(hostVersion: hostVersion()) : .unavailable
     }
 
     func zeusResult(requestID: UUID) -> ZeusResultPayload? {
@@ -516,12 +565,17 @@ struct ZeusResultPayload: Decodable, Sendable {
 private struct ZeusManifest: Decodable {
     var apps: [ZeusManifestApp]
     var withheldBundleIdentifiers: [String]
+    var hostVersion: String? = nil
 
-    private enum CodingKeys: String, CodingKey { case apps, withheldBundleIdentifiers }
+    private enum CodingKeys: String, CodingKey { case apps, withheldBundleIdentifiers, host }
+    private enum HostKeys: String, CodingKey { case version }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         apps = try c.decodeIfPresent([ZeusManifestApp].self, forKey: .apps) ?? []
         withheldBundleIdentifiers = try c.decodeIfPresent([String].self, forKey: .withheldBundleIdentifiers) ?? []
+        if let host = try? c.nestedContainer(keyedBy: HostKeys.self, forKey: .host) {
+            hostVersion = try? host.decodeIfPresent(String.self, forKey: .version)
+        }
     }
 }
 

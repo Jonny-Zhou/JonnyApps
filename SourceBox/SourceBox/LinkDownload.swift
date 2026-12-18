@@ -206,6 +206,8 @@ struct IPAInfo: Sendable {
     var name: String?
     var version: String?
     var build: String?
+    /// Largest AppIcon PNG from the .app root, when present.
+    var iconData: Data?
 }
 
 /// Reads Payload/<App>.app/Info.plist out of an IPA (a zip) without
@@ -219,17 +221,21 @@ enum IPAInspector {
         guard let rawSize = try? handle.seekToEnd() else { return nil }
         let fileSize = Int64(rawSize)
         guard fileSize > 22 else { return nil }
-        guard let entry = findInfoPlistEntry(handle: handle, fileSize: fileSize) else { return nil }
+        guard let entries = scanEntries(handle: handle, fileSize: fileSize) else { return nil }
+        guard let entry = entries.infoPlist else { return nil }
         guard let data = extract(handle: handle, entry: entry) else { return nil }
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             return nil
         }
-        let info = IPAInfo(
+        var info = IPAInfo(
             bundleIdentifier: plist["CFBundleIdentifier"] as? String,
             name: (plist["CFBundleDisplayName"] as? String) ?? (plist["CFBundleName"] as? String),
             version: plist["CFBundleShortVersionString"] as? String,
             build: plist["CFBundleVersion"] as? String
         )
+        if let iconEntry = entries.icon {
+            info.iconData = extract(handle: handle, entry: iconEntry)
+        }
         return info.bundleIdentifier == nil && info.name == nil ? nil : info
     }
 
@@ -263,7 +269,12 @@ enum IPAInspector {
             | (Int64(data[offset + 3]) << 24)
     }
 
-    private static func findInfoPlistEntry(handle: FileHandle, fileSize: Int64) -> ZipEntry? {
+    private struct ScannedEntries {
+        var infoPlist: ZipEntry?
+        var icon: ZipEntry?
+    }
+
+    private static func scanEntries(handle: FileHandle, fileSize: Int64) -> ScannedEntries? {
         let tailCount = Int(min(fileSize, 65_557))
         guard let tail = read(handle, at: fileSize - Int64(tailCount), count: tailCount) else { return nil }
         var eocdOffset: Int?
@@ -285,6 +296,7 @@ enum IPAInspector {
         }
         var cursor = 0
         var scanned = 0
+        var scannedEntries = ScannedEntries()
         while cursor + 46 <= directory.count, scanned < entryCount {
             guard u32(directory, cursor) == 0x0201_4b50,
                   let method = u16(directory, cursor + 10),
@@ -300,18 +312,28 @@ enum IPAInspector {
             guard nameStart + nameLen <= directory.count else { return nil }
             let name = String(decoding: directory[nameStart..<(nameStart + nameLen)], as: UTF8.self)
             let parts = name.split(separator: "/")
-            if parts.count == 3, parts[0] == "Payload", parts[1].hasSuffix(".app"), parts[2] == "Info.plist" {
-                return ZipEntry(
+            if parts.count == 3, parts[0] == "Payload", parts[1].hasSuffix(".app") {
+                let zipEntry = ZipEntry(
                     method: UInt16(method),
                     compressedSize: compressed,
                     uncompressedSize: uncompressed,
                     localHeaderOffset: localOffset
                 )
+                if parts[2] == "Info.plist" {
+                    scannedEntries.infoPlist = zipEntry
+                } else if parts[2].hasPrefix("AppIcon"), parts[2].hasSuffix(".png") {
+                    // Keep the largest icon rendition.
+                    if let current = scannedEntries.icon {
+                        if uncompressed > current.uncompressedSize { scannedEntries.icon = zipEntry }
+                    } else {
+                        scannedEntries.icon = zipEntry
+                    }
+                }
             }
             cursor = nameStart + nameLen + extraLen + commentLen
             scanned += 1
         }
-        return nil
+        return scannedEntries
     }
 
     private static func extract(handle: FileHandle, entry: ZipEntry) -> Data? {

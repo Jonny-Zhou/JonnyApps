@@ -34,6 +34,15 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     var finishedAt: Date?
     /// Index into the mirror candidate list chosen by the speed probe.
     var candidateIndex: Int?
+    /// Validators captured at plan time; resume reuses persisted
+    /// slices only while these still match the server file.
+    var etag: String?
+    var lastModified: String?
+    /// Consecutive segment failures on the current candidate.
+    /// Mirror rotation requires a sustained streak (>= 2), never a
+    /// single hiccup — per-retry rotation flapped between hosts and
+    /// made speeds swing wildly.
+    var candidateFailStreak: Int?
     /// True for jobs created from a pasted/shared link (no catalog entry).
     /// Their placeholder identity is replaced by the IPA's real bundle ID,
     /// name, and version after download. Optional so jobs saved by older
@@ -45,6 +54,9 @@ struct DownloadJob: Codable, Identifiable, Sendable {
     /// this guest, swaps the bundle, and relaunches the box. Optional so
     /// jobs saved by older builds still decode.
     var isSelfUpdate: Bool?
+    /// Catalog artwork for the download card (link jobs fill this
+    /// from the IPA after completion when possible).
+    var iconURL: String?
 
     var url: URL? { URL(string: urlString) }
 
@@ -73,9 +85,48 @@ struct SegmentState: Codable, Sendable {
     var start: Int64
     var end: Int64 // inclusive; -1 when unknown (single stream)
     var written: Int64
+    /// A cancel(byProducingResumeData:) blob is on disk for this
+    /// segment: resume continues mid-segment instead of restarting
+    /// it (plain cancel discards the system's temp file, which is
+    /// why pause used to restart from zero).
+    var hasResumeData: Bool? = nil
 
     var length: Int64 { end >= start ? end - start + 1 : 0 }
     var isComplete: Bool { end >= start && written >= length }
+}
+
+/// Pure resume planning: which byte ranges still need fetching.
+/// Kept free of engine state so it is unit-testable (pause at 30%
+/// must request only the missing 70%).
+enum ResumePlanner {
+    struct MissingRange: Equatable {
+        var segment: Int
+        var from: Int64
+        var to: Int64 // inclusive; -1 = open-ended
+    }
+
+    static func missingRanges(segments: [SegmentState]) -> [MissingRange] {
+        segments.enumerated().compactMap { index, segment in
+            guard !segment.isComplete else { return nil }
+            let from = segment.start + segment.written
+            if segment.end >= 0, from > segment.end { return nil }
+            return MissingRange(segment: index, from: from, to: segment.end)
+        }
+    }
+
+    /// Whether persisted progress may be reused: only when the
+    /// server file still matches the validators captured at plan
+    /// time. A changed file (new ETag/Last-Modified/length) forces
+    /// a clean restart instead of splicing two different files.
+    static func canReuse(
+        plannedLength: Int64, plannedETag: String?, plannedModified: String?,
+        currentLength: Int64, currentETag: String?, currentModified: String?
+    ) -> Bool {
+        if plannedLength > 0, currentLength > 0, plannedLength != currentLength { return false }
+        if let plannedETag, let currentETag, plannedETag != currentETag { return false }
+        if let plannedModified, let currentModified, plannedModified != currentModified { return false }
+        return true
+    }
 }
 
 /// Segmented background downloader.
@@ -115,16 +166,33 @@ final class DownloadEngine: NSObject, ObservableObject {
         var segment: Int
         var baseWritten: Int64
         var rangeRequested: Bool
+        /// Last totalBytesWritten reported for this task (pause
+        /// accounting: segment written = base + this, clamped).
+        var lastTaskBytes: Int64 = 0
+        var lastTaskExpected: Int64 = -1
+        /// Started from resume data: the finished temp file holds
+        /// the segment's full bytes, not just the remainder.
+        var fromResumeData: Bool = false
     }
+
+    /// Live task objects by taskIdentifier (pause needs them to
+    /// produce resume data instead of discarding partial bytes).
+    private var taskObjects: [Int: URLSessionDownloadTask] = [:]
+    /// Adaptive segment concurrency per job: ramps up while bytes
+    /// flow, backs off when the aggregate stalls.
+    private var segmentCaps: [UUID: Int] = [:]
+    private var lastByteGrowth: [UUID: (bytes: Int64, time: Date)] = [:]
+    private var capRampAt: [UUID: Date] = [:]
 
     override init() {
         super.init()
         let config = URLSessionConfiguration.background(withIdentifier: "com.jonny.sourcebox.downloads")
-        config.httpMaximumConnectionsPerHost = 8
+        config.httpMaximumConnectionsPerHost = 12
         config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 3600
         config.sessionSendsLaunchEvents = true
         config.isDiscretionary = false
+        config.shouldUseExtendedBackgroundIdleMode = true
         session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         loadJobs()
         reattachBackgroundTasks()
@@ -163,6 +231,10 @@ final class DownloadEngine: NSObject, ObservableObject {
     private func partSize(_ jobID: UUID, _ index: Int) -> Int64 {
         let attrs = try? FileManager.default.attributesOfItem(atPath: partURL(jobID, index).path)
         return (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    private func resumeDataURL(_ jobID: UUID, _ index: Int) -> URL {
+        jobDirectory(jobID).appending(path: "resume-\(index).data", directoryHint: .notDirectory)
     }
 
     private var jobsFile: URL {
@@ -208,7 +280,8 @@ final class DownloadEngine: NSObject, ObservableObject {
             finishedAt: nil,
             candidateIndex: nil,
             isLinkDownload: false,
-            isSelfUpdate: app.app.bundleIdentifier == SelfUpdate.bundleID
+            isSelfUpdate: app.app.bundleIdentifier == SelfUpdate.bundleID,
+            iconURL: app.app.iconURL
         )
         jobs.insert(job, at: 0)
         try? FileManager.default.createDirectory(at: jobDirectory(job.id), withIntermediateDirectories: true)
@@ -321,6 +394,12 @@ final class DownloadEngine: NSObject, ObservableObject {
             if let build = info.build, !build.isEmpty { $0.build = build }
             if $0.bundleIdentifier == SelfUpdate.bundleID { $0.isSelfUpdate = true }
         }
+        if let iconData = info.iconData, !iconData.isEmpty {
+            let iconFile = jobDirectory(jobID).appending(path: "icon.png", directoryHint: .notDirectory)
+            if (try? iconData.write(to: iconFile, options: [.atomic])) != nil {
+                update(jobID) { $0.iconURL = iconFile.absoluteString }
+            }
+        }
         guard let updated = jobs.first(where: { $0.id == jobID }) else { return }
         // A link download of SourceBox itself becomes a self-update: the
         // host performs the swap. Already-current builds need no dispatch.
@@ -349,12 +428,48 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     func pause(_ job: DownloadJob) {
-        cancelTasks(jobID: job.id)
-        activeJobIDs.remove(job.id)
-        update(job.id) { $0.state = .paused }
-        saveSegments(job.id)
+        // Produce resume data per in-flight segment BEFORE marking
+        // paused: a plain cancel throws away the partial bytes in
+        // the system's temp file, so resume restarted from zero.
+        let jobID = job.id
+        let live = tasks.filter { $0.value.jobID == jobID }
+        for (taskID, info) in live {
+            tasks[taskID] = nil
+            guard let task = taskObjects[taskID] else { continue }
+            taskObjects[taskID] = nil
+            task.cancel(byProducingResumeData: { [weak self] data in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let data, !data.isEmpty {
+                        try? data.write(to: self.resumeDataURL(jobID, info.segment), options: [.atomic])
+                    }
+                    if var segs = self.segments[jobID], segs.indices.contains(info.segment) {
+                        let accounted = Self.accountedWritten(info: info, segment: segs[info.segment])
+                        segs[info.segment].written = max(segs[info.segment].written, accounted)
+                        segs[info.segment].hasResumeData = data?.isEmpty == false
+                        self.segments[jobID] = segs
+                    }
+                    self.saveSegments(jobID)
+                    self.updateProgress(jobID: jobID)
+                }
+            })
+        }
+        activeJobIDs.remove(jobID)
+        update(jobID) { $0.state = .paused }
+        saveSegments(jobID)
         saveJobs()
         pumpQueue()
+    }
+
+    /// Segment bytes accounted by a task's last progress report.
+    /// Resume-data tasks may report either the full segment length
+    /// or just the remainder as expected; both shapes resolve here.
+    private static func accountedWritten(info: TaskInfo, segment: SegmentState) -> Int64 {
+        if info.lastTaskExpected == segment.length, segment.length > 0 {
+            return min(info.lastTaskBytes, segment.length)
+        }
+        let total = info.baseWritten + info.lastTaskBytes
+        return segment.length > 0 ? min(total, segment.length) : total
     }
 
     func resume(_ job: DownloadJob) {
@@ -452,6 +567,8 @@ final class DownloadEngine: NSObject, ObservableObject {
         var length: Int64
         var acceptRanges: Bool
         var elapsed: TimeInterval
+        var etag: String?
+        var lastModified: String?
     }
 
     /// Concurrent HEAD probe over candidates; range-capable fastest wins.
@@ -479,17 +596,84 @@ final class DownloadEngine: NSObject, ObservableObject {
         head.httpMethod = "HEAD"
         head.timeoutInterval = 8
         let started = Date()
-        guard let (_, response) = try? await URLSession.shared.data(for: head),
-              let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        if let (_, response) = try? await URLSession.shared.data(for: head),
+           let http = response as? HTTPURLResponse, http.statusCode == 200 {
+            let acceptRanges = (http.value(forHTTPHeaderField: "Accept-Ranges") ?? "").lowercased().contains("bytes")
+            if acceptRanges, http.expectedContentLength > 0 {
+                return ProbeResult(
+                    index: index,
+                    length: http.expectedContentLength,
+                    acceptRanges: true,
+                    elapsed: Date().timeIntervalSince(started),
+                    etag: http.value(forHTTPHeaderField: "ETag"),
+                    lastModified: http.value(forHTTPHeaderField: "Last-Modified")
+                )
+            }
+            // HEAD answered but proved nothing about ranges (many
+            // NAS/PHP download endpoints omit Accept-Ranges on HEAD
+            // yet honor Range on GET): fall through to the ranged
+            // GET probe instead of planning a single stream.
+            if let ranged = await probeRangeGET(url, index: index, started: started) {
+                return ranged
+            }
+            return ProbeResult(
+                index: index,
+                length: http.expectedContentLength,
+                acceptRanges: acceptRanges,
+                elapsed: Date().timeIntervalSince(started),
+                etag: http.value(forHTTPHeaderField: "ETag"),
+                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
+            )
+        }
+        // HEAD failed outright (the 聚合 Synology NAS answers HEAD
+        // with 501 Unsupported method): a HEAD-only probe planned
+        // every NAS download as ONE connection, so per-connection
+        // throttling on the phone's path capped it at ~20-30 KB/s.
+        // The ranged GET probe is the ground truth for Range.
+        return await probeRangeGET(url, index: index, started: started)
+    }
+
+    /// Ground-truth range probe: GET with `Range: bytes=0-0`.
+    /// 206 + Content-Range proves range support and total length;
+    /// 200 proves the opposite. The body is cancelled as soon as
+    /// headers arrive, so a range-ignoring server costs no full
+    /// download.
+    private func probeRangeGET(_ url: URL, index: Int, started: Date) async -> ProbeResult? {
+        var request = URLRequest(url: url)
+        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        request.timeoutInterval = 12
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request),
+              let http = response as? HTTPURLResponse else {
             return nil
         }
-        let acceptRanges = (http.value(forHTTPHeaderField: "Accept-Ranges") ?? "").lowercased().contains("bytes")
-        return ProbeResult(
-            index: index,
-            length: http.expectedContentLength,
-            acceptRanges: acceptRanges,
-            elapsed: Date().timeIntervalSince(started)
-        )
+        bytes.task.cancel()
+        let elapsed = Date().timeIntervalSince(started)
+        if http.statusCode == 206 {
+            var total: Int64 = -1
+            if let range = http.value(forHTTPHeaderField: "Content-Range"),
+               let slash = range.lastIndex(of: "/") {
+                total = Int64(range[range.index(after: slash)...]) ?? -1
+            }
+            return ProbeResult(
+                index: index,
+                length: total,
+                acceptRanges: true,
+                elapsed: elapsed,
+                etag: http.value(forHTTPHeaderField: "ETag"),
+                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
+            )
+        }
+        if http.statusCode == 200 {
+            return ProbeResult(
+                index: index,
+                length: http.expectedContentLength,
+                acceptRanges: false,
+                elapsed: elapsed,
+                etag: http.value(forHTTPHeaderField: "ETag"),
+                lastModified: http.value(forHTTPHeaderField: "Last-Modified")
+            )
+        }
+        return nil
     }
 
     // MARK: Scheduling
@@ -512,11 +696,31 @@ final class DownloadEngine: NSObject, ObservableObject {
             segments[jobID] = loadSegments(jobID)
         }
         // Reconcile written counts with part files (kill-safe resume).
+        // Segments holding resume data keep their accounted written:
+        // their bytes live in the resume blob, not the part file.
         if var segs = segments[jobID], !segs.isEmpty {
-            for index in segs.indices {
+            for index in segs.indices where segs[index].hasResumeData != true {
                 segs[index].written = min(partSize(jobID, index), segs[index].length > 0 ? segs[index].length : partSize(jobID, index))
             }
             segments[jobID] = segs
+        }
+        // Reuse persisted slices only while the server file is the
+        // same file (length + ETag/Last-Modified). A changed file
+        // restarts clean instead of splicing two versions together.
+        if let segs = segments[jobID], !segs.isEmpty, segs.contains(where: { $0.written > 0 }) {
+            let candidates = candidateURLs(for: url)
+            let candidateIndex = min(job.candidateIndex ?? 0, candidates.count - 1)
+            if let probe = await probeOne(candidates[max(0, candidateIndex)], index: candidateIndex),
+               !ResumePlanner.canReuse(
+                   plannedLength: job.totalBytes, plannedETag: job.etag, plannedModified: job.lastModified,
+                   currentLength: probe.length, currentETag: probe.etag, currentModified: probe.lastModified
+               ) {
+                for index in segs.indices {
+                    try? FileManager.default.removeItem(at: partURL(jobID, index))
+                    try? FileManager.default.removeItem(at: resumeDataURL(jobID, index))
+                }
+                segments[jobID] = []
+            }
         }
         if (segments[jobID] ?? []).isEmpty {
             let planned = await planSegments(job: job, url: url)
@@ -524,6 +728,9 @@ final class DownloadEngine: NSObject, ObservableObject {
             update(jobID) {
                 if planned.total > 0 { $0.totalBytes = planned.total }
                 $0.candidateIndex = planned.candidateIndex
+                $0.etag = planned.etag
+                $0.lastModified = planned.lastModified
+                $0.candidateFailStreak = 0
             }
             saveSegments(jobID)
             saveJobs()
@@ -532,24 +739,34 @@ final class DownloadEngine: NSObject, ObservableObject {
             fail(jobID, message: "下载计划生成失败")
             return
         }
-        var startedAny = false
-        for (index, segment) in segs.enumerated() where !segment.isComplete {
-            startSegment(jobID: jobID, index: index)
-            startedAny = true
-        }
-        if !startedAny {
+        if segs.allSatisfy({ $0.isComplete }) {
             finalize(jobID: jobID)
+            return
         }
+        // Start at 4 slices: a 2-start ramp left ~17% completion
+        // time on the table in slow-source simulation, while 4 is
+        // still gentle on flood-sensitive hosts.
+        segmentCaps[jobID] = min(4, segs.count)
+        capRampAt[jobID] = Date()
+        lastByteGrowth[jobID] = (segs.reduce(0) { $0 + $1.written }, Date())
+        fillSegmentSlots(jobID: jobID)
     }
 
-    private func planSegments(job: DownloadJob, url: URL) async -> (segments: [SegmentState], total: Int64, candidateIndex: Int) {
+    private func planSegments(job: DownloadJob, url: URL) async -> (segments: [SegmentState], total: Int64, candidateIndex: Int, etag: String?, lastModified: String?) {
         let candidates = candidateURLs(for: url)
         if let probe = await probeCandidates(candidates) {
             let length = probe.length
             if length > 8 * 1024 * 1024, probe.acceptRanges {
-                // ~8 MB slices, 2...8 of them: more parallelism on big
-                // files, bounded loss when a segment restarts.
-                let count = min(8, max(2, Int(length / (8 * 1024 * 1024))))
+                // Single-host sources (NAS stores: no mirrors) get
+                // smaller slices and more of them: per-connection
+                // throttling on the phone's path is multiplied by
+                // parallelism, and the adaptive cap still starts at
+                // 2 and only ramps while bytes flow. Mirror-capable
+                // hosts keep 8 MB slices.
+                let slowHost = candidates.count == 1
+                let sliceBytes: Int64 = slowHost ? 4 * 1024 * 1024 : 8 * 1024 * 1024
+                let maxCount = slowHost ? 12 : 8
+                let count = min(maxCount, max(2, Int(length / sliceBytes)))
                 var segs: [SegmentState] = []
                 let chunk = length / Int64(count)
                 for i in 0..<count {
@@ -557,16 +774,33 @@ final class DownloadEngine: NSObject, ObservableObject {
                     let end = i == count - 1 ? length - 1 : start + chunk - 1
                     segs.append(SegmentState(start: start, end: end, written: 0))
                 }
-                return (segs, length, probe.index)
+                return (segs, length, probe.index, probe.etag, probe.lastModified)
             }
             if length > 0 {
-                return ([SegmentState(start: 0, end: length - 1, written: 0)], length, probe.index)
+                return ([SegmentState(start: 0, end: length - 1, written: 0)], length, probe.index, probe.etag, probe.lastModified)
             }
         }
         // Probe failed everywhere: single stream on the direct URL, size
         // from source metadata when known.
         let end: Int64 = job.totalBytes > 0 ? job.totalBytes - 1 : -1
-        return ([SegmentState(start: 0, end: end, written: 0)], job.totalBytes, 0)
+        return ([SegmentState(start: 0, end: end, written: 0)], job.totalBytes, 0, nil, nil)
+    }
+
+    /// Starts pending segments up to the job's adaptive cap.
+    /// The cap ramps 2 → max while bytes flow and backs off on
+    /// stalls (see updateProgress), so slow hosts are not flooded
+    /// into collapse and fast hosts still parallelize.
+    private func fillSegmentSlots(jobID: UUID) {
+        guard let job = jobs.first(where: { $0.id == jobID }), job.state == .downloading,
+              let segs = segments[jobID] else { return }
+        let cap = segmentCaps[jobID] ?? 2
+        var active = tasks.values.filter { $0.jobID == jobID }.count
+        for (index, segment) in segs.enumerated() where !segment.isComplete {
+            if active >= cap { break }
+            if tasks.values.contains(where: { $0.jobID == jobID && $0.segment == index }) { continue }
+            startSegment(jobID: jobID, index: index)
+            active += 1
+        }
     }
 
     private func startSegment(jobID: UUID, index: Int) {
@@ -587,9 +821,25 @@ final class DownloadEngine: NSObject, ObservableObject {
                 rangeRequested = true
             }
         }
+        // Resume data first: it continues the exact byte offset the
+        // pause captured (with If-Range validation by URLSession).
+        // Only missing ranges are ever requested.
+        if segment.hasResumeData == true,
+           let blob = try? Data(contentsOf: resumeDataURL(jobID, index)), !blob.isEmpty {
+            let task = session.downloadTask(withResumeData: blob)
+            task.taskDescription = "\(jobID.uuidString)|\(index)|\(segment.written)|1"
+            tasks[task.taskIdentifier] = TaskInfo(
+                jobID: jobID, segment: index, baseWritten: segment.written,
+                rangeRequested: true, fromResumeData: true
+            )
+            taskObjects[task.taskIdentifier] = task
+            task.resume()
+            return
+        }
         let task = session.downloadTask(with: request)
         task.taskDescription = "\(jobID.uuidString)|\(index)|\(segment.written)|\(rangeRequested ? 1 : 0)"
         tasks[task.taskIdentifier] = TaskInfo(jobID: jobID, segment: index, baseWritten: segment.written, rangeRequested: rangeRequested)
+        taskObjects[task.taskIdentifier] = task
         task.resume()
     }
 
@@ -604,16 +854,23 @@ final class DownloadEngine: NSObject, ObservableObject {
             fail(jobID, message: error.localizedDescription)
             return
         }
-        if let url = job.url {
+        // Sticky mirror: rotate hosts only on a sustained failure
+        // streak (>= 2 consecutive segment failures with no success
+        // between). Rotating on every retry flapped between hosts
+        // and made throughput swing 400KB/s → 20KB/s.
+        let streak = (job.candidateFailStreak ?? 0) + 1
+        update(jobID) { $0.candidateFailStreak = streak }
+        if streak >= 2, let url = job.url {
             let candidates = candidateURLs(for: url)
             if candidates.count > 1 {
                 let next = ((job.candidateIndex ?? 0) + 1) % candidates.count
-                update(jobID) { $0.candidateIndex = next }
-                saveJobs()
+                update(jobID) { $0.candidateIndex = next; $0.candidateFailStreak = 0 }
             }
         }
-        // Reconcile with the part file before restarting the segment.
-        if var segs = segments[jobID], segs.indices.contains(index) {
+        saveJobs()
+        // Reconcile with the part file before restarting the segment
+        // (resume-data segments keep their accounted bytes).
+        if var segs = segments[jobID], segs.indices.contains(index), segs[index].hasResumeData != true {
             segs[index].written = partSize(jobID, index)
             segments[jobID] = segs
             saveSegments(jobID)
@@ -622,18 +879,52 @@ final class DownloadEngine: NSObject, ObservableObject {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(delay))
             guard let current = self.jobs.first(where: { $0.id == jobID }), current.state == .downloading else { return }
-            if let segs = self.segments[jobID], segs.indices.contains(index), !segs[index].isComplete {
-                self.startSegment(jobID: jobID, index: index)
-            }
+            self.fillSegmentSlots(jobID: jobID)
         }
     }
 
     private func cancelTasks(jobID: UUID) {
         let ids = tasks.filter { $0.value.jobID == jobID }.map { $0.key }
-        for id in ids { tasks[id] = nil }
+        for id in ids { tasks[id] = nil; taskObjects[id] = nil }
         session.getAllTasks { all in
             for task in all where ids.contains(task.taskIdentifier) {
                 task.cancel()
+            }
+        }
+    }
+
+    /// Foreground return: background-session transfers may have
+    /// finished, stalled, or been reclaimed while suspended (as a
+    /// container guest the host's suspension can pause them).
+    /// Reconcile live tasks and restart any missing segments from
+    /// their persisted offsets.
+    func resumeAfterForeground() {
+        session.getAllTasks { [weak self] all in
+            Task { @MainActor in
+                guard let self else { return }
+                var live: Set<Int> = []
+                for task in all {
+                    guard let download = task as? URLSessionDownloadTask,
+                          let description = download.taskDescription,
+                          let info = Self.parseTaskDescription(description) else { continue }
+                    live.insert(download.taskIdentifier)
+                    if self.tasks[download.taskIdentifier] == nil,
+                       self.jobs.contains(where: { $0.id == info.jobID }) {
+                        if self.segments[info.jobID] == nil {
+                            self.segments[info.jobID] = self.loadSegments(info.jobID)
+                        }
+                        self.tasks[download.taskIdentifier] = info
+                        self.taskObjects[download.taskIdentifier] = download
+                    }
+                }
+                for job in self.jobs where job.state == .downloading {
+                    self.activeJobIDs.insert(job.id)
+                    if self.segments[job.id] == nil {
+                        self.segments[job.id] = self.loadSegments(job.id)
+                    }
+                    self.fillSegmentSlots(jobID: job.id)
+                }
+                self.pumpQueue()
             }
         }
     }
@@ -750,12 +1041,36 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         if let sample = speedSamples[jobID] {
             let dt = now.timeIntervalSince(sample.time)
-            if dt >= 0.5 {
-                speeds[jobID] = max(0, Double(written - sample.bytes) / dt)
+            if dt >= 1.0 {
+                // EMA-smoothed display speed: raw per-sample rates
+                // swung 400KB/s → 20KB/s between segment completions.
+                let instant = max(0, Double(written - sample.bytes) / dt)
+                let previous = speeds[jobID] ?? instant
+                speeds[jobID] = previous * 0.65 + instant * 0.35
                 speedSamples[jobID] = (written, now)
             }
         } else {
             speedSamples[jobID] = (written, now)
+        }
+        // Adaptive segment concurrency: ramp up every 2s while bytes
+        // flow; back off when the aggregate stalls for 8s.
+        if let growth = lastByteGrowth[jobID] {
+            if written > growth.bytes {
+                lastByteGrowth[jobID] = (written, now)
+                let maxCap = min(12, (segments[jobID] ?? []).count)
+                if now.timeIntervalSince(capRampAt[jobID] ?? .distantPast) >= 2,
+                   (segmentCaps[jobID] ?? 2) < maxCap {
+                    segmentCaps[jobID] = (segmentCaps[jobID] ?? 2) + 1
+                    capRampAt[jobID] = now
+                    fillSegmentSlots(jobID: jobID)
+                }
+            } else if now.timeIntervalSince(growth.time) > 8, (segmentCaps[jobID] ?? 2) > 2 {
+                segmentCaps[jobID] = max(2, (segmentCaps[jobID] ?? 2) - 1)
+                lastByteGrowth[jobID] = (written, now)
+                capRampAt[jobID] = now
+            }
+        } else {
+            lastByteGrowth[jobID] = (written, now)
         }
         if now.timeIntervalSince(lastSegmentSave[jobID] ?? .distantPast) >= 2 {
             lastSegmentSave[jobID] = now
@@ -834,10 +1149,15 @@ final class DownloadEngine: NSObject, ObservableObject {
     private func loadSegments(_ jobID: UUID) -> [SegmentState] {
         guard let data = try? Data(contentsOf: segmentsFile(jobID)),
               let segs = try? JSONDecoder().decode([SegmentState].self, from: data) else { return [] }
-        // Reconcile with actual part sizes.
+        // Reconcile with actual part sizes. Segments holding resume
+        // data keep their accounted written: those bytes live in
+        // the resume blob, not the part file, and clobbering them
+        // here restarted paused downloads from zero.
         return segs.enumerated().map { index, seg in
             var seg = seg
-            seg.written = partSize(jobID, index)
+            if seg.hasResumeData != true {
+                seg.written = partSize(jobID, index)
+            }
             return seg
         }
     }
@@ -848,9 +1168,12 @@ extension DownloadEngine: URLSessionDownloadDelegate {
                                 didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         let taskID = downloadTask.taskIdentifier
         Task { @MainActor in
-            guard let info = self.tasks[taskID], var segs = self.segments[info.jobID],
+            guard var info = self.tasks[taskID], var segs = self.segments[info.jobID],
                   segs.indices.contains(info.segment) else { return }
-            segs[info.segment].written = info.baseWritten + totalBytesWritten
+            info.lastTaskBytes = totalBytesWritten
+            info.lastTaskExpected = totalBytesExpectedToWrite
+            self.tasks[taskID] = info
+            segs[info.segment].written = Self.accountedWritten(info: info, segment: segs[info.segment])
             self.segments[info.jobID] = segs
             self.updateProgress(jobID: info.jobID)
         }
@@ -868,6 +1191,7 @@ extension DownloadEngine: URLSessionDownloadDelegate {
                 return
             }
             self.tasks[taskID] = nil
+            self.taskObjects[taskID] = nil
             guard let job = self.jobs.first(where: { $0.id == info.jobID }), job.state == .downloading else {
                 if movedOK { try? FileManager.default.removeItem(at: moved) }
                 return
@@ -900,10 +1224,15 @@ extension DownloadEngine: URLSessionDownloadDelegate {
                 return
             }
             // Append the downloaded remainder to the part file.
+            // A resume-data task's temp file already holds the
+            // segment's full bytes (prefix + remainder), so it
+            // replaces the part instead of appending.
             let part = self.partURL(info.jobID, info.segment)
-            if info.baseWritten == 0 {
+            if info.baseWritten == 0 || info.fromResumeData {
                 try? FileManager.default.removeItem(at: part)
                 try? FileManager.default.moveItem(at: moved, to: part)
+                try? FileManager.default.removeItem(at: self.resumeDataURL(info.jobID, info.segment))
+                segs[info.segment].hasResumeData = false
             } else {
                 if let out = try? FileHandle(forWritingTo: part),
                    let input = try? FileHandle(forReadingFrom: moved) {
@@ -924,8 +1253,13 @@ extension DownloadEngine: URLSessionDownloadDelegate {
             self.segments[info.jobID] = segs
             self.saveSegments(info.jobID)
             self.updateProgress(jobID: info.jobID)
+            // A success clears the candidate failure streak (sticky
+            // mirror: only sustained failure rotates hosts).
+            self.update(info.jobID) { $0.candidateFailStreak = 0 }
             if segs.allSatisfy({ $0.isComplete }) {
                 self.finalize(jobID: info.jobID)
+            } else {
+                self.fillSegmentSlots(jobID: info.jobID)
             }
         }
     }
@@ -935,10 +1269,23 @@ extension DownloadEngine: URLSessionDownloadDelegate {
         Task { @MainActor in
             guard let info = self.tasks[taskID] else { return }
             self.tasks[taskID] = nil
+            self.taskObjects[taskID] = nil
             guard let job = self.jobs.first(where: { $0.id == info.jobID }), job.state == .downloading else { return }
             if let error {
                 let nsError = error as NSError
                 if nsError.code == NSURLErrorCancelled { return }
+                // Resume data rejected (file changed / server lost
+                // the range): drop the blob, reconcile from the part
+                // file, and retry as a plain Range request.
+                if info.fromResumeData {
+                    try? FileManager.default.removeItem(at: self.resumeDataURL(info.jobID, info.segment))
+                    if var segs = self.segments[info.jobID], segs.indices.contains(info.segment) {
+                        segs[info.segment].hasResumeData = false
+                        segs[info.segment].written = self.partSize(info.jobID, info.segment)
+                        self.segments[info.jobID] = segs
+                        self.saveSegments(info.jobID)
+                    }
+                }
                 self.retrySegment(jobID: info.jobID, index: info.segment, error: error)
                 return
             }

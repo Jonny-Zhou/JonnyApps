@@ -48,6 +48,7 @@ struct SourceBoxApp: App {
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(150))
                             store.refreshInstalled()
+                            downloads.resumeAfterForeground()
                             DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
                         }
                     }

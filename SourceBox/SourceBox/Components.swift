@@ -4,26 +4,40 @@ import UIKit
 
 // MARK: - Icon pipeline (memory + disk cache, downsampled, deduplicated)
 
-/// Shared icon loader. AsyncImage re-downloaded and full-size-decoded every
-/// icon on every list pass; with 20k-app sources that is the scroll killer.
-/// This cache: NSCache in memory, downsampled JPEGs on disk (bounded,
-/// oldest-first trim), one in-flight task per URL+size, GitHub mirror
-/// fallback for github-hosted icons.
+/// Shared icon loader. With 20k-app sources the icon pipeline decides
+/// whether lists show artwork or letter placeholders, so it is built
+/// like a real image cache:
+/// - one canonical 256px entry per URL (no per-display-size re-downloads)
+/// - NSCache in memory; LRU disk cache (access-touched, size-bounded)
+/// - one in-flight task per URL; bounded network concurrency with
+///   visible icons jumping ahead of prefetches
+/// - retry with backoff across candidates (https upgrade, GitHub
+///   mirrors incl. jsDelivr); failures land in a short-TTL negative
+///   cache (45s, 404s 10min) instead of letter-fallback forever
+/// - decode/downsample/encode off the main thread
 final class IconCache: @unchecked Sendable {
     static let shared = IconCache()
 
     private let memory = NSCache<NSString, UIImage>()
     private let lock = NSLock()
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
+    /// key → (failedAt, ttl). Inside the TTL the letter fallback shows
+    /// without hammering the network; after it the next appearance
+    /// retries for real.
+    private var negative: [String: (at: Date, ttl: TimeInterval)] = [:]
+    private var writesSinceTrim = 0
     private let session: URLSession
-    private let diskLimitBytes: Int64 = 150 * 1024 * 1024
+    private let diskLimitBytes: Int64 = 200 * 1024 * 1024
+    private let canonicalPixel = 256
+    private let gate = IconGate(limit: 8)
 
     private init() {
-        memory.countLimit = 600
-        memory.totalCostLimit = 64 * 1024 * 1024
+        memory.countLimit = 800
+        memory.totalCostLimit = 96 * 1024 * 1024
         let config = URLSessionConfiguration.default
-        config.httpMaximumConnectionsPerHost = 6
-        config.timeoutIntervalForRequest = 20
+        config.httpMaximumConnectionsPerHost = 8
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 60
         config.requestCachePolicy = .returnCacheDataElseLoad
         session = URLSession(configuration: config)
         Task.detached(priority: .background) { [weak self] in self?.trimDiskIfNeeded() }
@@ -36,29 +50,75 @@ final class IconCache: @unchecked Sendable {
         return root
     }
 
-    private func cacheKey(url: String, pixelSize: Int) -> String {
+    private func cacheKey(url: String) -> String {
         var hash: UInt64 = 0xcbf29ce484222325
-        for byte in (url + "@" + String(pixelSize)).utf8 {
+        for byte in url.utf8 {
             hash ^= UInt64(byte)
             hash &*= 0x100000001b3
         }
         return String(hash, radix: 16)
     }
 
+    /// Synchronous memory peek so a reused cell shows its icon on the
+    /// first frame instead of flashing the letter fallback.
+    func peek(_ urlString: String) -> UIImage? {
+        memory.object(forKey: cacheKey(url: urlString) as NSString)
+    }
+
     func image(for urlString: String, pointSize: CGFloat) async -> UIImage? {
-        let pixelSize = max(48, Int(pointSize * 3))
-        let key = cacheKey(url: urlString, pixelSize: pixelSize)
+        await image(for: urlString, priority: .visible)
+    }
+
+    func image(for urlString: String, priority: IconGate.Priority) async -> UIImage? {
+        let key = cacheKey(url: urlString)
         if let hit = memory.object(forKey: key as NSString) {
             return hit
         }
-        let task = claimTask(key: key, urlString: urlString, pixelSize: pixelSize)
+        if isNegativeFresh(key) { return nil }
+        let task = claimTask(key: key, urlString: urlString, priority: priority)
         let result = await task.value
         releaseTask(key: key)
         return result
     }
 
+    /// Warms the cache for icons about to scroll into view. Low
+    /// priority: never delays a visible icon, capped queue.
+    func prefetch(_ urlStrings: [String]) {
+        var queued = 0
+        for urlString in urlStrings {
+            if queued >= 240 { break }
+            let key = cacheKey(url: urlString)
+            if memory.object(forKey: key as NSString) != nil { continue }
+            if isNegativeFresh(key) { continue }
+            lock.lock()
+            let busy = inFlight[key] != nil
+            lock.unlock()
+            if busy { continue }
+            queued += 1
+            Task.detached(priority: .background) { [weak self] in
+                _ = await self?.image(for: urlString, priority: .prefetch)
+            }
+        }
+    }
+
+    private func isNegativeFresh(_ key: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let entry = negative[key] else { return false }
+        return Date().timeIntervalSince(entry.at) < entry.ttl
+    }
+
+    private func markNegative(_ key: String, ttl: TimeInterval) {
+        lock.lock()
+        negative[key] = (Date(), ttl)
+        if negative.count > 4000 {
+            negative = negative.filter { Date().timeIntervalSince($0.value.at) < $0.value.ttl }
+        }
+        lock.unlock()
+    }
+
     // NSLock is unavailable from async contexts; claim/release stay sync.
-    private func claimTask(key: String, urlString: String, pixelSize: Int) -> Task<UIImage?, Never> {
+    private func claimTask(key: String, urlString: String, priority: IconGate.Priority) -> Task<UIImage?, Never> {
         lock.lock()
         defer { lock.unlock() }
         if let existing = inFlight[key] {
@@ -66,7 +126,7 @@ final class IconCache: @unchecked Sendable {
         }
         let task = Task<UIImage?, Never> { [weak self] in
             guard let self else { return nil }
-            return await self.load(urlString: urlString, key: key, pixelSize: pixelSize)
+            return await self.load(urlString: urlString, key: key, priority: priority)
         }
         inFlight[key] = task
         return task
@@ -78,34 +138,117 @@ final class IconCache: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func load(urlString: String, key: String, pixelSize: Int) async -> UIImage? {
-        let diskURL = diskRoot.appending(path: key + ".jpg", directoryHint: .notDirectory)
-        if let data = try? Data(contentsOf: diskURL), let image = UIImage(data: data) {
-            memory.setObject(image, forKey: key as NSString, cost: pixelSize * pixelSize * 4)
-            return image
-        }
-        guard let url = URL(string: urlString) else { return nil }
-        for candidate in candidateURLs(for: url) {
-            guard let (data, response) = try? await session.data(from: candidate),
-                  let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-                  let image = downsample(data: data, maxPixel: pixelSize) else { continue }
-            memory.setObject(image, forKey: key as NSString, cost: pixelSize * pixelSize * 4)
-            if let jpeg = image.jpegData(compressionQuality: 0.85) {
-                try? jpeg.write(to: diskURL, options: [.atomic])
+    private func load(urlString: String, key: String, priority: IconGate.Priority) async -> UIImage? {
+        let diskURL = diskRoot.appending(path: key + ".img", directoryHint: .notDirectory)
+        let legacyURL = diskRoot.appending(path: key + ".jpg", directoryHint: .notDirectory)
+        for candidate in [diskURL, legacyURL] {
+            if let data = try? Data(contentsOf: candidate), let image = UIImage(data: data) {
+                memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
+                touchIfStale(candidate)
+                return image
             }
+        }
+        if urlString.hasPrefix("file://"), let fileURL = URL(string: urlString),
+           let data = try? Data(contentsOf: fileURL),
+           let image = downsample(data: data, maxPixel: canonicalPixel) {
+            memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
             return image
         }
+        guard let url = Self.normalizedURL(urlString) else {
+            markNegative(key, ttl: 600)
+            return nil
+        }
+        await gate.acquire(priority)
+        let result = await fetchWithRetry(url: url, key: key, diskURL: diskURL)
+        await gate.release()
+        return result
+    }
+
+    private func fetchWithRetry(url: URL, key: String, diskURL: URL) async -> UIImage? {
+        let candidates = candidateURLs(for: url)
+        var sawNotFound = false
+        for round in 0..<3 {
+            if round > 0 {
+                let backoff = round == 1 ? 0.6 : 2.0
+                try? await Task.sleep(for: .seconds(backoff + Double.random(in: 0...0.4)))
+            }
+            for candidate in candidates {
+                var request = URLRequest(url: candidate)
+                request.timeoutInterval = 15
+                request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+                guard let (data, response) = try? await session.data(for: request),
+                      let http = response as? HTTPURLResponse else { continue }
+                if http.statusCode == 404 || http.statusCode == 410 {
+                    sawNotFound = true
+                    continue
+                }
+                guard (200...299).contains(http.statusCode), !data.isEmpty,
+                      let image = downsample(data: data, maxPixel: canonicalPixel) else { continue }
+                memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
+                persist(image, to: diskURL)
+                return image
+            }
+        }
+        markNegative(key, ttl: sawNotFound ? 600 : 45)
         return nil
+    }
+
+    private func persist(_ image: UIImage, to diskURL: URL) {
+        let hasAlpha = image.cgImage?.alphaInfo == .premultipliedLast
+            || image.cgImage?.alphaInfo == .premultipliedFirst
+            || image.cgImage?.alphaInfo == .last
+            || image.cgImage?.alphaInfo == .first
+        let data = hasAlpha ? image.pngData() : image.jpegData(compressionQuality: 0.85)
+        guard let data else { return }
+        try? data.write(to: diskURL, options: [.atomic])
+        lock.lock()
+        writesSinceTrim += 1
+        let shouldTrim = writesSinceTrim >= 200
+        if shouldTrim { writesSinceTrim = 0 }
+        lock.unlock()
+        if shouldTrim {
+            Task.detached(priority: .background) { [weak self] in self?.trimDiskIfNeeded() }
+        }
+    }
+
+    /// LRU touch: refresh the access stamp at most hourly so trim
+    /// evicts genuinely cold icons, not merely old ones.
+    private func touchIfStale(_ url: URL) {
+        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+        if let date = values?.contentModificationDate, Date().timeIntervalSince(date) < 3600 { return }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+    }
+
+    private static func normalizedURL(_ raw: String) -> URL? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return nil }
+        if text.hasPrefix("//") { text = "https:" + text }
+        if !text.contains("://") { text = "https://" + text }
+        text = text.replacingOccurrences(of: " ", with: "%20")
+        guard let url = URL(string: text), url.host != nil else { return nil }
+        return url
     }
 
     private func candidateURLs(for url: URL) -> [URL] {
         var urls = [url]
+        if url.scheme?.lowercased() == "http",
+           var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            components.scheme = "https"
+            if let upgraded = components.url { urls.append(upgraded) }
+        }
         let host = url.host?.lowercased() ?? ""
-        if host == "raw.githubusercontent.com" || host == "github.com" {
-            for mirror in ["https://gh-proxy.com/", "https://ghfast.top/"] {
-                if let mirrored = URL(string: mirror + url.absoluteString) {
-                    urls.append(mirrored)
-                }
+        if host == "raw.githubusercontent.com" {
+            let parts = url.pathComponents.filter { $0 != "/" }
+            if parts.count >= 4 {
+                let jsDelivr = "https://cdn.jsdelivr.net/gh/\(parts[0])/\(parts[1])@\(parts[2])/\(parts.dropFirst(3).joined(separator: "/"))"
+                if let mirrored = URL(string: jsDelivr) { urls.append(mirrored) }
+            }
+            if let mirrored = URL(string: "https://gh-proxy.com/" + url.absoluteString) {
+                urls.append(mirrored)
+            }
+        } else if host == "github.com" {
+            if let mirrored = URL(string: "https://gh-proxy.com/" + url.absoluteString) {
+                urls.append(mirrored)
             }
         }
         return urls
@@ -151,6 +294,46 @@ final class IconCache: @unchecked Sendable {
     }
 }
 
+/// Bounded-concurrency gate for icon network loads. Visible icons
+/// jump ahead of queued prefetches so scrolling never waits behind
+/// speculative work.
+final class IconGate: @unchecked Sendable {
+    enum Priority { case visible, prefetch }
+
+    private let limit: Int
+    private var running = 0
+    private var waiters: [(priority: Priority, continuation: CheckedContinuation<Void, Never>)] = []
+    private let lock = NSLock()
+
+    init(limit: Int) { self.limit = limit }
+
+    func acquire(_ priority: Priority) async {
+        await withCheckedContinuation { continuation in
+            lock.lock()
+            if running < limit {
+                running += 1
+                lock.unlock()
+                continuation.resume()
+            } else {
+                waiters.append((priority, continuation))
+                lock.unlock()
+            }
+        }
+    }
+
+    func release() async {
+        lock.lock()
+        if let index = waiters.firstIndex(where: { $0.priority == .visible }) ?? waiters.indices.first {
+            let next = waiters.remove(at: index)
+            lock.unlock()
+            next.continuation.resume()
+        } else {
+            running -= 1
+            lock.unlock()
+        }
+    }
+}
+
 /// Icon backed by IconCache with a letter fallback while loading / on failure.
 struct CachedIconView: View {
     var iconURL: String?
@@ -173,9 +356,20 @@ struct CachedIconView: View {
         .frame(width: size, height: size)
         .clipShape(circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
         .task(id: iconURL) {
-            image = nil
-            guard let iconURL else { return }
+            guard let iconURL else { image = nil; return }
+            // First frame from memory when possible (no letter flash on
+            // cell reuse); the full load still runs to fill disk hits.
+            image = IconCache.shared.peek(iconURL)
             image = await IconCache.shared.image(for: iconURL, pointSize: size)
+            // A transient failure (bad network minute) must not pin the
+            // letter fallback: retry in place a couple of times while
+            // the cell stays on screen.
+            for delay in [2.5, 6.0] {
+                if image != nil || Task.isCancelled { return }
+                try? await Task.sleep(for: .seconds(delay))
+                if Task.isCancelled { return }
+                image = await IconCache.shared.image(for: iconURL, pointSize: size)
+            }
         }
     }
 
@@ -217,12 +411,24 @@ struct StatePillButton: View {
     var state: AppInstallState
     var speed: Double = 0
     var action: () -> Void
+    /// Long-press on a download capsule cancels (tap toggles
+    /// pause/resume via `action`).
+    var cancelAction: (() -> Void)? = nil
+
+    private var isTransfer: Bool {
+        switch state {
+        case .downloading, .paused, .queued: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         Button(action: action) {
             Group {
                 if case .downloading(let progress) = state {
                     fillCapsule(progress: progress)
+                } else if case .paused(let progress) = state {
+                    pausedCapsule(progress: progress)
                 } else if case .locked = state {
                     HStack(spacing: 4) {
                         Image(systemName: "lock.fill")
@@ -246,6 +452,38 @@ struct StatePillButton: View {
         }
         .buttonStyle(.plain)
         .disabled(!state.isActionable)
+        .contextMenu {
+            if isTransfer, let cancelAction {
+                Button(role: .destructive) {
+                    cancelAction()
+                } label: {
+                    Label("取消下载", systemImage: "xmark.circle")
+                }
+            }
+        }
+    }
+
+    /// Paused capsule: same fill, frozen, with a resume affordance.
+    private func pausedCapsule(progress: Double) -> some View {
+        let clamped = min(max(progress, 0), 1)
+        return ZStack {
+            Capsule().fill(Color.gray.opacity(0.16))
+            GeometryReader { geo in
+                Capsule()
+                    .fill(Color.gray.opacity(0.55))
+                    .frame(width: max(10, geo.size.width * clamped))
+            }
+            .clipShape(Capsule())
+            HStack(spacing: 3) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 9, weight: .bold))
+                Text("\(Int(clamped * 100))%")
+                    .font(.system(size: 12, weight: .bold))
+            }
+            .foregroundStyle(Color.primary.opacity(0.75))
+            .lineLimit(1)
+        }
+        .frame(width: 76, height: 30)
     }
 
     /// Download capsule with a liquid fill rising left→right with progress.
@@ -524,13 +762,17 @@ struct UnlockSheet: View {
     private func fetchUDIDFromHost() {
         fetchingUDID = true
         Task {
-            let udid = await ContainerBridge.shared.requestHostDeviceUDID()
+            let result = await ContainerBridge.shared.requestHostDeviceUDID()
             fetchingUDID = false
-            if let udid {
+            switch result {
+            case .found(let udid):
                 udidText = udid
                 statusText = "已自动获取 UDID"
                 statusIsError = false
-            } else {
+            case .hostTooOld(let version):
+                statusText = "请先更新 zContainer 到 2.0.0.9（当前 \(version ?? "旧版本")），更新后即可自动获取 UDID"
+                statusIsError = true
+            case .unavailable:
                 statusText = "未获取到 UDID，请确认 zContainer 已配对，或手动填写"
                 statusIsError = true
             }

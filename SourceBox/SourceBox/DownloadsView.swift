@@ -3,6 +3,9 @@ import SwiftUI
 struct DownloadsView: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    /// Dock re-tap counter: scrolls this page to top (no nav stack
+    /// to pop on this tab).
+    var retapCount: Int = 0
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @AppStorage("sourcebox.clipboardPromptedChange") private var clipboardPromptedChange: Int = -1
@@ -30,6 +33,7 @@ struct DownloadsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    TabTopAnchor()
                     HStack {
                         Text("下载")
                             .font(.system(size: 38, weight: .bold))
@@ -112,6 +116,7 @@ struct DownloadsView: View {
                 .padding(.bottom, 110)
             }
             .navigationBarHidden(true)
+            .tabRetapScroll(retapCount: retapCount)
             .sheet(item: $shareJob) { job in
                 ShareSheet(items: [downloads.finalFileURL(job)])
             }
@@ -233,9 +238,14 @@ struct DownloadsView: View {
         }
     }
 
+    private func jobIcon(_ job: DownloadJob, size: CGFloat = 52) -> some View {
+        AppIconView(iconURL: job.iconURL, name: job.appName, tint: nil, size: size, cornerRadius: size * 0.24)
+    }
+
     private func activeCell(_ job: DownloadJob) -> some View {
         let progress = downloads.progress[job.id] ?? 0
         return VStack(spacing: 8) {
+            jobIcon(job)
             Text(job.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
@@ -253,6 +263,7 @@ struct DownloadsView: View {
 
     private func failedCell(_ job: DownloadJob) -> some View {
         VStack(spacing: 8) {
+            jobIcon(job)
             Text(job.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
@@ -273,6 +284,7 @@ struct DownloadsView: View {
 
     private func completedCell(_ job: DownloadJob) -> some View {
         VStack(spacing: 8) {
+            jobIcon(job)
             Text(job.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1)
@@ -313,6 +325,7 @@ struct DownloadsView: View {
         let written = downloads.downloadedBytes(job)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
+                jobIcon(job, size: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(job.appName)
                         .font(.system(size: 16, weight: .semibold))
@@ -341,7 +354,8 @@ struct DownloadsView: View {
 
     private func failedRow(_ job: DownloadJob) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 12) {
+                jobIcon(job, size: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(job.appName)
                         .font(.system(size: 16, weight: .semibold))
@@ -368,6 +382,7 @@ struct DownloadsView: View {
     private func completedRow(_ job: DownloadJob) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
+                jobIcon(job, size: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(job.appName)
                         .font(.system(size: 16, weight: .semibold))

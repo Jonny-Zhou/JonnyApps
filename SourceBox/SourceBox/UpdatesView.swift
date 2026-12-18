@@ -3,6 +3,9 @@ import SwiftUI
 struct UpdatesView: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
+    /// Dock re-tap counter: scrolls this page to top (no nav stack
+    /// to pop on this tab).
+    var retapCount: Int = 0
     @AppStorage("sourcebox.layoutMode") private var layoutRaw: String = CatalogLayout.banner.rawValue
     @State private var showUpToDate = false
 
@@ -12,6 +15,7 @@ struct UpdatesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    TabTopAnchor()
                     HStack {
                         Text("更新")
                             .font(.system(size: 38, weight: .bold))
@@ -88,6 +92,7 @@ struct UpdatesView: View {
             .refreshable {
                 await store.refreshAll(force: true)
             }
+            .tabRetapScroll(retapCount: retapCount)
         }
     }
 

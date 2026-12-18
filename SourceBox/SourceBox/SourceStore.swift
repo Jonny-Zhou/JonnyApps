@@ -1,14 +1,31 @@
 import Foundation
+import UserNotifications
 
 /// Download-task wrapper reporting progress; used for source fetches so
 /// multi-MB store payloads transfer in bulk with a visible progress value.
+/// Each download owns its session (delegate = self) so completion handling
+/// is exact: a 304 or other body-less success finishes through
+/// didCompleteWithError(nil) without didFinishDownloadingTo on some iOS
+/// versions, and must still resume — with an empty file — instead of
+/// hanging until the refresh deadline.
 private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
     private var onProgress: ((Double) -> Void)?
     private var lastPublished = -1.0
+    private var task: URLSessionDownloadTask?
+    private var session: URLSession?
+    private let lock = NSLock()
 
-    func download(request: URLRequest, session: URLSession, onProgress: @escaping (Double) -> Void) async throws -> (URL, URLResponse) {
+    func download(request: URLRequest, onProgress: @escaping (Double) -> Void) async throws -> (URL, URLResponse) {
         self.onProgress = onProgress
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 90
+        config.timeoutIntervalForResource = 600
+        config.httpMaximumConnectionsPerHost = 4
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.urlCache = nil
+        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        self.session = session
         // Cancellation must reach the URLSession task, otherwise a refresh
         // timeout cannot actually stop a stalled transfer.
         return try await withTaskCancellationHandler {
@@ -16,7 +33,6 @@ private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unc
                 self.continuation = continuation
                 let task = session.downloadTask(with: request)
                 self.task = task
-                task.delegate = self
                 task.resume()
             }
         } onCancel: {
@@ -24,7 +40,18 @@ private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unc
         }
     }
 
-    private var task: URLSessionDownloadTask?
+    /// Resumes exactly once and tears the session down.
+    private func finish(_ result: Result<(URL, URLResponse), Error>) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        guard let pending else { return }
+        session?.finishTasksAndInvalidate()
+        session = nil
+        task = nil
+        pending.resume(with: result)
+    }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
@@ -42,20 +69,33 @@ private final class SourceDownloader: NSObject, URLSessionDownloadDelegate, @unc
         do {
             try FileManager.default.moveItem(at: location, to: moved)
             if let response = downloadTask.response {
-                continuation?.resume(returning: (moved, response))
+                finish(.success((moved, response)))
             } else {
-                continuation?.resume(throwing: URLError(.badServerResponse))
+                finish(.failure(URLError(.badServerResponse)))
             }
         } catch {
-            continuation?.resume(throwing: error)
+            finish(.failure(error))
         }
-        continuation = nil
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error {
-            continuation?.resume(throwing: error)
-            continuation = nil
+            finish(.failure(error))
+            return
+        }
+        // Body-less success (304 Not Modified, 204): no file was delivered.
+        // Hand back an empty file with the response so the caller can act
+        // on the status code instead of hanging.
+        guard let response = task.response else {
+            finish(.failure(URLError(.badServerResponse)))
+            return
+        }
+        let empty = FileManager.default.temporaryDirectory.appending(path: "sourcebox-fetch-\(UUID().uuidString).json")
+        do {
+            try Data().write(to: empty)
+            finish(.success((empty, response)))
+        } catch {
+            finish(.failure(error))
         }
     }
 }
@@ -194,7 +234,12 @@ enum StateFiles {
 /// installed-app state, and dispatch records.
 @MainActor
 final class SourceStore: ObservableObject {
-    @Published private(set) var records: [SourceRecord] = [] { didSet { catalogDirty = true } }
+    /// Records mutations alone don't dirty the catalog: refresh bookkeeping
+    /// (lastError/lastFetchedAt/etag writes during a refresh storm) used to
+    /// trigger back-to-back full rebuilds. Structural changes (add, delete,
+    /// enable, reorder, edit) call markCatalogDirty() explicitly; payload
+    /// changes dirty via payloads.didSet.
+    @Published private(set) var records: [SourceRecord] = []
     @Published private(set) var payloads: [UUID: AltSource] = [:] { didSet { catalogDirty = true } }
     @Published private(set) var refreshing: Set<UUID> = []
     /// Download progress (0...1) per refreshing source; nil when unknown.
@@ -204,9 +249,27 @@ final class SourceStore: ObservableObject {
     /// before payloads finish loading or if a payload cache is damaged.
     @Published private(set) var metadata: [UUID: SourceMetadata] = [:]
     private var refreshStartedAt: [UUID: Date] = [:]
+    /// Last sign of life per refreshing source (attempt start or
+    /// download progress). Deadlines are progress-aware: a slow but
+    /// moving refresh is never cancelled by the clock alone.
+    private var refreshProgressAt: [UUID: Date] = [:]
     private var watchdogTask: Task<Void, Never>?
     private var cacheLoadTask: Task<Void, Never>?
-    @Published private(set) var installed: [String: InstalledApp] = [:] { didSet { catalogDirty = true } }
+    /// In-flight refresh per source. refreshSource joins the existing
+    /// task instead of returning instantly, so pull-to-refresh waits for
+    /// the real refresh (and its visible completion) even when an
+    /// automatic refresh is already running. The task is unstructured:
+    /// a view disappearing cancels the waiter, never the refresh.
+    private var refreshTasks: [UUID: Task<Void, Never>] = [:]
+    /// When each source last finished a successful refresh (drives the
+    /// card's transient 已更新 state).
+    @Published private(set) var refreshFinishedAt: [UUID: Date] = [:]
+    /// True once the initial disk-cache load has landed; detail pages
+    /// show a loading state (not "no data") until then.
+    @Published private(set) var cacheLoaded = false
+    @Published private(set) var installed: [String: InstalledApp] = [:] {
+        didSet { if installed != oldValue { catalogDirty = true } }
+    }
     @Published var globalError: String?
     /// Device UDID used for UDID self-sign stores (persisted).
     @Published var deviceUDID: String = "" {
@@ -243,9 +306,36 @@ final class SourceStore: ObservableObject {
     /// True while an off-main rebuild is in flight (subtle progress only).
     @Published private(set) var catalogUpdating = false
 
-    struct SourceEntryPair: Sendable {
+    struct SourceEntryPair: Sendable, Codable {
         var defaultOrder: [CatalogApp]
         var newest: [CatalogApp]
+    }
+
+    /// One source's built (junk-judged) entries, cached across
+    /// rebuilds: a refresh of one source no longer re-judges 22k
+    /// entries from the other four.
+    struct BuiltSource: Sendable, Codable {
+        var stamp: String
+        var entries: [CatalogApp]
+        var hidden: Int
+        var stats: UnlockStats
+    }
+
+    private var builtCache: [UUID: BuiltSource] = [:]
+
+    /// On-disk merged-catalog snapshot: 软件 renders this instantly on
+    /// launch while payloads parse and the incremental rebuild runs.
+    private struct PersistedCatalog: Codable {
+        var version: Int
+        var catalog: [CatalogApp]
+        var sourcePairs: [UUID: SourceEntryPair]
+        var filteredCounts: [UUID: Int]
+        var unlockStats: [UUID: UnlockStats]
+        var builtCache: [UUID: BuiltSource]
+    }
+
+    private var catalogSnapshotURL: URL {
+        cacheRoot.appending(path: "catalog-snapshot.json", directoryHint: .notDirectory)
     }
 
     /// Update-ignore state: whole apps (by group key) and single versions.
@@ -266,11 +356,31 @@ final class SourceStore: ObservableObject {
     private let showFilteredKey = "sourcebox.showFiltered.v1"
     /// Per-source hidden-entry counts from the last catalog rebuild.
     private var cachedFilteredCounts: [UUID: Int] = [:]
+    /// Per-source unlock accounting from the last catalog rebuild.
+    private var cachedUnlockStats: [UUID: UnlockStats] = [:]
+    /// Detail-page fallback entries, keyed by a payload stamp so the
+    /// synchronous build runs once per payload, not per render.
+    private var fallbackEntryCache: [UUID: (stamp: String, pair: SourceEntryPair)] = [:]
 
     /// Hidden junk entries in a source (0 before the first rebuild lands).
     func filteredCount(for record: SourceRecord) -> Int {
         scheduleRebuildIfNeeded()
         return cachedFilteredCounts[record.id] ?? 0
+    }
+
+    /// Unlock accounting for a source: rebuild-published stats when
+    /// available, else a payload-direct estimate (junk-filtered basis).
+    func unlockStats(for record: SourceRecord) -> UnlockStats {
+        scheduleRebuildIfNeeded()
+        if let stats = cachedUnlockStats[record.id] { return stats }
+        guard let source = payloads[record.id] else { return UnlockStats(downloadable: 0, locked: 0) }
+        var downloadable = 0
+        var locked = 0
+        for app in source.apps where JunkFilter.reason(for: app) == nil {
+            if app.latest?.isDownloadable == true { downloadable += 1 }
+            if app.locked { locked += 1 }
+        }
+        return UnlockStats(downloadable: downloadable, locked: locked)
     }
 
     init() {
@@ -316,9 +426,44 @@ final class SourceStore: ObservableObject {
         return sort == .newest ? pair.newest : pair.defaultOrder
     }
 
+    /// Per-source entries for the detail page: the precomputed pair when
+    /// the rebuild has landed, otherwise built synchronously from the
+    /// cached payload so the page renders its apps immediately — a
+    /// failed or pending refresh must never blank a cached source.
+    func sourceEntriesOrFallback(_ sourceID: UUID, sort: CatalogSort) -> [CatalogApp] {
+        scheduleRebuildIfNeeded()
+        if let pair = cachedSourceEntries[sourceID] {
+            return sort == .newest ? pair.newest : pair.defaultOrder
+        }
+        guard let record = records.first(where: { $0.id == sourceID }),
+              let source = payloads[sourceID] else { return [] }
+        let stamp = "\(source.apps.count)|\(record.lastFetchedAt?.timeIntervalSince1970 ?? 0)|\(showFilteredEntries)"
+        if let cached = fallbackEntryCache[sourceID], cached.stamp == stamp {
+            return sort == .newest ? cached.pair.newest : cached.pair.defaultOrder
+        }
+        let built = Self.buildSourceEntries(
+            record: record, source: source, showFiltered: showFilteredEntries
+        )
+        let grouped = Self.dedupedByID(Self.groupedWithinSource(built.entries))
+        let pair = SourceEntryPair(
+            defaultOrder: grouped,
+            newest: Self.dedupedByID(CatalogSort.newest.sorted(grouped))
+        )
+        fallbackEntryCache[sourceID] = (stamp, pair)
+        return sort == .newest ? pair.newest : pair.defaultOrder
+    }
+
     var updates: [CatalogApp] {
         scheduleRebuildIfNeeded()
         return cachedUpdates
+    }
+
+    /// The one update count every badge shows (Dock, ZC desktop icon,
+    /// standalone app icon): updates only — ignored and skipped apps
+    /// already sit in `ignoredUpdates`, and junk-labeled entries never
+    /// count even when the user opted to show filtered entries.
+    var badgeUpdateCount: Int {
+        cachedUpdates.filter { $0.junkReason == nil }.count
     }
 
     var upToDate: [CatalogApp] {
@@ -365,6 +510,14 @@ final class SourceStore: ObservableObject {
     /// swap in atomically with a generation bump.
     private var rebuildScheduled = false
 
+    /// Marks the catalog stale after a structural records change
+    /// (add/delete/enable/reorder/edit). Refresh bookkeeping writes
+    /// deliberately skip this.
+    func markCatalogDirty() {
+        catalogDirty = true
+        scheduleRebuildIfNeeded()
+    }
+
     private func scheduleRebuildIfNeeded() {
         // Called from view bodies via the catalog accessors: only flip a
         // plain flag synchronously; published state changes happen in the
@@ -391,12 +544,11 @@ final class SourceStore: ObservableObject {
             installed: installed,
             ignoredAppKeys: ignoredAppKeys,
             skippedVersions: skippedVersions,
-            showFiltered: showFilteredEntries
+            showFiltered: showFilteredEntries,
+            builtCache: builtCache
         )
         rebuildTask = Task { @MainActor in
-            let result = await Task.detached(priority: .userInitiated) {
-                Self.computeCatalog(snapshot)
-            }.value
+            let result = await Self.computeCatalog(snapshot)
             rebuildTask = nil
             rebuildScheduled = false
             catalogUpdating = false
@@ -411,7 +563,11 @@ final class SourceStore: ObservableObject {
             cachedIgnored = result.ignored
             cachedSourceEntries = result.sourceEntries
             cachedFilteredCounts = result.filteredCounts
+            cachedUnlockStats = result.unlockStats
+            builtCache = result.builtCache
             catalogGeneration += 1
+            persistCatalogSnapshot()
+            IconBadgeSync.sync(count: badgeUpdateCount)
             if catalogDirty { scheduleRebuildIfNeeded() }
         }
     }
@@ -423,6 +579,99 @@ final class SourceStore: ObservableObject {
         var ignoredAppKeys: Set<String>
         var skippedVersions: [String: String]
         var showFiltered: Bool
+        var builtCache: [UUID: BuiltSource]
+    }
+
+    /// Fingerprint of everything one source's built entries depend
+    /// on. Payloads only change via refresh (which stamps
+    /// lastFetchedAt), so an unchanged stamp means the cached build
+    /// is still exact.
+    private nonisolated static func builtStamp(record: SourceRecord, source: AltSource, showFiltered: Bool) -> String {
+        "\(record.lastFetchedAt?.timeIntervalSince1970 ?? 0)|\(source.apps.count)|\(showFiltered)|\(source.name)|\(source.apps.first?.name ?? "")|\(source.apps.last?.name ?? "")"
+    }
+
+    /// Persists the merged catalog off-main so the next launch
+    /// renders 软件 from disk in well under a second.
+    private func persistCatalogSnapshot() {
+        let snapshot = PersistedCatalog(
+            version: 1,
+            catalog: cachedCatalog,
+            sourcePairs: cachedSourceEntries,
+            filteredCounts: cachedFilteredCounts,
+            unlockStats: cachedUnlockStats,
+            builtCache: builtCache
+        )
+        let url = catalogSnapshotURL
+        Task.detached(priority: .background) {
+            guard let data = try? JSONEncoder().encode(snapshot) else { return }
+            try? data.write(to: url, options: [.atomic])
+        }
+    }
+
+    /// Loads the persisted catalog (called first in the cache-load
+    /// task, before payload parsing): the list renders immediately,
+    /// then the incremental rebuild swaps in fresh data.
+    private func loadPersistedCatalog() async {
+        let url = catalogSnapshotURL
+        let loaded = await Task.detached(priority: .userInitiated) { () -> PersistedCatalog? in
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(PersistedCatalog.self, from: data)
+        }.value
+        guard let loaded, loaded.version == 1, !loaded.catalog.isEmpty else { return }
+        cachedCatalog = loaded.catalog
+        cachedCatalogNewest = CatalogSort.newest.sorted(loaded.catalog)
+        cachedSourceEntries = loaded.sourcePairs
+        cachedFilteredCounts = loaded.filteredCounts
+        cachedUnlockStats = loaded.unlockStats
+        builtCache = loaded.builtCache
+        let classified = Self.classifyUpdates(
+            catalog: loaded.catalog, installed: installed,
+            ignoredAppKeys: ignoredAppKeys, skippedVersions: skippedVersions
+        )
+        cachedUpdates = classified.updates
+        cachedUpToDate = classified.upToDate
+        cachedIgnored = classified.ignored
+        catalogGeneration += 1
+        catalogDirty = true
+    }
+
+    private nonisolated static func classifyUpdates(
+        catalog: [CatalogApp], installed: [String: InstalledApp],
+        ignoredAppKeys: Set<String>, skippedVersions: [String: String]
+    ) -> (updates: [CatalogApp], upToDate: [CatalogApp], ignored: [CatalogApp]) {
+        var upd: [CatalogApp] = []
+        var fresh: [CatalogApp] = []
+        var ignored: [CatalogApp] = []
+        for entry in catalog {
+            guard let installedApp = entry.groupMembers.compactMap({ installed[$0.app.bundleIdentifier] }).first,
+                  let installedVersion = installedApp.version else { continue }
+            if ignoredAppKeys.contains(entry.groupKey) {
+                ignored.append(entry)
+                continue
+            }
+            guard let best = entry.bestDownloadableVersion else {
+                fresh.append(entry)
+                continue
+            }
+            if VersionCompare.isNewer(version: best.version, build: best.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
+                if skippedVersions[entry.groupKey] == best.version {
+                    ignored.append(entry)
+                } else {
+                    upd.append(entry)
+                }
+            } else {
+                fresh.append(entry)
+            }
+        }
+        return (upd, fresh, ignored)
+    }
+
+    /// Per-source unlock accounting on the same basis as the card count
+    /// (raw apps minus junk-filtered): downloadable + locked + filtered
+    /// reconciles with the source total everywhere it is shown.
+    struct UnlockStats: Sendable, Codable {
+        var downloadable: Int
+        var locked: Int
     }
 
     private struct CatalogResult: Sendable {
@@ -433,73 +682,80 @@ final class SourceStore: ObservableObject {
         var ignored: [CatalogApp]
         var sourceEntries: [UUID: SourceEntryPair]
         var filteredCounts: [UUID: Int]
+        var unlockStats: [UUID: UnlockStats]
+        var builtCache: [UUID: BuiltSource]
     }
 
-    /// Pure catalog computation (runs off the main thread): cross-source
-    /// grouping, both sort orders, per-source grouped lists, update
-    /// classification. All outputs are deduped by row ID so SwiftUI lists
-    /// never see duplicate identities.
-    private nonisolated static func computeCatalog(_ snapshot: CatalogSnapshot) -> CatalogResult {
-        // Flatten every enabled source's apps in the user's source order,
-        // judging junk per entry (ads, placeholders, dead listings,
-        // duplicate spam), then group the same app across sources into
-        // one entry (bundle ID when present; UDID-store apps by cleaned
-        // name + major version, joining a bundle-ID group when name and
-        // version line match). Hidden entries stay out unless the user
-        // opted to show filtered entries.
+    /// Catalog computation (off the main thread): per-source builds
+    /// run in parallel and only for sources whose payload stamp
+    /// changed; the merge/group/sort pass then runs over precomputed
+    /// keys. All outputs are deduped by row ID so SwiftUI lists never
+    /// see duplicate identities.
+    private nonisolated static func computeCatalog(_ snapshot: CatalogSnapshot) async -> CatalogResult {
+        // Resolve each enabled source's built entries: cache hit when
+        // the stamp matches, parallel rebuild otherwise.
+        var builtBySource: [UUID: BuiltSource] = [:]
+        var misses: [(record: SourceRecord, source: AltSource, stamp: String)] = []
+        for record in snapshot.records where record.enabled {
+            guard let source = snapshot.payloads[record.id] else { continue }
+            let stamp = builtStamp(record: record, source: source, showFiltered: snapshot.showFiltered)
+            if let cached = snapshot.builtCache[record.id], cached.stamp == stamp {
+                builtBySource[record.id] = cached
+            } else {
+                misses.append((record, source, stamp))
+            }
+        }
+        if !misses.isEmpty {
+            let showFiltered = snapshot.showFiltered
+            let rebuilt = await withTaskGroup(of: (UUID, BuiltSource).self) { group in
+                for miss in misses {
+                    group.addTask {
+                        let built = buildSourceEntries(record: miss.record, source: miss.source, showFiltered: showFiltered)
+                        return (miss.record.id, BuiltSource(stamp: miss.stamp, entries: built.entries, hidden: built.hidden, stats: built.stats))
+                    }
+                }
+                var out: [(UUID, BuiltSource)] = []
+                for await pair in group { out.append(pair) }
+                return out
+            }
+            for (id, built) in rebuilt { builtBySource[id] = built }
+        }
+        // Flatten in the user's source order, stamping rank + global
+        // flat index onto copies (cached builds stay rank-free).
         var entries: [CatalogApp] = []
         var perSource: [UUID: [CatalogApp]] = [:]
         var filteredCounts: [UUID: Int] = [:]
+        var unlockStats: [UUID: UnlockStats] = [:]
         var rank = 0
         for record in snapshot.records where record.enabled {
             defer { rank += 1 }
-            guard let source = snapshot.payloads[record.id] else { continue }
-            var sourceEntries: [CatalogApp] = []
-            var hidden = 0
-            var exactSeen: Set<String> = []
-            var nameVersionCounts: [String: Int] = [:]
-            for app in source.apps {
-                var reason = JunkFilter.reason(for: app)
-                if reason == nil, let latest = app.latest {
-                    // Duplicate spam: identical listings repeated, or the
-                    // same name+version flooded past three copies.
-                    let exactKey = CatalogApp.normalizedName(app.name) + "|" + latest.version
-                        + "|" + String(latest.size ?? -1) + "|" + (app.iconURL ?? "")
-                    let floodKey = CatalogApp.normalizedName(app.name) + "|" + latest.version
-                    nameVersionCounts[floodKey, default: 0] += 1
-                    if !exactSeen.insert(exactKey).inserted || (nameVersionCounts[floodKey] ?? 0) > 3 {
-                        reason = .duplicateSpam
-                    }
-                }
-                if reason != nil { hidden += 1 }
-                guard app.latest != nil else { continue }
-                var entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
-                entry.sourceRank = rank
-                entry.flatIndex = entries.count
-                entry.junkReason = reason?.label
-                if reason == nil || snapshot.showFiltered {
-                    entries.append(entry)
-                    sourceEntries.append(entry)
-                }
+            guard let built = builtBySource[record.id] else { continue }
+            let base = entries.count
+            let stamped = built.entries.map { entry -> CatalogApp in
+                var copy = entry
+                copy.sourceRank = rank
+                copy.flatIndex = base + entry.flatIndex
+                return copy
             }
-            filteredCounts[record.id] = hidden
-            perSource[record.id] = sourceEntries
+            entries.append(contentsOf: stamped)
+            filteredCounts[record.id] = built.hidden
+            unlockStats[record.id] = built.stats
+            perSource[record.id] = stamped
         }
         var groups: [String: [CatalogApp]] = [:]
         var bidGroupByName: [String: String] = [:]
         for entry in entries where !entry.app.isStoreApp {
             let key = "bid:" + entry.app.bundleIdentifier
             groups[key, default: []].append(entry)
-            bidGroupByName[CatalogApp.normalizedName(entry.app.name)] = key
+            bidGroupByName[entry.nameKey] = key
         }
         for entry in entries where entry.app.isStoreApp {
-            let nameKey = CatalogApp.normalizedName(entry.app.name)
-            if let bidKey = bidGroupByName[nameKey],
+            if let bidKey = bidGroupByName[entry.nameKey],
                let representative = groups[bidKey]?.first,
                CatalogApp.versionsSimilar(entry.latest?.version, representative.latest?.version) {
                 groups[bidKey, default: []].append(entry)
             } else {
-                let key = "name:" + nameKey + "|" + CatalogApp.majorVersion(entry.latest?.version)
+                let key = "name:" + entry.nameKey + "|" + CatalogApp.majorVersion(entry.latest?.version)
                 groups[key, default: []].append(entry)
             }
         }
@@ -514,7 +770,7 @@ final class SourceStore: ObservableObject {
                 .filter { $0.id != primary.id }
                 .sorted {
                     if $0.sourceRank != $1.sourceRank { return $0.sourceRank < $1.sourceRank }
-                    let byVersion = VersionCompare.compare($0.latest?.version ?? "", $1.latest?.version ?? "")
+                    let byVersion = VersionCompare.compareKeys($0, $1)
                     if byVersion != .orderedSame { return byVersion == .orderedDescending }
                     return $0.flatIndex < $1.flatIndex
                 }
@@ -525,35 +781,14 @@ final class SourceStore: ObservableObject {
         let catalog = dedupedByID(primaries.sorted {
             if $0.sourceRank != $1.sourceRank { return $0.sourceRank < $1.sourceRank }
             if $0.flatIndex != $1.flatIndex { return $0.flatIndex < $1.flatIndex }
-            let byName = $0.app.name.localizedCompare($1.app.name)
-            if byName != .orderedSame { return byName == .orderedAscending }
+            if $0.nameKey != $1.nameKey { return $0.nameKey < $1.nameKey }
             return $0.id < $1.id
         })
         let catalogNewest = dedupedByID(CatalogSort.newest.sorted(catalog))
-        var upd: [CatalogApp] = []
-        var fresh: [CatalogApp] = []
-        var ignored: [CatalogApp] = []
-        for entry in catalog {
-            guard let installedApp = entry.groupMembers.compactMap({ snapshot.installed[$0.app.bundleIdentifier] }).first,
-                  let installedVersion = installedApp.version else { continue }
-            if snapshot.ignoredAppKeys.contains(entry.groupKey) {
-                ignored.append(entry)
-                continue
-            }
-            guard let best = entry.bestDownloadableVersion else {
-                fresh.append(entry)
-                continue
-            }
-            if VersionCompare.isNewer(version: best.version, build: best.buildVersion, than: installedVersion, installedBuild: installedApp.build) {
-                if snapshot.skippedVersions[entry.groupKey] == best.version {
-                    ignored.append(entry)
-                } else {
-                    upd.append(entry)
-                }
-            } else {
-                fresh.append(entry)
-            }
-        }
+        let classified = classifyUpdates(
+            catalog: catalog, installed: snapshot.installed,
+            ignoredAppKeys: snapshot.ignoredAppKeys, skippedVersions: snapshot.skippedVersions
+        )
         var sourcePairs: [UUID: SourceEntryPair] = [:]
         for (sourceID, sourceEntries) in perSource {
             let grouped = dedupedByID(groupedWithinSource(sourceEntries))
@@ -565,12 +800,60 @@ final class SourceStore: ObservableObject {
         return CatalogResult(
             catalog: catalog,
             catalogNewest: catalogNewest,
-            updates: upd,
-            upToDate: fresh,
-            ignored: ignored,
+            updates: classified.updates,
+            upToDate: classified.upToDate,
+            ignored: classified.ignored,
             sourceEntries: sourcePairs,
-            filteredCounts: filteredCounts
+            filteredCounts: filteredCounts,
+            unlockStats: unlockStats,
+            builtCache: builtBySource
         )
+    }
+
+    /// Builds one source's catalog entries (junk judging incl. duplicate
+    /// spam, unlock accounting on the non-junk basis). Shared by the full
+    /// catalog compute and the detail page's immediate fallback render.
+    private nonisolated static func buildSourceEntries(
+        record: SourceRecord, source: AltSource, showFiltered: Bool
+    ) -> (entries: [CatalogApp], hidden: Int, stats: UnlockStats) {
+        var built: [CatalogApp] = []
+        built.reserveCapacity(source.apps.count)
+        var hidden = 0
+        var downloadable = 0
+        var locked = 0
+        var exactSeen: Set<String> = []
+        var nameVersionCounts: [String: Int] = [:]
+        for app in source.apps {
+            var reason = JunkFilter.reason(for: app)
+            if reason == nil, let latest = app.latest {
+                // Duplicate spam: identical listings repeated, or the
+                // same name+version flooded past three copies.
+                let nameKey = CatalogApp.normalizedName(app.name)
+                let exactKey = nameKey + "|" + latest.version
+                    + "|" + String(latest.size ?? -1) + "|" + (app.iconURL ?? "")
+                let floodKey = nameKey + "|" + latest.version
+                nameVersionCounts[floodKey, default: 0] += 1
+                if !exactSeen.insert(exactKey).inserted || (nameVersionCounts[floodKey] ?? 0) > 3 {
+                    reason = .duplicateSpam
+                }
+            }
+            if reason != nil {
+                hidden += 1
+            } else {
+                if app.latest?.isDownloadable == true { downloadable += 1 }
+                if app.locked { locked += 1 }
+            }
+            guard app.latest != nil else { continue }
+            var entry = CatalogApp(app: app, sourceID: record.id, sourceName: source.name, sourceTint: source.tintColor)
+            // Local index within this source; the merge pass stamps
+            // rank + global flat index onto copies.
+            entry.flatIndex = built.count
+            entry.junkReason = reason?.label
+            if reason == nil || showFiltered {
+                built.append(entry)
+            }
+        }
+        return (built, hidden, UnlockStats(downloadable: downloadable, locked: locked))
     }
 
     private nonisolated static func primaryEntry(_ members: [CatalogApp]) -> CatalogApp? {
@@ -578,7 +861,7 @@ final class SourceStore: ObservableObject {
             let sa = CatalogApp.entryScore(a), sb = CatalogApp.entryScore(b)
             if sa.0 != sb.0 { return sa.0 < sb.0 }
             if sa.1 != sb.1 { return sa.1 < sb.1 }
-            let byVersion = VersionCompare.compare(sa.2, sb.2)
+            let byVersion = VersionCompare.compareKeys(a, b)
             if byVersion != .orderedSame { return byVersion == .orderedAscending }
             // Equal scores: the earlier source in the user's order wins.
             if a.sourceRank != b.sourceRank { return a.sourceRank > b.sourceRank }
@@ -593,7 +876,7 @@ final class SourceStore: ObservableObject {
         var order: [String] = []
         for entry in entries {
             let key = entry.app.isStoreApp
-                ? "name:" + CatalogApp.normalizedName(entry.app.name) + "|" + CatalogApp.majorVersion(entry.latest?.version)
+                ? "name:" + entry.nameKey + "|" + CatalogApp.majorVersion(entry.latest?.version)
                 : "bid:" + entry.app.bundleIdentifier
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(entry)
@@ -620,7 +903,8 @@ final class SourceStore: ObservableObject {
                let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version) {
                 switch job.state {
                 case .downloading: return .downloading(progress: downloads.progress[job.id] ?? 0)
-                case .queued, .paused: return .queued
+                case .paused: return .paused(progress: downloads.progress[job.id] ?? 0)
+                case .queued: return .queued
                 default: break
                 }
             }
@@ -690,6 +974,7 @@ final class SourceStore: ObservableObject {
         )
         records.append(record)
         saveRecords()
+        markCatalogDirty()
         if refresh {
             Task { await refreshSource(record.id, force: true) }
         }
@@ -743,6 +1028,8 @@ final class SourceStore: ObservableObject {
         records.removeAll { $0.id == record.id }
         payloads[record.id] = nil
         metadata[record.id] = nil
+        builtCache[record.id] = nil
+        fallbackEntryCache[record.id] = nil
         saveMetadata()
         try? FileManager.default.removeItem(at: cacheURL(for: record.id))
         try? FileManager.default.removeItem(at: cacheBackupURL(for: record.id))
@@ -753,6 +1040,7 @@ final class SourceStore: ObservableObject {
         guard let idx = records.firstIndex(where: { $0.id == record.id }) else { return }
         records[idx].enabled = enabled
         saveRecords()
+        markCatalogDirty()
         if enabled {
             Task { await refreshSource(record.id, force: false) }
         }
@@ -761,6 +1049,7 @@ final class SourceStore: ObservableObject {
     func moveSources(fromOffsets: IndexSet, toOffset: Int) {
         records.move(fromOffsets: fromOffsets, toOffset: toOffset)
         saveRecords()
+        markCatalogDirty()
     }
 
     /// Commits a drag-reordered source order (edit mode saves on exit).
@@ -775,10 +1064,36 @@ final class SourceStore: ObservableObject {
         guard ordered.map({ $0.id }) != records.map({ $0.id }) else { return }
         records = ordered
         saveRecords()
+        markCatalogDirty()
+    }
+
+    /// Applies an edit from the source edit sheet: custom display name
+    /// (blank clears it) and/or a new URL. A URL change drops the
+    /// conditional validators and force-refreshes; the old payload stays
+    /// visible until the new fetch lands.
+    func updateSource(_ record: SourceRecord, customName: String?, urlString: String) {
+        guard let idx = records.firstIndex(where: { $0.id == record.id }) else { return }
+        let trimmedName = customName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        records[idx].customName = (trimmedName?.isEmpty == false) ? trimmedName : nil
+        let newURL = Self.normalizedSourceURLString(urlString)
+        let urlChanged = newURL != records[idx].urlString && !records[idx].isLocalFile
+        if urlChanged {
+            records[idx].urlString = newURL
+            records[idx].etag = nil
+            records[idx].lastModified = nil
+            records[idx].lastError = nil
+            records[idx].lastErrorDetail = nil
+        }
+        saveRecords()
+        markCatalogDirty()
+        if urlChanged {
+            Task { await refreshSource(record.id, force: true) }
+        }
     }
 
     func sourceName(for record: SourceRecord) -> String {
-        payloads[record.id]?.name ?? metadata[record.id]?.name ?? record.url?.host ?? record.urlString
+        if let custom = record.customName, !custom.isEmpty { return custom }
+        return payloads[record.id]?.name ?? metadata[record.id]?.name ?? record.url?.host ?? record.urlString
     }
 
     /// App count for cards: live payload first, persisted metadata next,
@@ -800,7 +1115,10 @@ final class SourceStore: ObservableObject {
     }
 
     func lockedCount(for record: SourceRecord) -> Int {
-        payloads[record.id]?.lockedCount ?? metadata[record.id]?.lockedCount ?? 0
+        if payloads[record.id] != nil {
+            return unlockStats(for: record).locked
+        }
+        return metadata[record.id]?.lockedCount ?? 0
     }
 
     func isStoreSource(_ record: SourceRecord) -> Bool {
@@ -915,12 +1233,17 @@ final class SourceStore: ObservableObject {
     }
 
     /// Binding state for UI: bound when a UDID is saved and the latest
-    /// payload actually carries downloadable store apps.
+    /// payload actually carries downloadable store apps. Counts use the
+    /// junk-filtered basis so they reconcile with the card and detail.
     func unlockState(for record: SourceRecord) -> String {
         guard effectiveUDID(for: record) != nil else { return "未绑定 UDID" }
         guard let source = payloads[record.id], source.isStore else { return "已填写 UDID" }
-        let downloadable = source.apps.filter { $0.latest?.isDownloadable == true }.count
-        if downloadable > 0 { return "已绑定 · \(downloadable) 个软件可下载" }
+        let stats = unlockStats(for: record)
+        if stats.downloadable > 0 {
+            return stats.locked > 0
+                ? "已绑定 · \(stats.downloadable) 个软件可下载 · \(stats.locked) 个待解锁"
+                : "已绑定 · \(stats.downloadable) 个软件可下载"
+        }
         return "已填写 UDID · 尚未解锁（需要解锁码绑定）"
     }
 
@@ -937,21 +1260,62 @@ final class SourceStore: ObservableObject {
     }
 
     /// GitHub-hosted sources get mirror fallbacks when the direct route
-    /// fails or stalls (common on CN networks).
+    /// fails or stalls (common on CN networks): gh-proxy mirrors first
+    /// (they serve the live file), then jsDelivr (CDN-cached, may lag
+    /// a branch by hours — still better than a failed refresh).
     private func candidateURLs(for url: URL) -> [URL] {
         var urls = [url]
         let host = url.host?.lowercased() ?? ""
         if host == "raw.githubusercontent.com" || host == "github.com" {
-            for mirror in ["https://gh-proxy.com/", "https://ghfast.top/", "https://mirror.ghproxy.com/"] {
+            for mirror in ["https://gh-proxy.com/", "https://ghfast.top/"] {
                 if let mirrored = URL(string: mirror + url.absoluteString) {
                     urls.append(mirrored)
                 }
+            }
+            if let jsDelivr = jsDelivrURL(for: url) {
+                urls.append(jsDelivr)
+            }
+            if let mirrored = URL(string: "https://mirror.ghproxy.com/" + url.absoluteString) {
+                urls.append(mirrored)
             }
         }
         return urls
     }
 
+    /// raw.githubusercontent.com/<owner>/<repo>/<branch>/<path> and
+    /// github.com/<owner>/<repo>/raw/<branch>/<path> both map to
+    /// cdn.jsdelivr.net/gh/<owner>/<repo>@<branch>/<path>.
+    private func jsDelivrURL(for url: URL) -> URL? {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let host = url.host?.lowercased() ?? ""
+        let owner: String, repo: String, branch: String, path: [String]
+        if host == "raw.githubusercontent.com", parts.count >= 4 {
+            owner = parts[0]; repo = parts[1]; branch = parts[2]; path = Array(parts.dropFirst(3))
+        } else if host == "github.com", parts.count >= 5, parts[2] == "raw" {
+            owner = parts[0]; repo = parts[1]; branch = parts[3]; path = Array(parts.dropFirst(4))
+        } else {
+            return nil
+        }
+        let suffix = path.joined(separator: "/")
+        var string = "https://cdn.jsdelivr.net/gh/\(owner)/\(repo)@\(branch)/\(suffix)"
+        if let query = url.query, !query.isEmpty { string += "?" + query }
+        return URL(string: string)
+    }
+
     func refreshSource(_ id: UUID, force: Bool) async {
+        // Join an in-flight refresh instead of returning instantly:
+        // pull-to-refresh must wait for (and show) the real completion.
+        if let existing = refreshTasks[id] {
+            await existing.value
+            return
+        }
+        let task = Task { await self.performRefresh(id, force: force) }
+        refreshTasks[id] = task
+        await task.value
+        if refreshTasks[id] == task { refreshTasks[id] = nil }
+    }
+
+    private func performRefresh(_ id: UUID, force: Bool) async {
         // Never race the initial cache load: deciding "no payload, must
         // fetch" before cached payloads land caused the post-crash
         // raw-domain + stuck-spinner state.
@@ -965,10 +1329,12 @@ final class SourceStore: ObservableObject {
         if refreshing.contains(id) { return }
         refreshing.insert(id)
         refreshStartedAt[id] = Date()
+        refreshProgressAt[id] = Date()
         defer {
             refreshing.remove(id)
             refreshProgress[id] = nil
             refreshStartedAt[id] = nil
+            refreshProgressAt[id] = nil
         }
         do {
             let (data, etag, lastModified, notModified) = try await withRefreshTimeout(record: record) {
@@ -978,7 +1344,9 @@ final class SourceStore: ObservableObject {
                 if let i = records.firstIndex(where: { $0.id == id }) {
                     records[i].lastFetchedAt = Date()
                     records[i].lastError = nil
+                    records[i].lastErrorDetail = nil
                 }
+                refreshFinishedAt[id] = Date()
                 saveRecords()
                 return
             }
@@ -993,47 +1361,109 @@ final class SourceStore: ObservableObject {
             if let i = records.firstIndex(where: { $0.id == id }) {
                 records[i].lastFetchedAt = Date()
                 records[i].lastError = nil
+                records[i].lastErrorDetail = nil
                 records[i].etag = etag
                 records[i].lastModified = lastModified
                 records[i].isStore = source.isStore
                 records[i].lastBytes = Int64(data.count)
             }
+            refreshFinishedAt[id] = Date()
             saveRecords()
         } catch {
+            // Cancellation is not a failure: a superseded or abandoned
+            // refresh keeps the previous state instead of landing as
+            // 刷新失败（未能完成操作…）on every card at once.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                return
+            }
             if let i = records.firstIndex(where: { $0.id == id }) {
-                records[i].lastError = errorMessage(error)
+                let described = describeError(error, record: record)
+                records[i].lastError = described.short
+                records[i].lastErrorDetail = described.detail
             }
             saveRecords()
         }
     }
 
-    /// Overall refresh deadline: mirror retries against a stalling server
-    /// used to keep the spinner alive for many minutes. The deadline caps
-    /// the whole attempt chain; the watchdog below is the backstop.
+    /// Base refresh budget before stall rules apply: mirror retries
+    /// against a stalling server used to keep the spinner alive for
+    /// many minutes. The budget alone never cancels a refresh —
+    /// only a stall (no attempt start, no download progress) past
+    /// it does, so slow-but-moving refreshes finish.
     private func refreshDeadline(for record: SourceRecord) -> TimeInterval {
         (record.isStore || (record.lastBytes ?? 0) > 2_000_000) ? 180 : 60
+    }
+
+    /// How long a refresh may show no sign of life before it counts
+    /// as stalled. NAS-hosted stores stall while generating, so
+    /// large sources get the longer leash.
+    private func refreshStallLimit(for record: SourceRecord) -> TimeInterval {
+        (record.isStore || (record.lastBytes ?? 0) > 2_000_000) ? 90 : 45
+    }
+
+    /// Absolute cap whatever the progress: a refresh still running
+    /// after this is wedged, not slow.
+    private let refreshHardCap: TimeInterval = 600
+
+    private func markRefreshProgress(_ id: UUID) {
+        refreshProgressAt[id] = Date()
+    }
+
+    /// Lock-protected one-way flag shared between the timeout watcher
+    /// and the operation it may cancel.
+    private final class TimeoutFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+        func set() { lock.lock(); value = true; lock.unlock() }
     }
 
     private func withRefreshTimeout<T: Sendable>(
         record: SourceRecord,
         operation: @escaping @Sendable () async throws -> T
     ) async throws -> T {
-        let deadline = refreshDeadline(for: record)
-        return try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask { try await operation() }
-            group.addTask {
-                try await Task.sleep(for: .seconds(deadline))
-                throw StoreError.timeout
+        let started = Date()
+        let base = refreshDeadline(for: record)
+        let stallLimit = refreshStallLimit(for: record)
+        let hardCap = refreshHardCap
+        let id = record.id
+        // When the deadline fires, cancelling the operation makes it
+        // throw CancellationError, and the task group may surface that
+        // instead of the timeout — the old build recorded exactly that
+        // as 刷新失败（未能完成操作…）on every card. Track the timeout
+        // explicitly and report it as what it is.
+        let timedOut = TimeoutFlag()
+        do {
+            return try await withThrowingTaskGroup(of: T.self) { group in
+                group.addTask { try await operation() }
+                group.addTask { @MainActor in
+                    while true {
+                        try await Task.sleep(for: .seconds(5))
+                        let now = Date()
+                        let elapsed = now.timeIntervalSince(started)
+                        if elapsed > hardCap { timedOut.set(); throw StoreError.timeout }
+                        let lastProgress = self.refreshProgressAt[id] ?? started
+                        if elapsed > base, now.timeIntervalSince(lastProgress) > stallLimit {
+                            timedOut.set()
+                            throw StoreError.timeout
+                        }
+                    }
+                }
+                guard let result = try await group.next() else { throw StoreError.badResponse }
+                group.cancelAll()
+                return result
             }
-            guard let result = try await group.next() else { throw StoreError.badResponse }
-            group.cancelAll()
-            return result
+        } catch {
+            if timedOut.isSet { throw StoreError.timeout }
+            throw error
         }
     }
 
     /// Backstop for any refresh that somehow outlives its deadline
-    /// (leaked continuation, wedged parse): force-clear the spinner state
-    /// and surface a timeout error instead of spinning forever.
+    /// (leaked continuation, wedged parse): force-clear the spinner
+    /// state and surface a timeout error instead of spinning
+    /// forever. Progress-aware like the deadline itself: a refresh
+    /// still moving is left alone.
     private func startRefreshWatchdog() {
         watchdogTask = Task { @MainActor in
             while !Task.isCancelled {
@@ -1041,14 +1471,20 @@ final class SourceStore: ObservableObject {
                 let now = Date()
                 let expired = refreshStartedAt.filter { id, started in
                     guard let record = records.first(where: { $0.id == id }) else { return false }
-                    return now.timeIntervalSince(started) > refreshDeadline(for: record) + 30
+                    let elapsed = now.timeIntervalSince(started)
+                    if elapsed > refreshHardCap + 60 { return true }
+                    let lastProgress = refreshProgressAt[id] ?? started
+                    return elapsed > refreshDeadline(for: record) + 120
+                        && now.timeIntervalSince(lastProgress) > refreshStallLimit(for: record) + 60
                 }.map { $0.key }
                 for id in expired {
                     refreshing.remove(id)
                     refreshProgress[id] = nil
                     refreshStartedAt[id] = nil
+                    refreshProgressAt[id] = nil
                     if let i = records.firstIndex(where: { $0.id == id }) {
                         records[i].lastError = StoreError.timeout.message
+                        records[i].lastErrorDetail = "刷新长时间无进展，已被看门狗终止。\n地址：\(records[i].urlString)"
                     }
                 }
                 if !expired.isEmpty { saveRecords() }
@@ -1075,6 +1511,7 @@ final class SourceStore: ObservableObject {
     /// Returns (data, etag, lastModified, notModified).
     private func fetchSourceData(url: URL, record: SourceRecord) async throws -> (Data?, String?, String?, Bool) {
         var lastError: Error = StoreError.badResponse
+        var attemptLog: [String] = []
         // Large sources (known from the last fetch, or any UDID store) get a
         // longer inactivity budget: NAS-hosted stores stall while generating.
         let isLarge = record.isStore || (record.lastBytes ?? 0) > 2_000_000
@@ -1085,12 +1522,16 @@ final class SourceStore: ObservableObject {
             }
             for candidate in candidateURLs(for: url) {
                 try Task.checkCancellation()
+                markRefreshProgress(record.id)
                 do {
                     var request = URLRequest(url: candidate)
-                    request.timeoutInterval = candidate == url ? (isLarge ? 90 : 30) : 20
+                    request.timeoutInterval = candidate == url ? (isLarge ? 90 : 30) : 30
                     request.cachePolicy = .reloadIgnoringLocalCacheData
                     request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-                    if candidate == url {
+                    // Conditional validators only when a payload is on
+                    // hand to fall back on: a 304 with no cached payload
+                    // would otherwise "succeed" into an empty catalog.
+                    if candidate == url, payloads[record.id] != nil {
                         if let etag = record.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
                         if let modified = record.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
                     }
@@ -1104,25 +1545,42 @@ final class SourceStore: ObservableObject {
                     return (data, http.value(forHTTPHeaderField: "ETag"), http.value(forHTTPHeaderField: "Last-Modified"), false)
                 } catch let storeError as StoreError {
                     lastError = storeError
+                    attemptLog.append("\(candidate.host ?? candidate.absoluteString)：\(storeError.message)")
                     if case .http(let code) = storeError, (400...499).contains(code) {
-                        throw storeError
+                        throw StoreError.fetchFailed(underlying: storeError, attempts: attemptLog)
                     }
                     continue
                 } catch {
                     lastError = error
+                    attemptLog.append("\(candidate.host ?? candidate.absoluteString)：\(Self.briefError(error))")
                     continue
                 }
             }
         }
-        throw lastError
+        throw StoreError.fetchFailed(underlying: lastError, attempts: attemptLog)
+    }
+
+    /// One-line error identity for attempt logs: domain + code for
+    /// URL errors, so a truncated card label never hides the cause.
+    private static func briefError(_ error: Error) -> String {
+        if let urlError = error as? URLError {
+            return "NSURLErrorDomain \(urlError.code.rawValue)"
+        }
+        if let storeError = error as? StoreError {
+            return storeError.message
+        }
+        return error.localizedDescription
     }
 
     /// Downloads a response body via a download task (bulk transfer, not
     /// per-byte), publishing progress for the source card.
     private func streamData(request: URLRequest, sourceID: UUID) async throws -> (Data, HTTPURLResponse) {
         let downloader = SourceDownloader()
-        let (fileURL, response) = try await downloader.download(request: request, session: Self.fetchSession) { [weak self] fraction in
-            Task { @MainActor in self?.refreshProgress[sourceID] = fraction }
+        let (fileURL, response) = try await downloader.download(request: request) { [weak self] fraction in
+            Task { @MainActor in
+                self?.refreshProgress[sourceID] = fraction
+                self?.markRefreshProgress(sourceID)
+            }
         }
         guard let http = response as? HTTPURLResponse else { throw StoreError.badResponse }
         let data = try Data(contentsOf: fileURL)
@@ -1130,29 +1588,68 @@ final class SourceStore: ObservableObject {
         return (data, http)
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        if let storeError = error as? StoreError {
-            return storeError.message
+    /// Short card label + full detail for a refresh failure. The
+    /// detail carries the error code, the reason, the source
+    /// address and every route tried, so a failure is diagnosable
+    /// from the phone instead of hiding behind a truncated label.
+    private func describeError(_ error: Error, record: SourceRecord) -> (short: String, detail: String) {
+        var attempts: [String] = []
+        var underlying = error
+        if let storeError = error as? StoreError, case .fetchFailed(let inner, let log) = storeError {
+            underlying = inner
+            attempts = log
         }
-        if let parseError = error as? SourceParseError {
-            return parseError.userMessage
+        let short: String
+        var lines: [String] = []
+        if let urlError = underlying as? URLError {
+            short = "网络错误 \(urlError.code.rawValue)"
+            lines.append("错误：NSURLErrorDomain \(urlError.code.rawValue)")
+            lines.append("原因：\(urlError.localizedDescription)")
+            if let failing = urlError.failingURL?.absoluteString {
+                lines.append("失败地址：\(failing)")
+            }
+        } else if let storeError = underlying as? StoreError {
+            short = storeError.message
+            lines.append("错误：\(storeError.message)")
+            if case .timeout = storeError {
+                lines.append("原因：刷新长时间无进展（已下载数据不完整或服务器未响应）")
+            }
+        } else if let parseError = underlying as? SourceParseError {
+            short = parseError.userMessage
+            lines.append("错误：\(parseError.userMessage)")
+        } else if underlying is DecodingError {
+            short = "源数据解析失败（格式不正确）"
+            lines.append("错误：源数据解析失败（格式不正确）")
+        } else {
+            short = underlying.localizedDescription
+            lines.append("错误：\(underlying.localizedDescription)")
         }
-        if error is DecodingError {
-            return "源数据解析失败（格式不正确）"
+        lines.append("源地址：\(record.urlString)")
+        if !attempts.isEmpty {
+            lines.append("尝试记录：")
+            lines += attempts.map { "· \($0)" }
         }
-        return error.localizedDescription
+        lines.append("时间：\(ISO8601DateFormatter().string(from: .now))")
+        return (short, lines.joined(separator: "\n"))
     }
 
     enum StoreError: Error {
         case badResponse
         case http(Int)
         case timeout
+        /// Every route failed; carries the last error plus the
+        /// per-route attempt log for the detail view.
+        case fetchFailed(underlying: Error, attempts: [String])
 
         var message: String {
             switch self {
             case .badResponse: return "源服务器无响应"
             case .http(let code): return "源服务器返回 \(code)"
             case .timeout: return "刷新超时，请稍后重试"
+            case .fetchFailed(let underlying, _):
+                if let storeError = underlying as? StoreError { return storeError.message }
+                if let urlError = underlying as? URLError { return "网络错误 \(urlError.code.rawValue)" }
+                return underlying.localizedDescription
             }
         }
     }
@@ -1234,6 +1731,9 @@ final class SourceStore: ObservableObject {
     }
 
     private func loadCachedPayloads() async {
+        // Instant first content: the persisted merged catalog renders
+        // while payloads parse below.
+        await loadPersistedCatalog()
         let snapshot = records
         let root = cacheRoot
         let parsed: [(UUID, AltSource)] = await Task.detached(priority: .userInitiated) {
@@ -1267,6 +1767,7 @@ final class SourceStore: ObservableObject {
             }
         }
         if repairedMetadata { saveMetadata() }
+        cacheLoaded = true
     }
 
     // MARK: Records / dispatch / metadata persistence
@@ -1342,5 +1843,70 @@ final class SourceStore: ObservableObject {
         metadata = Dictionary(decoded.compactMap { key, value in
             UUID(uuidString: key).map { ($0, value) }
         }, uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// Keeps the app-icon badge in step with the Dock 更新 badge
+/// (Jonny 22:54): the same count, ignores and skips already
+/// deducted. As a zContainer guest the count is published into the
+/// Zeus group (`Zeus/Badges/com.jonny.sourcebox.json`) for the host
+/// to draw on the desktop icon; standalone, the system app-icon
+/// badge carries it. The two never fight: with a Zeus group the
+/// host owns the badge, without one the system does.
+@MainActor
+enum IconBadgeSync {
+    private static let lock = NSLock()
+    private static var lastSynced: Int?
+
+    static func sync(count: Int) {
+        lock.lock()
+        let changed = count != lastSynced
+        if changed { lastSynced = count }
+        lock.unlock()
+        guard changed else { return }
+        if ContainerBridge.shared.zeusGroupRoot() != nil {
+            publishGuestBadge(count: count)
+        } else {
+            setSystemBadge(count: count)
+        }
+    }
+
+    /// Guest badge protocol with the zContainer host: one file per
+    /// guest under `Zeus/Badges/`, named by bundle ID, written
+    /// atomically. The host validates and draws it on the icon
+    /// (iOS badge spec: #FF383D, 26.4pt, font 16.3, overhang
+    /// 11.3/11.6); count 0 clears it.
+    private static func publishGuestBadge(count: Int) {
+        guard let root = ContainerBridge.shared.zeusGroupRoot() else { return }
+        let directory = root
+            .appending(path: "Zeus", directoryHint: .isDirectory)
+            .appending(path: "Badges", directoryHint: .isDirectory)
+        let file = directory.appending(path: "com.jonny.sourcebox.json", directoryHint: .notDirectory)
+        let payload: [String: Any] = [
+            "format": 1,
+            "bundleIdentifier": "com.jonny.sourcebox",
+            "count": count,
+            "updatedAt": ISO8601DateFormatter().string(from: .now),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic])
+    }
+
+    private static func setSystemBadge(count: Int) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral:
+                center.setBadgeCount(count)
+            case .notDetermined:
+                // Badge-only permission: no alerts, no sounds.
+                center.requestAuthorization(options: [.badge]) { granted, _ in
+                    if granted { center.setBadgeCount(count) }
+                }
+            default:
+                break
+            }
+        }
     }
 }

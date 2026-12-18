@@ -40,6 +40,10 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Binding var pendingTab: SourceBoxTab?
     @State private var tab: SourceBoxTab = .sources
+    /// Per-tab re-tap counters. Tapping the already-selected Dock
+    /// item bumps its counter: the page scrolls to top first, and
+    /// a further re-tap at the top pops back to the tab root.
+    @State private var retapCounts: [SourceBoxTab: Int] = [:]
     /// Resume recovery: returning from background could leave the page
     /// crossfade stuck invisible (black screen). On becoming active we
     /// force a visibility reset and rebuild the glass dock.
@@ -52,14 +56,16 @@ struct RootView: View {
             // instead of rebuilding the incoming page (the old switch
             // rebuilt the whole list on every tap and stuttered).
             ZStack {
-                page(.sources) { SourcesView() }
-                page(.apps) { AppsView() }
-                page(.updates) { UpdatesView() }
-                page(.downloads) { DownloadsView() }
+                page(.sources) { SourcesView(retapCount: retapCounts[.sources] ?? 0) }
+                page(.apps) { AppsView(retapCount: retapCounts[.apps] ?? 0) }
+                page(.updates) { UpdatesView(retapCount: retapCounts[.updates] ?? 0) }
+                page(.downloads) { DownloadsView(retapCount: retapCounts[.downloads] ?? 0) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            GlassDock(tab: $tab, updateCount: store.updates.count)
+            GlassDock(tab: $tab, updateCount: store.badgeUpdateCount) { item in
+                retapCounts[item, default: 0] += 1
+            }
                 .id(resumeEpoch)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
@@ -116,6 +122,8 @@ struct RootView: View {
 struct GlassDock: View {
     @Binding var tab: SourceBoxTab
     var updateCount: Int
+    /// Fired when the already-selected tab is tapped again.
+    var onRetap: (SourceBoxTab) -> Void = { _ in }
     @Namespace private var dockNamespace
 
     /// Selected state (synthesized from AltStore/WeChat-style tab bars):
@@ -140,8 +148,12 @@ struct GlassDock: View {
     private func dockItem(_ item: SourceBoxTab) -> some View {
         let selected = tab == item
         return Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                tab = item
+            if selected {
+                onRetap(item)
+            } else {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                    tab = item
+                }
             }
         } label: {
             VStack(spacing: 3) {
@@ -177,5 +189,59 @@ struct GlassDock: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Shared scroll-to-top anchor placed as the first row of every
+/// tab page (and of the source detail page).
+enum TabScrollAnchor {
+    static let top = "sourcebox.tabTop"
+}
+
+struct TabTopAnchor: View {
+    var body: some View {
+        Color.clear
+            .frame(height: 1)
+            .id(TabScrollAnchor.top)
+    }
+}
+
+/// Dock re-tap handling for one scrollable tab page: the first
+/// re-tap scrolls the page to its top anchor; a re-tap while
+/// already at the top pops navigation back to the tab root.
+/// `enabled` lets the sources root stand down while a source
+/// detail page is pushed (the detail page handles the re-tap).
+struct TabRetapScrollModifier: ViewModifier {
+    var retapCount: Int
+    var enabled: Bool = true
+    var onPopToRoot: () -> Void = {}
+    @State private var isAtTop = true
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.visibleRect.minY <= 1
+                } action: { _, atTop in
+                    isAtTop = atTop
+                }
+                .onChange(of: retapCount) { _, _ in
+                    guard enabled else { return }
+                    if isAtTop {
+                        onPopToRoot()
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            proxy.scrollTo(TabScrollAnchor.top, anchor: .top)
+                        }
+                        isAtTop = true
+                    }
+                }
+        }
+    }
+}
+
+extension View {
+    func tabRetapScroll(retapCount: Int, enabled: Bool = true, onPopToRoot: @escaping () -> Void = {}) -> some View {
+        modifier(TabRetapScrollModifier(retapCount: retapCount, enabled: enabled, onPopToRoot: onPopToRoot))
     }
 }

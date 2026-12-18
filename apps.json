@@ -484,7 +484,7 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.17",
+      "version": "2.0.0.18",
       "versionDate": "2026-12-18T21:22:10Z",
       "versionDescription": "更新时间：2026-12-19 05:22\n\n新增：\n- SideStore 窗口模式（试验）：SideStore 以全屏窗口打开，打开和关闭不再闪系统桌面；最小化后保持运行，切回不用重启\n- 设置→高级新增「以窗口打开签名应用」开关，关闭可切回经典启动\n\n优化：\n- SideStore 打开与关闭去掉首帧遮罩，经典启动交接更干净\n- 窗口模式下小组件与快捷指令的全部刷新直接复用窗口里的 SideStore，不再起第二个实例",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
@@ -492,11 +492,19 @@
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 11452519,
+      "size": 11542705,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.18",
+          "date": "2026-12-18T22:29:31Z",
+          "localizedDescription": "更新时间：2026-12-19 06:29\n\n新增：\n- 桌面内置快捷方式：AltStore、Muse、微信（官方图标，浅色深色自动切换），点按打开对应应用，可长按卸载\n- 首次安装与重置桌面布局按名称排序：独立版 Dock 为设置、AltStore、Muse、微信；二合一 Dock 为设置、SideStore、AltStore、微信\n\n优化：\n- 壁纸页「导入 Tendies 文件」改为胶囊按钮，Tendies 互动壁纸的编辑字放大\n- SideStore 图标长按不再弹出自定义菜单\n\n修复：\n- 窗口模式下 SideStore 汉化模块不加载：模块改为在窗口启动时按经典路径预加载",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 11542705,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.0.0.17",
           "date": "2026-12-18T21:22:10Z",
@@ -518,7 +526,10 @@
               "size": 11452519,
               "minOSVersion": "17.0"
             }
-          ]
+          ],
+          "version": "2.0.0.18",
+          "size": 11542705,
+          "date": "2026-12-18T22:29:31Z"
         }
       ]
     },

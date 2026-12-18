@@ -315,6 +315,11 @@ final class DownloadEngine: NSObject, ObservableObject {
     @Published private(set) var jobs: [DownloadJob] = []
     @Published private(set) var progress: [UUID: Double] = [:]
     @Published private(set) var speeds: [UUID: Double] = [:]
+    /// Jobs still probing routes / speed-testing before workers
+    /// start. Set synchronously at enqueue so the tapped capsule
+    /// flips to 测速中… in the same turn, never lingering on
+    /// 更新/安装 while the probe runs.
+    @Published private(set) var preparingJobIDs: Set<UUID> = []
     /// Transient in-progress status shown on the download card
     /// (watchdog fallback, mirror rotation) so a stuck-looking
     /// 0% always explains itself.
@@ -548,6 +553,8 @@ final class DownloadEngine: NSObject, ObservableObject {
             iconURL: app.app.iconURL
         )
         jobs.insert(job, at: 0)
+        preparingJobIDs.insert(job.id)
+        progress[job.id] = 0
         try? FileManager.default.createDirectory(at: jobDirectory(job.id), withIntermediateDirectories: true)
         saveJobs()
         pumpQueue()
@@ -591,6 +598,8 @@ final class DownloadEngine: NSObject, ObservableObject {
             isSelfUpdate: false
         )
         jobs.insert(job, at: 0)
+        preparingJobIDs.insert(job.id)
+        progress[job.id] = 0
         try? FileManager.default.createDirectory(at: jobDirectory(job.id), withIntermediateDirectories: true)
         saveJobs()
         pumpQueue()
@@ -699,6 +708,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         cancelBackgroundTasks(jobID: jobID)
         activeJobIDs.remove(jobID)
+        preparingJobIDs.remove(jobID)
         speeds[jobID] = nil
         statusNotes[jobID] = nil
         update(jobID) { $0.state = .paused }
@@ -707,6 +717,7 @@ final class DownloadEngine: NSObject, ObservableObject {
     }
 
     func resume(_ job: DownloadJob) {
+        preparingJobIDs.insert(job.id)
         update(job.id) { $0.state = .queued; $0.errorMessage = nil }
         saveJobs()
         pumpQueue()
@@ -723,6 +734,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         jobs.removeAll { $0.id == job.id }
         progress[job.id] = nil
         speeds[job.id] = nil
+        preparingJobIDs.remove(job.id)
         statusNotes[job.id] = nil
         saveJobs()
         pumpQueue()
@@ -732,12 +744,14 @@ final class DownloadEngine: NSObject, ObservableObject {
         try? FileManager.default.removeItem(at: jobDirectory(job.id))
         jobs.removeAll { $0.id == job.id }
         progress[job.id] = nil
+        preparingJobIDs.remove(job.id)
         saveJobs()
     }
 
     func clearFinished() {
         for job in jobs where job.state == .completed {
             try? FileManager.default.removeItem(at: jobDirectory(job.id))
+            preparingJobIDs.remove(job.id)
         }
         jobs.removeAll { $0.state == .completed }
         saveJobs()
@@ -772,6 +786,7 @@ final class DownloadEngine: NSObject, ObservableObject {
             try? FileManager.default.removeItem(at: jobDirectory(sibling.id))
             progress[sibling.id] = nil
             speeds[sibling.id] = nil
+            preparingJobIDs.remove(sibling.id)
         }
         let ids = Set(siblings.map { $0.id })
         jobs.removeAll { ids.contains($0.id) }
@@ -779,6 +794,22 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     func job(forBundleID bundleID: String, version: String) -> DownloadJob? {
         jobs.first { $0.bundleIdentifier == bundleID && $0.version == version && $0.state != .completed }
+    }
+
+    /// Active transfer for an app regardless of version-string
+    /// spelling: the capsule must reflect a running transfer even
+    /// when the catalog's latest version string and the job's
+    /// recorded version drift apart (grouped alternates, link-job
+    /// identity replacement). Exact-version matches win.
+    func activeJob(forBundleID bundleID: String, version: String? = nil) -> DownloadJob? {
+        let active = jobs.filter {
+            $0.bundleIdentifier == bundleID
+                && ($0.state == .downloading || $0.state == .queued || $0.state == .paused)
+        }
+        if let version, let exact = active.first(where: { $0.version == version }) {
+            return exact
+        }
+        return active.first
     }
 
     func downloadedBytes(_ job: DownloadJob) -> Int64 {
@@ -1118,6 +1149,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         runtime.speedWindowStart = Date()
         statusNotes[jobID] = nil
         log(jobID, "workers starting segments=\(runtime.segments.count) cap=\(runtime.workerCap) single=\(runtime.singleStream) written=\(runtime.writtenTotal)")
+        preparingJobIDs.remove(jobID)
         startTickLoop(runtime: runtime)
         assignWork(runtime: runtime)
         updateProgress(runtime: runtime)
@@ -1911,6 +1943,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
         progress[jobID] = 1
         speeds[jobID] = nil
+        preparingJobIDs.remove(jobID)
         // Link jobs learn their real identity from the IPA itself before
         // dispatch (catalog jobs keep the source-provided identity).
         applyIPAIdentity(jobID: jobID)
@@ -1924,6 +1957,7 @@ final class DownloadEngine: NSObject, ObservableObject {
     private func fail(_ jobID: UUID, message: String) {
         log(jobID, "job failed: \(message)")
         statusNotes[jobID] = nil
+        preparingJobIDs.remove(jobID)
         if let runtime = runtimes[jobID] {
             stopRuntime(runtime, persist: true)
             runtimes[jobID] = nil
@@ -2479,6 +2513,9 @@ final class DownloadEngine: NSObject, ObservableObject {
         jobs = decoded.filter { keptIDs.contains($0.id) }
         for job in jobs where job.state == .completed {
             progress[job.id] = 1
+        }
+        for job in jobs where job.state == .downloading || job.state == .queued {
+            preparingJobIDs.insert(job.id)
         }
         if jobs.count != decoded.count { saveJobs() }
     }

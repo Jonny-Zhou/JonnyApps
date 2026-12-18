@@ -182,9 +182,7 @@ struct EntryActionButton: View {
 
     private var activeJob: DownloadJob? {
         for member in entry.groupMembers {
-            if let latest = member.latest,
-               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version),
-               job.state == .downloading || job.state == .paused || job.state == .queued {
+            if let job = downloads.activeJob(forBundleID: member.app.bundleIdentifier, version: member.latest?.version) {
                 return job
             }
         }
@@ -221,8 +219,7 @@ struct EntryActionButton: View {
 
     private var currentSpeed: Double {
         for member in entry.groupMembers {
-            if let latest = member.latest,
-               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version) {
+            if let job = downloads.activeJob(forBundleID: member.app.bundleIdentifier, version: member.latest?.version) {
                 return downloads.speeds[job.id] ?? 0
             }
         }

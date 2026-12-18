@@ -197,25 +197,21 @@ struct DownloadsView: View {
         }
     }
 
-    /// Liquid capsule progress: fill sweeps with progress, % + speed inside.
-    private func progressCapsule(_ progress: Double, speed: Double = 0, height: CGFloat = 22) -> some View {
+    /// Liquid capsule progress: fill sweeps with progress, % + speed
+    /// inside. Rendering is the shared dual-color capsule so the
+    /// label stays readable across the fill boundary in both
+    /// appearances; while the engine probes routes the capsule
+    /// reads 测速中… instead of a bare 0%.
+    private func progressCapsule(_ progress: Double, speed: Double = 0, height: CGFloat = 22, preparing: Bool = false) -> some View {
         let clamped = min(max(progress, 0), 1)
         let speedText = Format.speed(speed)
-        return ZStack {
-            Capsule().fill(Color.gray.opacity(0.16))
-            GeometryReader { geo in
-                Capsule()
-                    .fill(Color(red: 0.0, green: 0.48, blue: 0.52))
-                    .frame(width: max(height, geo.size.width * clamped))
-                    .animation(.easeInOut(duration: 0.3), value: clamped)
-            }
-            .clipShape(Capsule())
-            Text(speedText.isEmpty ? "\(Int(clamped * 100))%" : "\(Int(clamped * 100))% · \(speedText)")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(clamped > 0.4 ? Color.white : Color(red: 0.0, green: 0.48, blue: 0.52))
-                .lineLimit(1)
+        let text: String
+        if preparing {
+            text = clamped > 0 ? "\(Int(clamped * 100))% · 测速中" : "测速中…"
+        } else {
+            text = speedText.isEmpty ? "\(Int(clamped * 100))%" : "\(Int(clamped * 100))% · \(speedText)"
         }
-        .frame(height: height)
+        return ProgressCapsuleView(progress: clamped, text: text, height: height)
     }
 
     /// Labeled download controls: pause keeps resume state, cancel cleans up.
@@ -253,7 +249,7 @@ struct DownloadsView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0)
+            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0, preparing: downloads.preparingJobIDs.contains(job.id))
             if let note = downloads.statusNotes[job.id] {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.circle.fill")
@@ -353,7 +349,7 @@ struct DownloadsView: View {
                 Spacer()
                 downloadControls(job)
             }
-            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0, height: 24)
+            progressCapsule(progress, speed: downloads.speeds[job.id] ?? 0, height: 24, preparing: downloads.preparingJobIDs.contains(job.id))
             if let note = downloads.statusNotes[job.id] {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.circle.fill")

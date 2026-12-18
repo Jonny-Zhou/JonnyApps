@@ -899,10 +899,17 @@ final class SourceStore: ObservableObject {
     func installState(for entry: CatalogApp, downloads: DownloadEngine) -> AppInstallState {
         let members = entry.groupMembers
         for member in members {
-            if let latest = member.latest,
-               let job = downloads.job(forBundleID: member.app.bundleIdentifier, version: latest.version) {
+            // Match the active transfer by bundle ID (exact version
+            // preferred): a version-string drift between catalog and
+            // job must never leave the capsule on 更新 while bytes
+            // are already moving.
+            if let job = downloads.activeJob(forBundleID: member.app.bundleIdentifier, version: member.latest?.version) {
                 switch job.state {
-                case .downloading: return .downloading(progress: downloads.progress[job.id] ?? 0)
+                case .downloading:
+                    if downloads.preparingJobIDs.contains(job.id) {
+                        return .preparing(progress: downloads.progress[job.id] ?? 0)
+                    }
+                    return .downloading(progress: downloads.progress[job.id] ?? 0)
                 case .paused: return .paused(progress: downloads.progress[job.id] ?? 0)
                 case .queued: return .queued
                 default: break

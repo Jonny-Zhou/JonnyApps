@@ -417,7 +417,7 @@ struct StatePillButton: View {
 
     private var isTransfer: Bool {
         switch state {
-        case .downloading, .paused, .queued: return true
+        case .preparing, .downloading, .paused, .queued: return true
         default: return false
         }
     }
@@ -425,7 +425,11 @@ struct StatePillButton: View {
     var body: some View {
         Button(action: action) {
             Group {
-                if case .downloading(let progress) = state {
+                if case .preparing(let progress) = state {
+                    preparingCapsule(progress: progress)
+                } else if case .queued = state {
+                    ProgressCapsuleView(progress: 0, text: "等待中", width: 76, height: 30)
+                } else if case .downloading(let progress) = state {
                     fillCapsule(progress: progress)
                 } else if case .paused(let progress) = state {
                     pausedCapsule(progress: progress)
@@ -463,47 +467,37 @@ struct StatePillButton: View {
         }
     }
 
+    /// Probing capsule: shown the instant 更新/安装 is tapped, while
+    /// the engine speed-tests routes before the first byte.
+    private func preparingCapsule(progress: Double) -> some View {
+        let clamped = min(max(progress, 0), 1)
+        let text = clamped > 0 ? "\(Int(clamped * 100))% · 测速中" : "测速中…"
+        return ProgressCapsuleView(progress: clamped, text: text, width: clamped > 0 ? 122 : 84, height: 30)
+    }
+
     /// Paused capsule: same fill, frozen, with a resume affordance.
     private func pausedCapsule(progress: Double) -> some View {
         let clamped = min(max(progress, 0), 1)
-        return ZStack {
-            Capsule().fill(Color.gray.opacity(0.16))
-            GeometryReader { geo in
-                Capsule()
-                    .fill(Color.gray.opacity(0.55))
-                    .frame(width: max(10, geo.size.width * clamped))
-            }
-            .clipShape(Capsule())
-            HStack(spacing: 3) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 9, weight: .bold))
-                Text("\(Int(clamped * 100))%")
-                    .font(.system(size: 12, weight: .bold))
-            }
-            .foregroundStyle(Color.primary.opacity(0.75))
-            .lineLimit(1)
-        }
-        .frame(width: 76, height: 30)
+        return ProgressCapsuleView(
+            progress: clamped,
+            text: "\(Int(clamped * 100))%",
+            symbol: "play.fill",
+            fillColor: Color.primary.opacity(0.62),
+            filledTextColor: Color(uiColor: .systemBackground),
+            width: 76,
+            height: 30
+        )
     }
 
     /// Download capsule with a liquid fill rising left→right with progress.
     private func fillCapsule(progress: Double) -> some View {
         let clamped = min(max(progress, 0), 1)
-        return ZStack {
-            Capsule().fill(Color.gray.opacity(0.16))
-            GeometryReader { geo in
-                Capsule()
-                    .fill(Color(red: 0.0, green: 0.48, blue: 0.52).opacity(0.85))
-                    .frame(width: max(10, geo.size.width * clamped))
-                    .animation(.easeInOut(duration: 0.3), value: clamped)
-            }
-            .clipShape(Capsule())
-            Text(capsuleText(clamped))
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(clamped > 0.45 ? Color.white : Color(red: 0.0, green: 0.48, blue: 0.52))
-                .lineLimit(1)
-        }
-        .frame(width: speed > 0 ? 122 : 76, height: 30)
+        return ProgressCapsuleView(
+            progress: clamped,
+            text: capsuleText(clamped),
+            width: speed > 0 ? 122 : 76,
+            height: 30
+        )
     }
 
     private func capsuleText(_ clamped: Double) -> String {
@@ -520,6 +514,59 @@ struct StatePillButton: View {
         state.isActionable
             ? Color(red: 0.88, green: 0.93, blue: 1.0)
             : Color.gray.opacity(0.14)
+    }
+}
+
+/// Liquid progress capsule whose label stays readable across the
+/// fill boundary in both appearances: the base label uses the
+/// track-contrasting primary color, and an identical label in the
+/// fill-contrasting color is clipped to the filled width. A single
+/// threshold-flipped color left white text on the pale track
+/// (light mode) and on the dim track (dark mode) unreadable.
+struct ProgressCapsuleView: View {
+    var progress: Double
+    var text: String
+    var symbol: String? = nil
+    var fillColor: Color = Color(red: 0.0, green: 0.42, blue: 0.47)
+    var filledTextColor: Color = .white
+    var width: CGFloat? = nil
+    var height: CGFloat = 30
+
+    private var clamped: Double { min(max(progress, 0), 1) }
+
+    var body: some View {
+        GeometryReader { geo in
+            let fillWidth = max(height, geo.size.width * clamped)
+            ZStack {
+                Capsule().fill(Color.primary.opacity(0.14))
+                Capsule()
+                    .fill(fillColor)
+                    .frame(width: fillWidth)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .animation(.easeInOut(duration: 0.3), value: clamped)
+                label(color: .primary, in: geo.size)
+                label(color: filledTextColor, in: geo.size)
+                    .mask(alignment: .leading) {
+                        Rectangle().frame(width: fillWidth, height: geo.size.height)
+                    }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(width: width, height: height)
+    }
+
+    private func label(color: Color, in size: CGSize) -> some View {
+        HStack(spacing: 3) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .bold))
+            }
+            Text(text)
+                .font(.system(size: 12, weight: .bold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(color)
+        .frame(width: size.width, height: size.height)
     }
 }
 

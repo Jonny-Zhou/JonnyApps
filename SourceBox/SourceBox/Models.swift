@@ -1179,6 +1179,9 @@ enum AppInstallState: Equatable {
     case notInstalled
     case installed
     case updateAvailable(installedVersion: String)
+    /// Tapped and probing/speed-testing: the capsule must leave
+    /// 更新/安装 immediately, before the first byte lands.
+    case preparing(progress: Double)
     case downloading(progress: Double)
     case paused(progress: Double)
     case queued
@@ -1189,6 +1192,7 @@ enum AppInstallState: Equatable {
         case .notInstalled: return "安装"
         case .installed: return "已安装"
         case .updateAvailable: return "更新"
+        case .preparing: return "测速中…"
         case .downloading: return "下载中"
         case .paused: return "已暂停"
         case .queued: return "等待中"
@@ -1198,7 +1202,7 @@ enum AppInstallState: Equatable {
 
     var isActionable: Bool {
         switch self {
-        case .notInstalled, .updateAvailable, .locked, .downloading, .paused, .queued: return true
+        case .notInstalled, .updateAvailable, .locked, .preparing, .downloading, .paused, .queued: return true
         default: return false
         }
     }

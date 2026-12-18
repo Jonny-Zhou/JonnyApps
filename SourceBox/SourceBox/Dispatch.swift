@@ -62,15 +62,27 @@ final class ContainerBridge {
 
     // MARK: Installed apps
 
+    /// Current installed set. A successfully read host manifest or
+    /// guest Applications scan is authoritative: an app missing
+    /// from it is uninstalled, and historical dispatch records
+    /// must not resurrect it as 已安装 (the 1.0.10 stale-state
+    /// bug). Records only fill the gap when no authoritative
+    /// source is readable, plus a short grace window right after
+    /// an install while the host manifest catches up.
     func scanInstalledApps(records: [String: DispatchRecord]) -> [String: InstalledApp] {
+        let zeus = zeusInstalledApps()
+        let guest = guestScannedApps()
         var result: [String: InstalledApp] = [:]
-        for app in zeusInstalledApps() {
+        for app in zeus ?? [] {
             result[app.bundleIdentifier] = app
         }
-        for app in guestScannedApps() where result[app.bundleIdentifier] == nil {
+        for app in guest ?? [] where result[app.bundleIdentifier] == nil {
             result[app.bundleIdentifier] = app
         }
+        let hasAuthoritativeSource = zeus != nil || guest != nil
+        let graceCutoff = Date().addingTimeInterval(-120)
         for record in records.values where record.succeeded && result[record.bundleIdentifier] == nil {
+            if hasAuthoritativeSource && record.finishedAt < graceCutoff { continue }
             result[record.bundleIdentifier] = InstalledApp(
                 bundleIdentifier: record.bundleIdentifier,
                 name: record.bundleIdentifier,
@@ -84,16 +96,19 @@ final class ContainerBridge {
     }
 
     /// zContainer's Apps.json in the shared Zeus app group.
-    func zeusInstalledApps() -> [InstalledApp] {
-        guard let root = zeusGroupRoot() else { return [] }
+    /// Nil when the manifest is unreadable/undecodable (no
+    /// authoritative answer); a decoded manifest is authoritative
+    /// even when its app list is empty.
+    func zeusInstalledApps() -> [InstalledApp]? {
+        guard let root = zeusGroupRoot() else { return nil }
         let manifestURL = root
             .appending(path: "zContainer", directoryHint: .isDirectory)
             .appending(path: "Apps.json", directoryHint: .notDirectory)
         guard let data = try? Data(contentsOf: manifestURL),
-              data.count <= 1024 * 1024 else { return [] }
+              data.count <= 1024 * 1024 else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let manifest = try? decoder.decode(ZeusManifest.self, from: data) else { return [] }
+        guard let manifest = try? decoder.decode(ZeusManifest.self, from: data) else { return nil }
         var apps = manifest.apps.map {
             InstalledApp(
                 bundleIdentifier: $0.bundleIdentifier,
@@ -113,9 +128,11 @@ final class ContainerBridge {
     /// When SourceBox runs as a guest, the host's Applications folder may be
     /// reachable from the shared sandbox. Walk up from Documents looking for
     /// an Applications directory of .app bundles. Bounded and fail-closed.
-    func guestScannedApps() -> [InstalledApp] {
+    /// Nil when no readable Applications folder with parseable bundles
+    /// was found (no authoritative answer).
+    func guestScannedApps() -> [InstalledApp]? {
         let fm = FileManager.default
-        guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return [] }
+        guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
         var candidates: [URL] = []
         var cursor: URL? = documents
         for _ in 0..<5 {
@@ -149,11 +166,11 @@ final class ContainerBridge {
             }
             if !apps.isEmpty { return apps }
         }
-        return []
+        return nil
     }
 
     var isRunningAsGuest: Bool {
-        !guestScannedApps().isEmpty || zeusGroupRoot() != nil
+        guestScannedApps() != nil || zeusGroupRoot() != nil
     }
 
     // MARK: Zeus group

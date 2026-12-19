@@ -1124,19 +1124,73 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.24",
-      "versionDate": "2026-12-19T11:24:14Z",
-      "versionDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
+      "version": "2.0.0.25",
+      "versionDate": "2026-12-19T12:30:39Z",
+      "versionDescription": "更新时间：2026-12-19 20:30\n\n修复：\n- 桌面更新横幅的关闭与稍后现在生效（此前点了没反应）\n\n更新：\n- 更新横幅改成 iOS 系统通知样式：液态玻璃、应用图标与标题排版，点按打开更新页，上滑或点 × 关闭，稍后按版本记住\n- 内置 JIT 统一更名为 StikJIT（模块列表、设置页与提示文案）\n- 汉化词表挂到 SideStoreTranslator 模块行：行内齿轮打开词表面板，可看当前版本、检查更新；模块列表顶部不再单放词表卡片\n\n优化：\n- 模块数据统一收进 Documents/ZCModules（StikJIT、汉化词表、模块设置、ZC Droid 数据），旧目录自动迁移且不再重建；日志只进 Logs\n- StikJIT 的 result/progress 临时文件用后自动清理，模块缓存有界保留，不再无限堆积",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
+      "localizedDescription": "更新时间：2026-12-19 20:30\n\n修复：\n- 桌面更新横幅的关闭与稍后现在生效（此前点了没反应）\n\n更新：\n- 更新横幅改成 iOS 系统通知样式：液态玻璃、应用图标与标题排版，点按打开更新页，上滑或点 × 关闭，稍后按版本记住\n- 内置 JIT 统一更名为 StikJIT（模块列表、设置页与提示文案）\n- 汉化词表挂到 SideStoreTranslator 模块行：行内齿轮打开词表面板，可看当前版本、检查更新；模块列表顶部不再单放词表卡片\n\n优化：\n- 模块数据统一收进 Documents/ZCModules（StikJIT、汉化词表、模块设置、ZC Droid 数据），旧目录自动迁移且不再重建；日志只进 Logs\n- StikJIT 的 result/progress 临时文件用后自动清理，模块缓存有界保留，不再无限堆积",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 13530308,
+      "size": 13553496,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.25",
+          "date": "2026-12-19T12:30:39Z",
+          "localizedDescription": "更新时间：2026-12-19 20:30\n\n修复：\n- 桌面更新横幅的关闭与稍后现在生效（此前点了没反应）\n\n更新：\n- 更新横幅改成 iOS 系统通知样式：液态玻璃、应用图标与标题排版，点按打开更新页，上滑或点 × 关闭，稍后按版本记住\n- 内置 JIT 统一更名为 StikJIT（模块列表、设置页与提示文案）\n- 汉化词表挂到 SideStoreTranslator 模块行：行内齿轮打开词表面板，可看当前版本、检查更新；模块列表顶部不再单放词表卡片\n\n优化：\n- 模块数据统一收进 Documents/ZCModules（StikJIT、汉化词表、模块设置、ZC Droid 数据），旧目录自动迁移且不再重建；日志只进 Logs\n- StikJIT 的 result/progress 临时文件用后自动清理，模块缓存有界保留，不再无限堆积",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13553496,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
         {
           "version": "2.0.0.24",
           "date": "2026-12-19T11:24:14Z",
@@ -1244,66 +1298,20 @@
               "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
             }
           }
-        },
-        {
-          "version": "2.0.0.22",
-          "date": "2026-12-19T09:03:17Z",
-          "localizedDescription": "更新时间：2026-12-19 17:03\n\n修复：\n- 桌面图标角标被图标圆角裁切：角标移到图标裁切之外，完整显示\n- 内置 JIT 仍被系统拦截：JIT 载荷改用包内副本加载，Documents 副本会被沙盒拦截；辅助进程载入失败时也会自动改走包内副本\n- 盒子自更新后重开变独立应用：重开前彻底清理旧窗口状态，并明确以窗口方式打开",
-          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 13408795,
-          "minOSVersion": "17.0",
-          "appPermissions": {
-            "entitlements": [
-              "com.apple.developer.healthkit",
-              "com.apple.developer.healthkit.access",
-              "com.apple.developer.healthkit.background-delivery",
-              "com.apple.developer.kernel.increased-memory-limit",
-              "com.apple.security.application-groups",
-              "get-task-allow",
-              "keychain-access-groups"
-            ],
-            "privacy": {
-              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-            }
-          }
         }
       ],
       "releaseChannels": [
         {
           "track": "stable",
           "releases": [
+            {
+              "version": "2.0.0.25",
+              "date": "2026-12-19T12:30:39Z",
+              "localizedDescription": "更新时间：2026-12-19 20:30\n\n修复：\n- 桌面更新横幅的关闭与稍后现在生效（此前点了没反应）\n\n更新：\n- 更新横幅改成 iOS 系统通知样式：液态玻璃、应用图标与标题排版，点按打开更新页，上滑或点 × 关闭，稍后按版本记住\n- 内置 JIT 统一更名为 StikJIT（模块列表、设置页与提示文案）\n- 汉化词表挂到 SideStoreTranslator 模块行：行内齿轮打开词表面板，可看当前版本、检查更新；模块列表顶部不再单放词表卡片\n\n优化：\n- 模块数据统一收进 Documents/ZCModules（StikJIT、汉化词表、模块设置、ZC Droid 数据），旧目录自动迁移且不再重建；日志只进 Logs\n- StikJIT 的 result/progress 临时文件用后自动清理，模块缓存有界保留，不再无限堆积",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13553496,
+              "minOSVersion": "17.0"
+            },
             {
               "version": "2.0.0.24",
               "date": "2026-12-19T11:24:14Z",
@@ -1318,14 +1326,6 @@
               "localizedDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
               "size": 13425695,
-              "minOSVersion": "17.0"
-            },
-            {
-              "version": "2.0.0.22",
-              "date": "2026-12-19T09:03:17Z",
-              "localizedDescription": "更新时间：2026-12-19 17:03\n\n修复：\n- 桌面图标角标被图标圆角裁切：角标移到图标裁切之外，完整显示\n- 内置 JIT 仍被系统拦截：JIT 载荷改用包内副本加载，Documents 副本会被沙盒拦截；辅助进程载入失败时也会自动改走包内副本\n- 盒子自更新后重开变独立应用：重开前彻底清理旧窗口状态，并明确以窗口方式打开",
-              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 13408795,
               "minOSVersion": "17.0"
             }
           ]

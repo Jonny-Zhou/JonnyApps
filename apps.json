@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.30",
+          "buildVersion": "34",
+          "date": "2026-12-19T09:47:10Z",
+          "localizedDescription": "更新时间：2026-12-19 17:45\n\n优化\n- 四个页面切换改为渐隐渐显（约 0.25 秒），去掉滑动和缩放，切换不再跳动\n- 页面预先常驻并合成单层渐隐，切页不卡顿、不闪烁",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1622871,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.29",
           "buildVersion": "33",
           "date": "2026-12-19T09:46:55Z",
@@ -618,11 +636,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.29",
-      "versionDate": "2026-12-19T09:46:55Z",
-      "versionDescription": "更新时间：2026-12-19 17:44\n\n修复\n- LC 里点「导入已添加的源」提示暂无可导入：扩大宿主发现范围，多种宿主目录定位、扫描宿主全部偏好文件与应用组偏好，兼容不同 LC 版本的源存储键名\n- 导入过程写入诊断日志，导入失败可定位原因",
+      "version": "1.0.30",
+      "versionDate": "2026-12-19T09:47:10Z",
+      "versionDescription": "更新时间：2026-12-19 17:45\n\n优化\n- 四个页面切换改为渐隐渐显（约 0.25 秒），去掉滑动和缩放，切换不再跳动\n- 页面预先常驻并合成单层渐隐，切页不卡顿、不闪烁",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1622321,
+      "size": 1622871,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon-v2.png",
       "appPermissions": {
         "entitlements": [

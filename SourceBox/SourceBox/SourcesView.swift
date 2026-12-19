@@ -14,6 +14,8 @@ struct SourcesView: View {
     @State private var errorRecord: SourceRecord?
     /// Working order while editing; committed on 完成 (exit saves).
     @State private var draftOrder: [UUID] = []
+    @State private var importingHost = false
+    @State private var hostImportMessage: String?
 
     private var displayedRecords: [SourceRecord] {
         guard editMode == .active, !draftOrder.isEmpty else { return store.records }
@@ -122,14 +124,32 @@ struct SourcesView: View {
             } message: {
                 Text(store.globalError ?? "")
             }
+            .alert("导入宿主源", isPresented: Binding(
+                get: { hostImportMessage != nil },
+                set: { if !$0 { hostImportMessage = nil } }
+            )) {
+                Button("好") { hostImportMessage = nil }
+            } message: {
+                Text(hostImportMessage ?? "")
+            }
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Button {
-                    showAdd = true
+                Menu {
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Label("添加软件源", systemImage: "plus")
+                    }
+                    Button {
+                        importHostSources()
+                    } label: {
+                        Label("导入宿主源", systemImage: "tray.and.arrow.down")
+                    }
+                    .disabled(importingHost)
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 20, weight: .medium))
@@ -157,6 +177,39 @@ struct SourcesView: View {
         // Button row sits on the same line as the detail page's
         // back-button row (safeTop…safeTop+43).
         .padding(.top, 0)
+    }
+
+    // MARK: Host source import
+
+    /// Imports sources already added in the host LiveContainer.
+    /// Under zContainer (no host source store) or standalone the
+    /// store finds nothing and the alert says so plainly.
+    private func importHostSources() {
+        guard !importingHost else { return }
+        importingHost = true
+        Task { @MainActor in
+            // The preferences scan is small but touches the file
+            // system; run it off-main, then apply on the store.
+            let hostURLs = await Task.detached(priority: .userInitiated) {
+                SourceStore.hostSourceURLsForImport()
+            }.value
+            let report = store.applyHostImport(hostURLs)
+            importingHost = false
+            if !report.foundHostList {
+                hostImportMessage = "暂无可导入的源"
+            } else if report.added > 0 {
+                var message = "已导入 \(report.added) 个源"
+                if report.skippedExisting > 0 {
+                    message += "，跳过 \(report.skippedExisting) 个已存在的"
+                }
+                if report.invalid > 0 {
+                    message += "，\(report.invalid) 个无效"
+                }
+                hostImportMessage = message
+            } else {
+                hostImportMessage = "宿主的源都已添加过了（共 \(report.hostCount) 个）"
+            }
+        }
     }
 
     // MARK: Edit mode (native List reorder)

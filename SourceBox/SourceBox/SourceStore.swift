@@ -1376,6 +1376,137 @@ final class SourceStore: ObservableObject {
         return results
     }
 
+    /// Outcome of importing the host container's source list.
+    struct HostImportReport {
+        /// A host source list was found (even if every entry
+        /// turned out to be a duplicate or invalid).
+        var foundHostList: Bool
+        var hostCount: Int
+        var added: Int
+        var skippedExisting: Int
+        var invalid: Int
+    }
+
+    /// Imports sources the user already added in the host
+    /// LiveContainer. LC persists its source list as a string
+    /// array under `LCAltStoreSourceURLs` in its standard
+    /// UserDefaults (host `Library/Preferences/
+    /// com.kdt.livecontainer.plist`); as a guest the host home
+    /// is reachable via `LC_HOME_PATH` (classic) or
+    /// `LP_HOME_PATH` (LiveProcess), with a bounded walk-up
+    /// from Documents as fallback. zContainer keeps no source
+    /// store, so under ZC (or standalone) nothing is found
+    /// and the import is a no-op. Read-only: the host's list
+    /// is never modified. New sources land enabled and the
+    /// batch refreshes once.
+    func importHostSources() -> HostImportReport {
+        applyHostImport(Self.hostSourceURLsForImport())
+    }
+
+    /// Applies a host source list read off-main: dedupes via
+    /// the normal add path (normalized, enabled), counts the
+    /// outcomes, and refreshes once when anything was added.
+    func applyHostImport(_ hostURLs: [String]?) -> HostImportReport {
+        guard let hostURLs else {
+            return HostImportReport(foundHostList: false, hostCount: 0, added: 0, skippedExisting: 0, invalid: 0)
+        }
+        var report = HostImportReport(foundHostList: true, hostCount: hostURLs.count, added: 0, skippedExisting: 0, invalid: 0)
+        for raw in hostURLs {
+            switch addSource(urlString: raw, refresh: false, reportError: false) {
+            case .added: report.added += 1
+            case .existing: report.skippedExisting += 1
+            case .invalid: report.invalid += 1
+            }
+        }
+        if report.added > 0 {
+            Task { await refreshAll(force: false) }
+        }
+        return report
+    }
+
+    /// The host's stored source URLs, or nil when no host list
+    /// exists (zContainer, standalone install, or an LC that
+    /// never had sources added). Bounded and fail-closed: any
+    /// unreadable or malformed candidate is skipped silently.
+    nonisolated static func hostSourceURLsForImport() -> [String]? {
+        for home in hostHomeCandidates() {
+            if let urls = hostSourceURLs(inHome: home) {
+                return urls
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func hostHomeCandidates() -> [URL] {
+        var candidates: [URL] = []
+        var seen: Set<String> = []
+        func append(_ url: URL) {
+            let path = url.standardizedFileURL.path
+            if seen.insert(path).inserted { candidates.append(url) }
+        }
+        let environment = ProcessInfo.processInfo.environment
+        for key in ["LC_HOME_PATH", "LP_HOME_PATH"] {
+            if let value = environment[key], !value.isEmpty {
+                append(URL(fileURLWithPath: value, isDirectory: true))
+            }
+        }
+        // Fallback: walk up from the guest's Documents toward
+        // the host home (guest data lives under
+        // <host>/Documents/Data/Application/<uuid>). A host
+        // home carries Documents/Applications or the LC
+        // preferences plist; anything else is not a candidate.
+        let fm = FileManager.default
+        if var cursor = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
+            for _ in 0..<6 {
+                let applications = cursor.appending(path: "Documents/Applications", directoryHint: .isDirectory)
+                let lcPrefs = cursor.appending(path: "Library/Preferences/com.kdt.livecontainer.plist", directoryHint: .notDirectory)
+                if fm.fileExists(atPath: applications.path) || fm.fileExists(atPath: lcPrefs.path) {
+                    append(cursor)
+                }
+                cursor = cursor.deletingLastPathComponent()
+            }
+        }
+        return candidates
+    }
+
+    private nonisolated static func hostSourceURLs(inHome home: URL) -> [String]? {
+        let preferences = home.appending(path: "Library/Preferences", directoryHint: .isDirectory)
+        let lcPlist = preferences.appending(path: "com.kdt.livecontainer.plist", directoryHint: .notDirectory)
+        if let urls = sourceURLs(inPlist: lcPlist) {
+            return urls
+        }
+        // LC's bundle ID is fixed, but scan the preferences
+        // folder for the key as well so a renamed host build
+        // still imports. Bounded: small plists only.
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(at: preferences, includingPropertiesForKeys: [.fileSizeKey]) else {
+            return nil
+        }
+        for entry in entries.prefix(200) where entry.pathExtension == "plist" && entry != lcPlist {
+            let size = (try? entry.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size > 0, size <= 4_000_000 else { continue }
+            if let urls = sourceURLs(inPlist: entry) {
+                return urls
+            }
+        }
+        return nil
+    }
+
+    /// `LCAltStoreSourceURLs` from one preferences plist: a
+    /// non-empty array of URL strings, else nil.
+    private nonisolated static func sourceURLs(inPlist url: URL) -> [String]? {
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
+              let dict = plist as? [String: Any],
+              let stored = dict["LCAltStoreSourceURLs"] as? [String] else {
+            return nil
+        }
+        let urls = stored
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return urls.isEmpty ? nil : urls
+    }
+
     func addLocalSource(data: Data, suggestedName: String) {
         // Parsing a 20k-app source takes long enough to freeze the
         // UI on the main thread; parse off-main, land on main.

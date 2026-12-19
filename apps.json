@@ -1106,19 +1106,73 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.23",
-      "versionDate": "2026-12-19T09:31:49Z",
-      "versionDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
+      "version": "2.0.0.24",
+      "versionDate": "2026-12-19T11:24:14Z",
+      "versionDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
+      "localizedDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 13425695,
+      "size": 13530308,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.24",
+          "date": "2026-12-19T11:24:14Z",
+          "localizedDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13530308,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
         {
           "version": "2.0.0.23",
           "date": "2026-12-19T09:31:49Z",
@@ -1232,6 +1286,14 @@
         {
           "track": "stable",
           "releases": [
+            {
+              "version": "2.0.0.24",
+              "date": "2026-12-19T11:24:14Z",
+              "localizedDescription": "更新时间：2026-12-19 19:24\n\n更新：\n- ZCDroid：APK 改由内置安卓转译核心运行。设置 → 高级 → ZCDroid 设置可启用、下载/更新核心（多连接下载、SHA-256 校验、安装后自检）与卸载核心；核心以隐藏客体安装，不占用桌面\n- APK 打开时核心未安装会提示下载核心，下载完成后自动打开；核心就绪时 APK 直接打开，内置 JIT 自动预附加\n- APK 长按菜单精简为打开应用、应用设置、锁定、编辑主屏幕、移除应用；APK 设置页显示核心版本并可跳到 ZCDroid 设置，清除数据同步清除核心侧数据",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13530308,
+              "minOSVersion": "17.0"
+            },
             {
               "version": "2.0.0.23",
               "date": "2026-12-19T09:31:49Z",

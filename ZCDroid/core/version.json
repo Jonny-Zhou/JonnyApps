@@ -1,0 +1,25 @@
+{
+  "bundleIdentifier": "com.jonny.zcdroid",
+  "displayName": "ZC Droid",
+  "latest": null,
+  "name": "ZC Droid",
+  "releaseTemplate": {
+    "build": 1,
+    "date": "YYYY-MM-DDTHH:mm:ss+08:00",
+    "downloadURL": "https://github.com/Jonny-Zhou/Source/releases/download/zcdroid-1.0.0/ZCDroid-1.0.0.ipa",
+    "minimumZCVersion": "2.0.0.23",
+    "notes": "更新说明",
+    "patches": [],
+    "sha256": "",
+    "size": 0,
+    "version": "1.0.0"
+  },
+  "releases": [],
+  "schemaVersion": 1,
+  "status": "not-released",
+  "updateChannel": {
+    "assetNameTemplate": "ZCDroid-{version}.ipa",
+    "manifestURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/main/ZCDroid/core/version.json",
+    "releaseTagPrefix": "zcdroid-"
+  }
+}

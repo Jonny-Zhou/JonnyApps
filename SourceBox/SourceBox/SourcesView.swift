@@ -206,6 +206,8 @@ struct SourcesView: View {
                     message += "，\(report.invalid) 个无效"
                 }
                 hostImportMessage = message
+            } else if report.hostCount == 0 {
+                hostImportMessage = "宿主里还没有添加源"
             } else {
                 hostImportMessage = "宿主的源都已添加过了（共 \(report.hostCount) 个）"
             }

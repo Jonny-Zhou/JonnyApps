@@ -1476,87 +1476,236 @@ final class SourceStore: ObservableObject {
         return report
     }
 
-    /// The host's stored source URLs, or nil when no host list
-    /// exists (zContainer, standalone install, or an LC that
-    /// never had sources added). Bounded and fail-closed: any
-    /// unreadable or malformed candidate is skipped silently.
+    /// The host LC's stored source URLs, or nil when no host
+    /// source store exists (zContainer, standalone install).
+    /// An empty array means a store was located but held no
+    /// sources. Discovery is deliberately wide because LC
+    /// builds differ: several host-home resolutions, every
+    /// preferences plist in the host home and its app-group
+    /// containers, and any source-list key variant. Bounded
+    /// and fail-closed; every attempt lands in
+    /// Application Support/SourceBoxState/import.log (paths
+    /// and counts only, never the URLs themselves).
     nonisolated static func hostSourceURLsForImport() -> [String]? {
-        for home in hostHomeCandidates() {
-            if let urls = hostSourceURLs(inHome: home) {
-                return urls
+        var log = ImportLog()
+        var collected: [String] = []
+        var seen: Set<String> = []
+        var storeFound = false
+        func collect(_ urls: [String], from label: String) {
+            var fresh = 0
+            for raw in urls {
+                let normalized = normalizedSourceURLString(raw)
+                guard let url = URL(string: normalized),
+                      url.scheme == "http" || url.scheme == "https" else { continue }
+                if seen.insert(normalized).inserted {
+                    collected.append(normalized)
+                    fresh += 1
+                }
+            }
+            log.add("\(label): \(urls.count) stored, \(fresh) new")
+        }
+
+        let homes = hostHomeCandidates(log: &log)
+        var prefDirs: [URL] = []
+        var seenDirs: Set<String> = []
+        func addPrefDir(_ dir: URL) {
+            if seenDirs.insert(dir.standardizedFileURL.path).inserted {
+                prefDirs.append(dir)
             }
         }
-        return nil
+        for home in homes {
+            addPrefDir(home.appending(path: "Library/Preferences", directoryHint: .isDirectory))
+            // Some LC builds keep state under Documents; scan
+            // shallow plists there too.
+            addPrefDir(home.appending(path: "Documents", directoryHint: .isDirectory))
+            for group in appGroupContainers(nearHome: home, log: &log) {
+                addPrefDir(group.appending(path: "Library/Preferences", directoryHint: .isDirectory))
+            }
+        }
+        for dir in prefDirs {
+            let result = sourceURLs(inPreferencesDir: dir, log: &log)
+            if result.storeFound { storeFound = true }
+            collect(result.urls, from: dir.path)
+        }
+        log.add("total: \(collected.count) unique, storeFound=\(storeFound)")
+        log.write()
+        if !collected.isEmpty { return collected }
+        return storeFound ? [] : nil
     }
 
-    private nonisolated static func hostHomeCandidates() -> [URL] {
+    /// Diagnostic trail for host import: paths tried and
+    /// per-store counts. Appended per attempt so a failed
+    /// import on a friend's LC can be diagnosed from the log
+    /// alone. URLs are never written.
+    private struct ImportLog {
+        private var lines: [String] = []
+        mutating func add(_ line: String) { lines.append(line) }
+        func write() {
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            var text = "=== import \(stamp) ===\n" + lines.joined(separator: "\n") + "\n"
+            let url = StateFiles.file("import.log")
+            if let existing = try? String(contentsOf: url, encoding: .utf8) {
+                // Keep the log bounded: last ~64KB of history.
+                text = String(existing.suffix(65_536)) + text
+            }
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    private nonisolated static func hostHomeCandidates(log: inout ImportLog) -> [URL] {
         var candidates: [URL] = []
         var seen: Set<String> = []
-        func append(_ url: URL) {
+        func append(_ url: URL, why: String) {
             let path = url.standardizedFileURL.path
-            if seen.insert(path).inserted { candidates.append(url) }
-        }
-        let environment = ProcessInfo.processInfo.environment
-        for key in ["LC_HOME_PATH", "LP_HOME_PATH"] {
-            if let value = environment[key], !value.isEmpty {
-                append(URL(fileURLWithPath: value, isDirectory: true))
+            if seen.insert(path).inserted {
+                candidates.append(url)
+                log.add("home candidate (\(why)): \(path)")
             }
         }
-        // Fallback: walk up from the guest's Documents toward
-        // the host home (guest data lives under
-        // <host>/Documents/Data/Application/<uuid>). A host
-        // home carries Documents/Applications or the LC
-        // preferences plist; anything else is not a candidate.
+        let environment = ProcessInfo.processInfo.environment
+        for key in environment.keys.sorted() where key.hasSuffix("HOME_PATH") {
+            if let value = environment[key], !value.isEmpty {
+                append(URL(fileURLWithPath: value, isDirectory: true), why: "env \(key)")
+            }
+        }
+        // Walk up from every anchor a guest can see: its
+        // Documents and Application Support sit under
+        // <host>/Documents/Data/Application/<uuid>, its bundle
+        // under <host>/Documents/Applications. A host home
+        // carries Documents/Applications or
+        // Documents/Data/Application.
         let fm = FileManager.default
-        if var cursor = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
-            for _ in 0..<6 {
+        var anchors: [URL] = []
+        if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first { anchors.append(docs) }
+        if let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first { anchors.append(support) }
+        anchors.append(Bundle.main.bundleURL)
+        for anchor in anchors {
+            var cursor = anchor
+            for _ in 0..<8 {
                 let applications = cursor.appending(path: "Documents/Applications", directoryHint: .isDirectory)
+                let dataApps = cursor.appending(path: "Documents/Data/Application", directoryHint: .isDirectory)
                 let lcPrefs = cursor.appending(path: "Library/Preferences/com.kdt.livecontainer.plist", directoryHint: .notDirectory)
-                if fm.fileExists(atPath: applications.path) || fm.fileExists(atPath: lcPrefs.path) {
-                    append(cursor)
+                if fm.fileExists(atPath: applications.path)
+                    || fm.fileExists(atPath: dataApps.path)
+                    || fm.fileExists(atPath: lcPrefs.path) {
+                    append(cursor, why: "walk-up from \(anchor.lastPathComponent)")
                 }
                 cursor = cursor.deletingLastPathComponent()
             }
         }
+        if candidates.isEmpty { log.add("home candidates: none") }
         return candidates
     }
 
-    private nonisolated static func hostSourceURLs(inHome home: URL) -> [String]? {
-        let preferences = home.appending(path: "Library/Preferences", directoryHint: .isDirectory)
-        let lcPlist = preferences.appending(path: "com.kdt.livecontainer.plist", directoryHint: .notDirectory)
-        if let urls = sourceURLs(inPlist: lcPlist) {
-            return urls
-        }
-        // LC's bundle ID is fixed, but scan the preferences
-        // folder for the key as well so a renamed host build
-        // still imports. Bounded: small plists only.
+    /// App-group containers sibling to the host home
+    /// (…/Containers/Shared/AppGroup/<uuid>). LC builds that
+    /// keep defaults in a group suite land their preferences
+    /// here. Bounded; unreadable entries are skipped.
+    private nonisolated static func appGroupContainers(nearHome home: URL, log: inout ImportLog) -> [URL] {
         let fm = FileManager.default
-        guard let entries = try? fm.contentsOfDirectory(at: preferences, includingPropertiesForKeys: [.fileSizeKey]) else {
-            return nil
+        // home = …/Containers/Data/Application/<uuid>
+        let containers = home.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let shared = containers.appending(path: "Shared/AppGroup", directoryHint: .isDirectory)
+        guard let entries = try? fm.contentsOfDirectory(at: shared, includingPropertiesForKeys: [.isDirectoryKey]) else {
+            log.add("app-group scan: unreadable \(shared.path)")
+            return []
         }
-        for entry in entries.prefix(200) where entry.pathExtension == "plist" && entry != lcPlist {
-            let size = (try? entry.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            guard size > 0, size <= 4_000_000 else { continue }
-            if let urls = sourceURLs(inPlist: entry) {
-                return urls
-            }
+        var groups: [URL] = []
+        for entry in entries.prefix(40) {
+            let isDir = (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if isDir { groups.append(entry) }
         }
-        return nil
+        log.add("app-group scan: \(groups.count) containers under \(shared.path)")
+        return groups
     }
 
-    /// `LCAltStoreSourceURLs` from one preferences plist: a
-    /// non-empty array of URL strings, else nil.
-    private nonisolated static func sourceURLs(inPlist url: URL) -> [String]? {
+    /// Every source URL stored in one preferences directory:
+    /// all plists (bounded count/size), any source-list key
+    /// variant. `storeFound` reports whether a source store
+    /// was located at all, even an empty one.
+    private nonisolated static func sourceURLs(inPreferencesDir dir: URL, log: inout ImportLog) -> (urls: [String], storeFound: Bool) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey]) else {
+            log.add("prefs dir unreadable: \(dir.path)")
+            return ([], false)
+        }
+        var urls: [String] = []
+        var storeFound = false
+        var scanned = 0
+        for entry in entries.prefix(300) where entry.pathExtension == "plist" {
+            let size = (try? entry.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size > 0, size <= 4_000_000 else { continue }
+            scanned += 1
+            let result = sourceURLs(inPlist: entry)
+            if result.storeFound { storeFound = true }
+            if !result.urls.isEmpty {
+                log.add("plist \(entry.lastPathComponent): \(result.urls.count) urls")
+                urls.append(contentsOf: result.urls)
+            }
+        }
+        log.add("prefs dir \(dir.path): \(scanned) plists scanned, \(urls.count) urls, storeFound=\(storeFound)")
+        return (urls, storeFound)
+    }
+
+    /// Source URLs from one plist. LC's canonical storage is
+    /// a string array under `LCAltStoreSourceURLs`, but fork
+    /// and version variants differ, so extraction accepts:
+    /// any key containing "source" holding a string, a
+    /// string array, or an array of dicts with URL fields;
+    /// plus any string array that is entirely http(s) URLs
+    /// with at least one .json entry. Nested dicts are
+    /// searched two levels deep.
+    private nonisolated static func sourceURLs(inPlist url: URL) -> (urls: [String], storeFound: Bool) {
         guard let data = try? Data(contentsOf: url),
               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
-              let dict = plist as? [String: Any],
-              let stored = dict["LCAltStoreSourceURLs"] as? [String] else {
-            return nil
+              let dict = plist as? [String: Any] else {
+            return ([], false)
         }
-        let urls = stored
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        return urls.isEmpty ? nil : urls
+        var urls: [String] = []
+        var storeFound = false
+        func harvest(_ value: Any, keyIsSource: Bool) {
+            switch value {
+            case let strings as [String]:
+                let cleaned = strings
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                if keyIsSource {
+                    storeFound = true
+                    urls.append(contentsOf: cleaned.filter { $0.hasPrefix("http://") || $0.hasPrefix("https://") })
+                } else if !cleaned.isEmpty,
+                          cleaned.allSatisfy({ $0.hasPrefix("http://") || $0.hasPrefix("https://") }),
+                          cleaned.contains(where: { $0.contains(".json") }) {
+                    storeFound = true
+                    urls.append(contentsOf: cleaned)
+                }
+            case let string as String:
+                if keyIsSource, string.hasPrefix("http://") || string.hasPrefix("https://") {
+                    storeFound = true
+                    urls.append(string)
+                }
+            case let dicts as [[String: Any]]:
+                for dict in dicts {
+                    for (k, v) in dict where k.lowercased().contains("url") {
+                        if let s = v as? String, s.hasPrefix("http://") || s.hasPrefix("https://") {
+                            if keyIsSource { storeFound = true }
+                            urls.append(s)
+                        }
+                    }
+                }
+            default:
+                break
+            }
+        }
+        func walk(_ dict: [String: Any], depth: Int) {
+            for (key, value) in dict {
+                harvest(value, keyIsSource: key.lowercased().contains("source"))
+                if depth < 2, let nested = value as? [String: Any] {
+                    walk(nested, depth: depth + 1)
+                }
+            }
+        }
+        walk(dict, depth: 0)
+        return (urls, storeFound)
     }
 
     func addLocalSource(data: Data, suggestedName: String) {

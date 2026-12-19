@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.31",
+          "buildVersion": "35",
+          "date": "2026-12-19T10:24:41Z",
+          "localizedDescription": "更新时间：2026-12-19 18:22\n\n更新\n- 在 LiveContainer 里安装和更新软件：安装包交给 LiveContainer 自己的安装入口完成\n- 盒子自更新在 LiveContainer 里也能走通\n\n修复\n- LiveContainer 里不再误报「未能把更新交给 zContainer」，提示按实际宿主显示\n- 安装完成以宿主实际安装版本为准确认，不再提前报成功",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1635141,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.30",
           "buildVersion": "34",
           "date": "2026-12-19T09:47:10Z",
@@ -636,11 +654,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.30",
-      "versionDate": "2026-12-19T09:47:10Z",
-      "versionDescription": "更新时间：2026-12-19 17:45\n\n优化\n- 四个页面切换改为渐隐渐显（约 0.25 秒），去掉滑动和缩放，切换不再跳动\n- 页面预先常驻并合成单层渐隐，切页不卡顿、不闪烁",
+      "version": "1.0.31",
+      "versionDate": "2026-12-19T10:24:41Z",
+      "versionDescription": "更新时间：2026-12-19 18:22\n\n更新\n- 在 LiveContainer 里安装和更新软件：安装包交给 LiveContainer 自己的安装入口完成\n- 盒子自更新在 LiveContainer 里也能走通\n\n修复\n- LiveContainer 里不再误报「未能把更新交给 zContainer」，提示按实际宿主显示\n- 安装完成以宿主实际安装版本为准确认，不再提前报成功",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1622871,
+      "size": 1635141,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon-v2.png",
       "appPermissions": {
         "entitlements": [

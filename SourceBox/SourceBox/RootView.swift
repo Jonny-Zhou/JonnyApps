@@ -52,9 +52,10 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // All four pages stay alive; switching crossfades + slides
-            // instead of rebuilding the incoming page (the old switch
-            // rebuilt the whole list on every tap and stuttered).
+            // All four pages stay alive; switching is a pure
+            // crossfade instead of rebuilding the incoming page
+            // (the old switch rebuilt the whole list on every tap
+            // and stuttered).
             ZStack {
                 page(.sources) { SourcesView(retapCount: retapCounts[.sources] ?? 0) }
                 page(.apps) { AppsView(retapCount: retapCounts[.apps] ?? 0) }
@@ -83,14 +84,21 @@ struct RootView: View {
             store.autoRefreshIfNeeded()
         }
         .onChange(of: tab) { _, newTab in
-            // Reconcile installed state + pending install results on page
-            // switches so 已安装 never waits for the next full refresh.
-            store.refreshInstalled()
-            DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
-            // Entering 软件/更新 checks for updates proactively;
-            // the freshness throttle makes rapid tab flips cheap.
-            if newTab == .apps || newTab == .updates {
-                store.autoRefreshIfNeeded()
+            // Page-switch bookkeeping runs after the 0.25s
+            // crossfade so the fade itself never contends with
+            // scan/refresh work on the main thread (60fps feel).
+            // A rapid re-switch supersedes the pending pass.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.27) {
+                guard tab == newTab else { return }
+                // Reconcile installed state + pending install results on page
+                // switches so 已安装 never waits for the next full refresh.
+                store.refreshInstalled()
+                DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+                // Entering 软件/更新 checks for updates proactively;
+                // the freshness throttle makes rapid tab flips cheap.
+                if newTab == .apps || newTab == .updates {
+                    store.autoRefreshIfNeeded()
+                }
             }
         }
         .onChange(of: pendingTab) { _, pending in
@@ -116,16 +124,22 @@ struct RootView: View {
         }
     }
 
+    /// Page switch is a pure crossfade （渐隐渐显）: the outgoing
+    /// page fades out while the incoming fades in, ~0.25s, with
+    /// no slide or scale so nothing jumps. All four pages stay
+    /// alive and laid out in the stack from launch, so a switch
+    /// never pays first-render cost. Each page is composited
+    /// into a single layer before the opacity animation, so the
+    /// fade runs on the GPU as one quad per page — no per-frame
+    /// re-render of lists or glass, no double-blend flash.
     private func page<Content: View>(_ item: SourceBoxTab, @ViewBuilder content: () -> Content) -> some View {
         let active = tab == item
-        let direction: CGFloat = item.rawValue >= tab.rawValue ? 1 : -1
         return content()
+            .compositingGroup()
             .opacity(active && pagesVisible ? 1 : 0)
-            .offset(x: active ? 0 : 18 * direction)
-            .scaleEffect(active ? 1 : 0.985)
             .allowsHitTesting(active)
             .zIndex(active ? 1 : 0)
-            .animation(.spring(response: 0.34, dampingFraction: 0.88), value: tab)
+            .animation(.easeInOut(duration: 0.25), value: tab)
     }
 }
 

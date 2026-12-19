@@ -1,10 +1,10 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": "1.0.3",
+  "latest": "1.0.4",
   "name": "ZC Droid",
   "releaseTemplate": {
-    "build": "4",
+    "build": "5",
     "date": "YYYY-MM-DDTHH:mm:ss+08:00",
     "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.3/ZCDroid-1.0.3.ipa",
     "minimumZCVersion": "2.0.0.25",
@@ -15,6 +15,17 @@
     "version": "1.0.3"
   },
   "releases": [
+    {
+      "build": "5",
+      "date": "2026-12-19T21:47:40+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.4/ZCDroid-1.0.4.ipa",
+      "minimumZCVersion": "2.0.0.25",
+      "notes": "JIT 门控真修复（只认双映射、失败可重试）；日志回环修复；启动屏显示 APK 图标与名称；官方安卓图标（浅色绿底/深色版）。",
+      "patches": [],
+      "sha256": "d032e696dd4f2f5a4ae028afe777352ef8e5d2650b30b431841e731e1806ad00",
+      "size": 54713002,
+      "version": "1.0.4"
+    },
     {
       "version": "1.0.3",
       "build": "4",

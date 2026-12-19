@@ -1052,19 +1052,73 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.22",
-      "versionDate": "2026-12-19T09:03:17Z",
-      "versionDescription": "更新时间：2026-12-19 17:03\n\n修复：\n- 桌面图标角标被图标圆角裁切：角标移到图标裁切之外，完整显示\n- 内置 JIT 仍被系统拦截：JIT 载荷改用包内副本加载，Documents 副本会被沙盒拦截；辅助进程载入失败时也会自动改走包内副本\n- 盒子自更新后重开变独立应用：重开前彻底清理旧窗口状态，并明确以窗口方式打开",
+      "version": "2.0.0.23",
+      "versionDate": "2026-12-19T09:31:49Z",
+      "versionDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 17:03\n\n修复：\n- 桌面图标角标被图标圆角裁切：角标移到图标裁切之外，完整显示\n- 内置 JIT 仍被系统拦截：JIT 载荷改用包内副本加载，Documents 副本会被沙盒拦截；辅助进程载入失败时也会自动改走包内副本\n- 盒子自更新后重开变独立应用：重开前彻底清理旧窗口状态，并明确以窗口方式打开",
+      "localizedDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 13408795,
+      "size": 13425695,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.23",
+          "date": "2026-12-19T09:31:49Z",
+          "localizedDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13425695,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
         {
           "version": "2.0.0.22",
           "date": "2026-12-19T09:03:17Z",
@@ -1124,6 +1178,14 @@
         {
           "track": "stable",
           "releases": [
+            {
+              "version": "2.0.0.23",
+              "date": "2026-12-19T09:31:49Z",
+              "localizedDescription": "更新时间：2026-12-19 17:31\n\n更新：\n- 盒子卸载联动：盒子长按卸载应用时，zContainer 会关闭该应用的运行窗口并删除应用本体、数据与钥匙串\n- 桌面 Muse 快捷方式新增深色图标，深色模式下与其它图标一致",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13425695,
+              "minOSVersion": "17.0"
+            },
             {
               "version": "2.0.0.22",
               "date": "2026-12-19T09:03:17Z",

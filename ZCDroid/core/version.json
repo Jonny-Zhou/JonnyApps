@@ -1,20 +1,33 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": "1.0.1",
+  "latest": "1.0.2",
   "name": "ZC Droid",
   "releaseTemplate": {
-    "build": "2",
+    "build": "3",
     "date": "YYYY-MM-DDTHH:mm:ss+08:00",
-    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.1/ZCDroid-1.0.1.ipa",
+    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.2/ZCDroid-1.0.2.ipa",
     "minimumZCVersion": "2.0.0.25",
     "notes": "更新说明",
     "patches": [],
-    "sha256": "",
-    "size": 0,
-    "version": "1.0.1"
+    "sha256": "b88a9b570be11ede140fbff7f075d20ab50abb546b2cb6cc7459ee1850b368d0",
+    "size": 54720974,
+    "version": "1.0.2"
   },
   "releases": [
+    {
+      "version": "1.0.2",
+      "build": "3",
+      "date": "2026-12-19T21:16:54+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.2/ZCDroid-1.0.2.ipa",
+      "size": 54720974,
+      "sha256": "b88a9b570be11ede140fbff7f075d20ab50abb546b2cb6cc7459ee1850b368d0",
+      "minimumZCVersion": "2.0.0.25",
+      "notes": "恢复 JIT 门控（启动前等待 JIT 就绪），修复应用启动即退出；package 校验、运行中切换、损坏配置文案、splits 警告；日志镜像到 ZCModules/ZCDroid/Logs。",
+      "patches": [
+        "0001-progressbar-indeterminate-null"
+      ]
+    },
     {
       "build": "2",
       "date": "2026-12-19T20:40:22+08:00",

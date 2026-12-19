@@ -1,22 +1,36 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": null,
+  "latest": "1.0.0",
   "name": "ZC Droid",
   "releaseTemplate": {
     "build": 1,
     "date": "YYYY-MM-DDTHH:mm:ss+08:00",
-    "downloadURL": "https://github.com/Jonny-Zhou/Source/releases/download/zcdroid-1.0.0/ZCDroid-1.0.0.ipa",
-    "minimumZCVersion": "2.0.0.23",
+    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.0/ZCDroid-1.0.0.ipa",
+    "minimumZCVersion": "2.0.0.24",
     "notes": "更新说明",
     "patches": [],
     "sha256": "",
     "size": 0,
     "version": "1.0.0"
   },
-  "releases": [],
+  "releases": [
+    {
+      "build": 1,
+      "date": "2026-12-19T19:36:13+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.0/ZCDroid-1.0.0.ipa",
+      "minimumZCVersion": "2.0.0.24",
+      "notes": "首个核心版：Husk 转译层极简客体（不含 QEMU/PS4 与外壳），打入补丁 0001 修复 Material 进度指示器崩溃；ICU 与字体已瘦身。未经真机测试，待 ZC 窗口内验证窗口/触摸/JIT。",
+      "patches": [
+        "0001-progressbar-indeterminate-null"
+      ],
+      "sha256": "d88e48ae0af3de809efbc5699ae61e1fddf6365df6894227adbf3322e847ed05",
+      "size": 54715448,
+      "version": "1.0.0"
+    }
+  ],
   "schemaVersion": 1,
-  "status": "not-released",
+  "status": "released",
   "updateChannel": {
     "assetNameTemplate": "ZCDroid-{version}.ipa",
     "manifestURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/main/ZCDroid/core/version.json",

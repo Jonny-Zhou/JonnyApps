@@ -109,7 +109,7 @@ struct DownloadsView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 102)
+                .padding(.bottom, 78)
             }
             .navigationBarHidden(true)
             .tabRetapScroll(retapCount: retapCount)

@@ -798,7 +798,7 @@ struct SourceAppsView: View {
             }
             .padding(.top, 1)
             .padding(.horizontal, 16)
-            .padding(.bottom, 102)
+            .padding(.bottom, 78)
         }
         .onChange(of: sortRaw) { _, _ in revealLimit = 240 }
         .task(id: store.catalogGeneration) {

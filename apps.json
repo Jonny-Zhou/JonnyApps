@@ -116,6 +116,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.18",
+          "buildVersion": "22",
+          "date": "2026-12-19T07:33:25Z",
+          "localizedDescription": "更新时间：2026-12-19 15:31\n\n修复\n- 冷启动软件页要等 5-8 秒才出内容：目录快照瘦身到首屏必需字段、快照与源缓存并行加载、源缓存并行解析，先出内容再后台刷新\n- 启动时不再重复强制扫描已安装列表，减少首帧抢占\n\n优化\n- 两万级目录重建提速：垃圾条目判定去掉逐条正则与重复分配\n- 首屏图标预取收敛到第一屏，滚动预取不变",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 903101,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.17",
           "buildVersion": "21",
           "date": "2026-12-18T21:59:01Z",
@@ -460,11 +478,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.17",
-      "versionDate": "2026-12-18T21:59:01Z",
-      "versionDescription": "更新时间：2026-12-19 05:56\n\n优化\n- Dock 栏下移贴近屏幕底部\n- 软件页与源详情页四条基线对齐（标题、第一块、第二块、首行卡片），切换不再上下错层\n- 源详情长简介截断显示，点按查看全文",
+      "version": "1.0.18",
+      "versionDate": "2026-12-19T07:33:25Z",
+      "versionDescription": "更新时间：2026-12-19 15:31\n\n修复\n- 冷启动软件页要等 5-8 秒才出内容：目录快照瘦身到首屏必需字段、快照与源缓存并行加载、源缓存并行解析，先出内容再后台刷新\n- 启动时不再重复强制扫描已安装列表，减少首帧抢占\n\n优化\n- 两万级目录重建提速：垃圾条目判定去掉逐条正则与重复分配\n- 首屏图标预取收敛到第一屏，滚动预取不变",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 900425,
+      "size": 903101,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

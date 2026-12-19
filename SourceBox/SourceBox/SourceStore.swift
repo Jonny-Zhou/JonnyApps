@@ -1658,21 +1658,80 @@ final class SourceStore: ObservableObject {
         // and forced rescans only competed with first paint.
         if force { refreshInstalled(force: true) }
         let targets = records.filter { $0.enabled && !$0.isLocalFile }
+        if force {
+            // A manual round counts as the latest attempt, so a
+            // failed source isn't auto-retried seconds later.
+            let now = Date()
+            for record in targets { lastAutoAttemptAt[record.id] = now }
+        }
+        await refreshTargets(targets, force: force)
+        if force { refreshInstalled(force: true) }
+    }
+
+    /// Refreshes targets with bounded concurrency (3 at a time).
+    /// Each landing payload republishes the catalog on its own
+    /// (payloads.didSet), so updates surface incrementally while
+    /// slower sources are still in flight.
+    private func refreshTargets(_ targets: [SourceRecord], force: Bool) async {
         await withTaskGroup(of: Void.self) { group in
             var iterator = targets.makeIterator()
-            var running = 0
             func enqueueNext() {
                 guard let record = iterator.next() else { return }
-                running += 1
                 group.addTask { await self.refreshSource(record.id, force: force) }
             }
             for _ in 0..<min(3, targets.count) { enqueueNext() }
-            for await _ in group {
-                running -= 1
-                enqueueNext()
-            }
+            for await _ in group { enqueueNext() }
         }
-        if force { refreshInstalled(force: true) }
+    }
+
+    // MARK: Proactive update checks
+
+    /// How old a source's data may be before an automatic check
+    /// refetches it. Conditional requests (ETag / Last-Modified)
+    /// make the common no-change case a cheap 304, so five
+    /// minutes keeps update detection prompt without hammering
+    /// servers. The same window throttles retries of a source
+    /// whose fetch keeps failing.
+    private let autoRefreshFreshness: TimeInterval = 5 * 60
+    /// Last automatic (or manual) refresh attempt per source.
+    private var lastAutoAttemptAt: [UUID: Date] = [:]
+    private var autoRefreshTask: Task<Void, Never>?
+
+    /// Proactive update check: called on app foreground and on
+    /// entering the 软件/更新 pages. Cache keeps rendering while
+    /// stale sources refetch in the background; every landing
+    /// payload republishes the catalog incrementally, so update
+    /// badges and counts move live. Pull-to-refresh
+    /// (refreshAll force) remains the manual override.
+    func autoRefreshIfNeeded() {
+        guard autoRefreshTask == nil else { return }
+        autoRefreshTask = Task { @MainActor in
+            defer { autoRefreshTask = nil }
+            await performAutoRefresh()
+        }
+    }
+
+    private func performAutoRefresh() async {
+        // Staleness is judged against loaded payloads; never race
+        // the initial cache load into a redundant full refetch.
+        await cacheLoadTask?.value
+        let now = Date()
+        let stale = records.filter { record in
+            guard record.enabled, !record.isLocalFile else { return false }
+            if let attempt = lastAutoAttemptAt[record.id],
+               now.timeIntervalSince(attempt) < autoRefreshFreshness { return false }
+            guard payloads[record.id] != nil, let last = record.lastFetchedAt else { return true }
+            return now.timeIntervalSince(last) >= autoRefreshFreshness
+        }
+        guard !stale.isEmpty else { return }
+        for record in stale { lastAutoAttemptAt[record.id] = now }
+        ColdStartLog.mark("auto refresh targets=\(stale.count)")
+        // Installed state first, so freshly landed payloads
+        // classify against current installs; again at the end
+        // for anything installed/uninstalled mid-round.
+        refreshInstalled()
+        await refreshTargets(stale, force: true)
+        refreshInstalled()
     }
 
     /// UDID that applies to a source: per-source override, else global.

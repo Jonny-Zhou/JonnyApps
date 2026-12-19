@@ -50,6 +50,10 @@ struct SourceBoxApp: App {
                             store.refreshInstalled()
                             downloads.resumeAfterForeground()
                             DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+                            // Returning to the foreground checks for
+                            // updates proactively (throttled inside);
+                            // cache keeps rendering meanwhile.
+                            store.autoRefreshIfNeeded()
                         }
                     }
                 }

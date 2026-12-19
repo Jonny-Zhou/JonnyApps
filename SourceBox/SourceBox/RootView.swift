@@ -77,13 +77,21 @@ struct RootView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .task {
-            await store.refreshAll(force: false)
+            // Proactive check at launch: cache paints first, stale
+            // sources refetch in the background (5-minute freshness
+            // throttle inside).
+            store.autoRefreshIfNeeded()
         }
-        .onChange(of: tab) { _, _ in
+        .onChange(of: tab) { _, newTab in
             // Reconcile installed state + pending install results on page
             // switches so 已安装 never waits for the next full refresh.
             store.refreshInstalled()
             DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
+            // Entering 软件/更新 checks for updates proactively;
+            // the freshness throttle makes rapid tab flips cheap.
+            if newTab == .apps || newTab == .updates {
+                store.autoRefreshIfNeeded()
+            }
         }
         .onChange(of: pendingTab) { _, pending in
             if let pending {

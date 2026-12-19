@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.33",
+          "buildVersion": "37",
+          "date": "2026-12-19T13:54:26Z",
+          "localizedDescription": "更新时间：2026-12-19 21:52\n\n修复\n- 切后台后下载不再停止：后台继续下载，回前台自动衔接进度\n- 后台下载出错自动重试，不用回前台才恢复",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1661278,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.32",
           "buildVersion": "36",
           "date": "2026-12-19T11:44:21Z",
@@ -672,11 +690,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.32",
-      "versionDate": "2026-12-19T11:44:21Z",
-      "versionDescription": "更新时间：2026-12-19 19:40\n\n修复\n- LiveContainer 里「导入已添加的源」读不到源：改为运行时活读宿主源列表，多通道兜底并缓存上次成功结果\n- LiveContainer 里安装失败：安装包暂存改到宿主 Documents/SourceBoxStaging（不再用系统投递目录 Inbox），LiveProcess 模式改走宿主直达安装通道\n- 安装前校验安装包完整性与目标一致，错包不再交给宿主\n\n优化\n- 新增安装交接诊断日志 install.log，导入日志记录每条读取通道\n- 暂存安装包保留 24 小时，确认弹窗久置也能装",
+      "version": "1.0.33",
+      "versionDate": "2026-12-19T13:54:26Z",
+      "versionDescription": "更新时间：2026-12-19 21:52\n\n修复\n- 切后台后下载不再停止：后台继续下载，回前台自动衔接进度\n- 后台下载出错自动重试，不用回前台才恢复",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1654070,
+      "size": 1661278,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon-v2.png",
       "appPermissions": {
         "entitlements": [

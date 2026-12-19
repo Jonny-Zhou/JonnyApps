@@ -118,10 +118,10 @@
         {
           "version": "1.0.21",
           "buildVersion": "25",
-          "date": "2026-12-19T08:20:20Z",
-          "localizedDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入宿主源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
+          "date": "2026-12-19T08:21:13Z",
+          "localizedDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-          "size": 3217727,
+          "size": 3217693,
           "minOSVersion": "26.0",
           "appPermissions": {
             "entitlements": [
@@ -533,10 +533,10 @@
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
       "version": "1.0.21",
-      "versionDate": "2026-12-19T08:20:20Z",
-      "versionDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入宿主源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
+      "versionDate": "2026-12-19T08:21:13Z",
+      "versionDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 3217727,
+      "size": 3217693,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.28",
+          "buildVersion": "32",
+          "date": "2026-12-19T09:09:21Z",
+          "localizedDescription": "更新时间：2026-12-19 17:08\n\n更新\n- 软件卡片长按菜单：打开应用、复制链接、卸载应用（红色，卸载前确认）\n\n修复\n- 已安装版本以应用包内版本为准：更新完不再重复提示同一更新\n- 盒子自更新后立即按新版本显示，不再提示刚装好的更新",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1614503,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.27",
           "buildVersion": "31",
           "date": "2026-12-19T09:03:49Z",
@@ -582,11 +600,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.27",
-      "versionDate": "2026-12-19T09:03:49Z",
-      "versionDescription": "更新时间：2026-12-19 17:03\n\n修复\n- 图标缓存增加回源校验：同地址换了新图标会自动更新，不再一直显示旧图标\n- 刷新源后自动校验该源的图标，旧缓存首次打开即更新\n- SourceBox 图标地址换新，客户端立即拿到新图标",
+      "version": "1.0.28",
+      "versionDate": "2026-12-19T09:09:21Z",
+      "versionDescription": "更新时间：2026-12-19 17:08\n\n更新\n- 软件卡片长按菜单：打开应用、复制链接、卸载应用（红色，卸载前确认）\n\n修复\n- 已安装版本以应用包内版本为准：更新完不再重复提示同一更新\n- 盒子自更新后立即按新版本显示，不再提示刚装好的更新",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1592964,
+      "size": 1614503,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon-v2.png",
       "appPermissions": {
         "entitlements": [

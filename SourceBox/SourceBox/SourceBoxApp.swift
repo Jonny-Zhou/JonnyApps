@@ -18,6 +18,9 @@ struct SourceBoxApp: App {
     @StateObject private var downloads = DownloadEngine()
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingTab: SourceBoxTab?
+    /// Mirror of scenePhase for the delayed inactive handoff
+    /// check (environment reads inside a Task are unreliable).
+    @State private var phaseMirror: ScenePhase = .active
 
     init() {
         URLCache.shared.memoryCapacity = 16 * 1024 * 1024
@@ -41,6 +44,29 @@ struct SourceBoxApp: App {
                     DispatchCoordinator.shared.checkPendingResults(store: store, downloads: downloads)
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    phaseMirror = phase
+                    if phase == .background {
+                        // Scene-level backgrounding is the signal
+                        // that fires when the box window is
+                        // minimized inside zContainer/LiveContainer
+                        // (the host app stays foreground, so the
+                        // app-level notification alone was not
+                        // enough — 1.0.33). Hand downloads to the
+                        // background session synchronously.
+                        downloads.handleAppBackground()
+                    } else if phase == .inactive {
+                        // Some container window states only
+                        // deactivate the scene before suspending
+                        // the process; hand off if still inactive
+                        // after a grace window (transient banners
+                        // return to .active and skip this).
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(3))
+                            if phaseMirror != .active {
+                                downloads.handleAppBackground()
+                            }
+                        }
+                    }
                     if phase == .active {
                         // Let the first frame render from cache before
                         // reconciling installed state (resume black-screen

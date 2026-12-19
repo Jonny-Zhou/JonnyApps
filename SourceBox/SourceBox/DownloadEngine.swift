@@ -350,6 +350,9 @@ final class DownloadEngine: NSObject, ObservableObject {
         var segment: Int
         var from: Int64
         var to: Int64
+        /// Background retries already spent on this range.
+        /// Optional so maps persisted by older builds decode.
+        var retries: Int?
     }
 
     /// Per-job foreground runtime. All state lives on the main
@@ -472,7 +475,12 @@ final class DownloadEngine: NSObject, ObservableObject {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.handOffToBackground() }
+            // Synchronous on purpose (1.0.33): the old Task hop
+            // could lose the race against process suspension, so
+            // the handoff never ran and downloads simply stopped
+            // in the background. The observer queue is .main, so
+            // assumeIsolated is sound.
+            MainActor.assumeIsolated { self?.handleAppBackground() }
         }
     }
 
@@ -2242,14 +2250,36 @@ final class DownloadEngine: NSObject, ObservableObject {
 
     // MARK: Background handoff
 
+    /// Entry point for every backgrounding signal (scenePhase
+    /// .background, delayed .inactive, didEnterBackground).
+    /// Runs under a background-task assertion so suspension
+    /// cannot cut the handoff off midway (1.0.33).
+    func handleAppBackground() {
+        var assertion = UIBackgroundTaskIdentifier.invalid
+        assertion = UIApplication.shared.beginBackgroundTask(withName: "sourcebox-bg-handoff") {
+            if assertion != .invalid {
+                UIApplication.shared.endBackgroundTask(assertion)
+                assertion = .invalid
+            }
+        }
+        handOffToBackground()
+        if assertion != .invalid {
+            UIApplication.shared.endBackgroundTask(assertion)
+        }
+    }
+
     /// App backgrounded: foreground data tasks stop, the segment
     /// map persists, and each unfinished segment remainder hands
     /// off to a background download task (system-scheduled, runs
-    /// while suspended/terminated). At most 8 ranges per job;
-    /// the rest resume on foreground return.
+    /// while suspended/terminated). Every missing range hands
+    /// off (the background session queues them), so a download
+    /// can finish entirely in the background. Idempotent: the
+    /// scene and app-level signals both fire, the second is a
+    /// no-op.
     private func handOffToBackground() {
         for runtime in runtimes.values {
             guard let job = jobs.first(where: { $0.id == runtime.jobID }), job.state == .downloading else { continue }
+            guard !runtime.backgrounded else { continue }
             runtime.backgrounded = true
             runtime.tickTask?.cancel()
             runtime.tickTask = nil
@@ -2262,22 +2292,17 @@ final class DownloadEngine: NSObject, ObservableObject {
             persistSegments(runtime: runtime, fsync: true)
             try? runtime.fileHandle?.close()
             runtime.fileHandle = nil
-            guard let finalURL = runtime.finalURL else { continue }
+            guard let finalURL = runtime.finalURL else {
+                log(runtime.jobID, "bg handoff deferred: still probing, foreground restart will resume")
+                continue
+            }
             let missing = ResumePlanner.missingRanges(segments: runtime.segments)
-            for range in missing.prefix(8) {
-                var request = URLRequest(url: finalURL)
-                request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-                if range.to >= range.from {
-                    request.setValue("bytes=\(range.from)-\(range.to)", forHTTPHeaderField: "Range")
-                } else {
-                    request.setValue("bytes=\(range.from)-", forHTTPHeaderField: "Range")
-                }
-                let task = backgroundSession.downloadTask(with: request)
-                task.taskDescription = "\(runtime.jobID.uuidString)|\(range.segment)|\(range.from)|\(range.to)"
-                backgroundTasks[task.taskIdentifier] = BackgroundTaskInfo(
-                    jobID: runtime.jobID, segment: range.segment, from: range.from, to: range.to
+            log(runtime.jobID, "bg handoff: \(missing.count) ranges to background session")
+            for range in missing {
+                makeBackgroundTask(
+                    info: BackgroundTaskInfo(jobID: runtime.jobID, segment: range.segment, from: range.from, to: range.to),
+                    finalURL: finalURL
                 )
-                task.resume()
             }
         }
         // Persist task identities: when the zContainer host courier
@@ -2289,6 +2314,23 @@ final class DownloadEngine: NSObject, ObservableObject {
         for (taskID, info) in backgroundTasks { map[String(taskID)] = info }
         saveBackgroundTaskMap(map)
         saveJobs()
+    }
+
+    /// Creates and resumes one background download task for a
+    /// segment range, registering it for delegate routing and
+    /// the persisted courier map.
+    private func makeBackgroundTask(info: BackgroundTaskInfo, finalURL: URL) {
+        var request = URLRequest(url: finalURL)
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        if info.to >= info.from {
+            request.setValue("bytes=\(info.from)-\(info.to)", forHTTPHeaderField: "Range")
+        } else {
+            request.setValue("bytes=\(info.from)-", forHTTPHeaderField: "Range")
+        }
+        let task = backgroundSession.downloadTask(with: request)
+        task.taskDescription = "\(info.jobID.uuidString)|\(info.segment)|\(info.from)|\(info.to)"
+        backgroundTasks[task.taskIdentifier] = info
+        task.resume()
     }
 
     private var backgroundTaskMapFile: URL {
@@ -2668,7 +2710,29 @@ extension DownloadEngine: URLSessionDataDelegate {
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if session.configuration.identifier == "com.jonny.sourcebox.downloads" {
             Task { @MainActor in
+                guard let info = self.backgroundTasks[task.taskIdentifier] else { return }
                 self.backgroundTasks[task.taskIdentifier] = nil
+                // A background range that errors while the app is
+                // still backgrounded retries in place (up to 2x);
+                // foreground return restarts the fast engine from
+                // the map, so no retry is needed there. Our own
+                // cancels (foreground return, pause) never retry.
+                guard let error, (error as NSError).code != NSURLErrorCancelled,
+                      UIApplication.shared.applicationState != .active,
+                      let job = self.jobs.first(where: { $0.id == info.jobID }), job.state == .downloading,
+                      let finalURL = job.finalURL ?? job.url else { return }
+                let retries = info.retries ?? 0
+                guard retries < 2 else {
+                    self.log(info.jobID, "bg range seg=\(info.segment) failed after retries: \(error.localizedDescription)")
+                    return
+                }
+                self.log(info.jobID, "bg range seg=\(info.segment) retry \(retries + 1): \(error.localizedDescription)")
+                var next = info
+                next.retries = retries + 1
+                self.makeBackgroundTask(info: next, finalURL: finalURL)
+                var map = self.loadBackgroundTaskMap()
+                for (taskID, value) in self.backgroundTasks { map[String(taskID)] = value }
+                self.saveBackgroundTaskMap(map)
             }
             return
         }
@@ -2724,7 +2788,20 @@ extension DownloadEngine: URLSessionDownloadDelegate {
         // Move the temp file out before this callback returns.
         let moved = FileManager.default.temporaryDirectory.appending(path: "sourcebox-bg-\(UUID().uuidString)")
         let movedOK = (try? FileManager.default.moveItem(at: location, to: moved)) != nil
+        // Hold a background-task assertion across the merge so
+        // a wake-for-events suspension cannot strand the range
+        // unmerged in the temp directory (1.0.33).
+        var assertion = UIBackgroundTaskIdentifier.invalid
+        assertion = UIApplication.shared.beginBackgroundTask(withName: "sourcebox-bg-merge") {
+            if assertion != .invalid {
+                UIApplication.shared.endBackgroundTask(assertion)
+                assertion = .invalid
+            }
+        }
         Task { @MainActor in
+            defer {
+                if assertion != .invalid { UIApplication.shared.endBackgroundTask(assertion) }
+            }
             guard let info = self.backgroundTasks[taskID] else {
                 if movedOK { try? FileManager.default.removeItem(at: moved) }
                 return
@@ -2735,7 +2812,28 @@ extension DownloadEngine: URLSessionDownloadDelegate {
                 return
             }
             try? FileManager.default.removeItem(at: moved)
+            self.log(info.jobID, "bg range seg=\(info.segment) merged \(data.count) bytes")
             self.mergeBackgroundRange(info: info, data: data)
+        }
+    }
+
+    /// Background progress: publish an approximate fraction from
+    /// in-flight background bytes so the card is already current
+    /// when the user returns (merged bytes stay authoritative).
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                                totalBytesExpectedToWrite: Int64) {
+        let taskID = downloadTask.taskIdentifier
+        Task { @MainActor in
+            guard let info = self.backgroundTasks[taskID],
+                  let job = self.jobs.first(where: { $0.id == info.jobID }),
+                  job.totalBytes > 0 else { return }
+            let merged = self.downloadedBytes(job)
+            let inFlight = max(0, totalBytesWritten)
+            let fraction = min(1, Double(merged + inFlight) / Double(job.totalBytes))
+            if fraction > (self.progress[info.jobID] ?? 0) {
+                self.progress[info.jobID] = fraction
+            }
         }
     }
 

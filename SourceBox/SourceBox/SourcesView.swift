@@ -124,7 +124,7 @@ struct SourcesView: View {
             } message: {
                 Text(store.globalError ?? "")
             }
-            .alert("导入宿主源", isPresented: Binding(
+            .alert("导入已添加的源", isPresented: Binding(
                 get: { hostImportMessage != nil },
                 set: { if !$0 { hostImportMessage = nil } }
             )) {
@@ -147,7 +147,7 @@ struct SourcesView: View {
                     Button {
                         importHostSources()
                     } label: {
-                        Label("导入宿主源", systemImage: "tray.and.arrow.down")
+                        Label("导入已添加的源", systemImage: "tray.and.arrow.down")
                     }
                     .disabled(importingHost)
                 } label: {

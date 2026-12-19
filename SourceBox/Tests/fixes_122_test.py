@@ -4,7 +4,7 @@
 Jonny 16:15 CST: add an import entry that brings in sources
 already added in the host LiveContainer; if LC has none,
 skip. Placement (16:17 CST): inside the 源管理 page "+"
-menu, label 导入宿主源； the entry stays visible under ZC,
+menu, label 导入已添加的源； the entry stays visible under ZC,
 where tapping it shows 暂无可导入的源.
 
 Where LC keeps its source list (verified in the LC 3.8.15.33
@@ -28,7 +28,7 @@ Changes asserted below:
   refreshes once only when something was added. The host
   list is read-only — nothing writes back to it.
 - UI: the "+" header control is a Menu with 添加软件源 and
-  导入宿主源； the import runs the scan off-main, then shows
+  导入已添加的源； the import runs the scan off-main, then shows
   已导入 N 个源… / 宿主的源都已添加过了 / 暂无可导入的源.
 - 1.0.20 icon/Dock and 1.0.19 cold-start behavior untouched.
 """
@@ -93,9 +93,9 @@ check("import scan is nonisolated (off-main safe)",
 check("plus is a Menu", "Menu {" in sources)
 check("menu has add-source entry", 'Label("添加软件源", systemImage: "plus")' in sources)
 check("menu has host-import entry",
-      'Label("导入宿主源", systemImage: "tray.and.arrow.down")' in sources)
+      'Label("导入已添加的源", systemImage: "tray.and.arrow.down")' in sources)
 check("no standalone import capsule in header",
-      sources.count("导入宿主源") == 2)  # menu label + alert title
+      sources.count("导入已添加的源") == 2)  # menu label + alert title
 check("scan runs detached", "Task.detached(priority: .userInitiated)" in sources
       and "SourceStore.hostSourceURLsForImport()" in sources)
 check("none message", '"暂无可导入的源"' in sources)

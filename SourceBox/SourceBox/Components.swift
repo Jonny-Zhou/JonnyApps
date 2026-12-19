@@ -15,6 +15,13 @@ import UIKit
 ///   mirrors incl. jsDelivr); failures land in a short-TTL negative
 ///   cache (45s, 404s 10min) instead of letter-fallback forever
 /// - decode/downsample/encode off the main thread
+/// - stale-while-revalidate: cached icons render instantly, but
+///   entries older than a day (or cached before validators
+///   existed) revalidate in the background with ETag /
+///   Last-Modified conditional requests, and every source
+///   refresh revalidates that source's icons — a publisher
+///   swapping icon bytes at an unchanged URL used to leave the
+///   old artwork on screen forever (Jonny, 2026-12-19)
 final class IconCache: @unchecked Sendable {
     static let shared = IconCache()
 
@@ -26,6 +33,31 @@ final class IconCache: @unchecked Sendable {
     /// retries for real.
     private var negative: [String: (at: Date, ttl: TimeInterval)] = [:]
     private var writesSinceTrim = 0
+    /// Per-icon revalidation metadata (validators + fetch stamp),
+    /// persisted as `<key>.meta` next to the disk image. The disk
+    /// file's mtime is the LRU access stamp (touchIfStale bumps
+    /// it), so freshness lives here, not in file dates.
+    private struct IconMeta: Codable {
+        var etag: String?
+        var lastModified: String?
+        var fetchedAt: TimeInterval
+        var sourceURL: String
+    }
+    private var metaCache: [String: IconMeta] = [:]
+    /// Last revalidation attempt per key (in-memory throttle).
+    private var lastRevalidateAttempt: [String: Date] = [:]
+    private var revalidating: Set<String> = []
+    /// Icons older than this revalidate in the background on next
+    /// use (and after every source refresh). Conditional requests
+    /// keep the unchanged case at a cheap 304.
+    private let revalidateTTL: TimeInterval = 24 * 60 * 60
+    /// Never revalidate the same icon more than once an hour.
+    private let minRevalidateInterval: TimeInterval = 60 * 60
+
+    /// Posted (userInfo ["url": String]) when a background
+    /// revalidation replaced an icon's bytes, so visible cells
+    /// swap to the new artwork without a scroll.
+    static let iconUpdatedNotification = Notification.Name("SourceBoxIconUpdated")
     private let session: URLSession
     private let diskLimitBytes: Int64 = 200 * 1024 * 1024
     private let canonicalPixel = 256
@@ -72,6 +104,7 @@ final class IconCache: @unchecked Sendable {
     func image(for urlString: String, priority: IconGate.Priority) async -> UIImage? {
         let key = cacheKey(url: urlString)
         if let hit = memory.object(forKey: key as NSString) {
+            scheduleRevalidationIfStale(key: key, urlString: urlString)
             return hit
         }
         if isNegativeFresh(key) { return nil }
@@ -88,7 +121,10 @@ final class IconCache: @unchecked Sendable {
         for urlString in urlStrings {
             if queued >= 240 { break }
             let key = cacheKey(url: urlString)
-            if memory.object(forKey: key as NSString) != nil { continue }
+            if memory.object(forKey: key as NSString) != nil {
+                scheduleRevalidationIfStale(key: key, urlString: urlString)
+                continue
+            }
             if isNegativeFresh(key) { continue }
             lock.lock()
             let busy = inFlight[key] != nil
@@ -145,6 +181,7 @@ final class IconCache: @unchecked Sendable {
             if let data = try? Data(contentsOf: candidate), let image = UIImage(data: data) {
                 memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
                 touchIfStale(candidate)
+                scheduleRevalidationIfStale(key: key, urlString: urlString)
                 return image
             }
         }
@@ -175,6 +212,9 @@ final class IconCache: @unchecked Sendable {
             for candidate in candidates {
                 var request = URLRequest(url: candidate)
                 request.timeoutInterval = 15
+                // The disk cache above is the cache; URLCache would
+                // only add a second, invisible stale layer.
+                request.cachePolicy = .reloadIgnoringLocalCacheData
                 request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
                 guard let (data, response) = try? await session.data(for: request),
                       let http = response as? HTTPURLResponse else { continue }
@@ -186,11 +226,136 @@ final class IconCache: @unchecked Sendable {
                       let image = downsample(data: data, maxPixel: canonicalPixel) else { continue }
                 memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
                 persist(image, to: diskURL)
+                saveMeta(key, etag: http.value(forHTTPHeaderField: "ETag"),
+                         lastModified: http.value(forHTTPHeaderField: "Last-Modified"),
+                         sourceURL: candidate.absoluteString)
                 return image
             }
         }
         markNegative(key, ttl: sawNotFound ? 600 : 45)
         return nil
+    }
+
+    // MARK: Revalidation (stale-while-revalidate)
+
+    private func metaURL(for key: String) -> URL {
+        diskRoot.appending(path: key + ".meta", directoryHint: .notDirectory)
+    }
+
+    private func loadMeta(_ key: String) -> IconMeta? {
+        lock.lock()
+        if let cached = metaCache[key] { lock.unlock(); return cached }
+        lock.unlock()
+        guard let data = try? Data(contentsOf: metaURL(for: key)),
+              let meta = try? JSONDecoder().decode(IconMeta.self, from: data) else { return nil }
+        lock.lock()
+        metaCache[key] = meta
+        lock.unlock()
+        return meta
+    }
+
+    private func saveMeta(_ key: String, etag: String?, lastModified: String?, sourceURL: String) {
+        let meta = IconMeta(etag: etag, lastModified: lastModified,
+                            fetchedAt: Date().timeIntervalSince1970, sourceURL: sourceURL)
+        lock.lock()
+        metaCache[key] = meta
+        lock.unlock()
+        if let data = try? JSONEncoder().encode(meta) {
+            try? data.write(to: metaURL(for: key), options: [.atomic])
+        }
+    }
+
+    private func isStale(_ key: String) -> Bool {
+        // No metadata = legacy entry cached before revalidation
+        // existed. Its age is unknowable (the file mtime is an
+        // LRU access stamp, bumped hourly), so it revalidates
+        // on first use under the new build.
+        guard let meta = loadMeta(key) else { return true }
+        return Date().timeIntervalSince1970 - meta.fetchedAt >= revalidateTTL
+    }
+
+    private func scheduleRevalidationIfStale(key: String, urlString: String) {
+        guard isStale(key) else { return }
+        lock.lock()
+        let throttled = lastRevalidateAttempt[key]
+            .map { Date().timeIntervalSince($0) < minRevalidateInterval } ?? false
+        let busy = revalidating.contains(key)
+        lock.unlock()
+        guard !throttled, !busy else { return }
+        Task.detached(priority: .background) { [weak self] in
+            await self?.revalidate(key: key, urlString: urlString)
+        }
+    }
+
+    /// Revalidates already-cached icons (called after a source
+    /// refresh lands): stale or legacy entries get a conditional
+    /// background check, fresh ones are left alone, and icons
+    /// never cached are skipped — the normal load path owns
+    /// those.
+    func revalidate(_ urlStrings: [String]) {
+        var seen = Set<String>()
+        var queued = 0
+        for urlString in urlStrings {
+            if queued >= 1024 { break }
+            let key = cacheKey(url: urlString)
+            guard seen.insert(key).inserted else { continue }
+            let fm = FileManager.default
+            let cached = memory.object(forKey: key as NSString) != nil
+                || fm.fileExists(atPath: diskRoot.appending(path: key + ".img", directoryHint: .notDirectory).path)
+                || fm.fileExists(atPath: diskRoot.appending(path: key + ".jpg", directoryHint: .notDirectory).path)
+            guard cached else { continue }
+            queued += 1
+            scheduleRevalidationIfStale(key: key, urlString: urlString)
+        }
+    }
+
+    private func revalidate(key: String, urlString: String) async {
+        lock.lock()
+        guard !revalidating.contains(key) else { lock.unlock(); return }
+        revalidating.insert(key)
+        lastRevalidateAttempt[key] = Date()
+        lock.unlock()
+        let meta = loadMeta(key)
+        // Validators belong to the URL that served the bytes
+        // (possibly a mirror); revalidate against that URL.
+        guard let url = Self.normalizedURL(meta?.sourceURL ?? urlString) else {
+            lock.lock()
+            revalidating.remove(key)
+            lock.unlock()
+            return
+        }
+        await gate.acquire(.prefetch)
+        await performRevalidation(key: key, url: url, meta: meta, urlString: urlString)
+        await gate.release()
+        lock.lock()
+        revalidating.remove(key)
+        lock.unlock()
+    }
+
+    private func performRevalidation(key: String, url: URL, meta: IconMeta?, urlString: String) async {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        if let etag = meta?.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let modified = meta?.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else { return }
+        if http.statusCode == 304 {
+            // Unchanged: refresh the freshness stamp only.
+            saveMeta(key, etag: meta?.etag, lastModified: meta?.lastModified,
+                     sourceURL: url.absoluteString)
+            return
+        }
+        guard (200...299).contains(http.statusCode), !data.isEmpty,
+              let image = downsample(data: data, maxPixel: canonicalPixel) else { return }
+        memory.setObject(image, forKey: key as NSString, cost: canonicalPixel * canonicalPixel * 4)
+        persist(image, to: diskRoot.appending(path: key + ".img", directoryHint: .notDirectory))
+        saveMeta(key, etag: http.value(forHTTPHeaderField: "ETag"),
+                 lastModified: http.value(forHTTPHeaderField: "Last-Modified"),
+                 sourceURL: url.absoluteString)
+        NotificationCenter.default.post(name: Self.iconUpdatedNotification, object: nil,
+                                        userInfo: ["url": urlString])
     }
 
     private func persist(_ image: UIImage, to diskURL: URL) {
@@ -201,6 +366,9 @@ final class IconCache: @unchecked Sendable {
         let data = hasAlpha ? image.pngData() : image.jpegData(compressionQuality: 0.85)
         guard let data else { return }
         try? data.write(to: diskURL, options: [.atomic])
+        // A refreshed .img supersedes any legacy .jpg copy.
+        let legacy = diskURL.deletingPathExtension().appendingPathExtension("jpg")
+        if legacy != diskURL { try? FileManager.default.removeItem(at: legacy) }
         lock.lock()
         writesSinceTrim += 1
         let shouldTrim = writesSinceTrim >= 200
@@ -289,6 +457,7 @@ final class IconCache: @unchecked Sendable {
         for entry in entries.sorted(by: { $0.date < $1.date }) {
             if total <= diskLimitBytes { break }
             try? fm.removeItem(at: entry.url)
+            try? fm.removeItem(at: entry.url.deletingPathExtension().appendingPathExtension("meta"))
             total -= entry.size
         }
     }
@@ -355,6 +524,12 @@ struct CachedIconView: View {
         }
         .frame(width: size, height: size)
         .clipShape(circular ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
+        .onReceive(NotificationCenter.default.publisher(for: IconCache.iconUpdatedNotification)) { note in
+            // A background revalidation swapped this icon's bytes;
+            // pick the new artwork up without waiting for reuse.
+            guard let updated = note.userInfo?["url"] as? String, updated == iconURL else { return }
+            image = IconCache.shared.peek(updated)
+        }
         .task(id: iconURL) {
             guard let iconURL else { image = nil; return }
             // First frame from memory when possible (no letter flash on

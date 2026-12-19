@@ -1665,6 +1665,7 @@ final class SourceStore: ObservableObject {
             for record in targets { lastAutoAttemptAt[record.id] = now }
         }
         await refreshTargets(targets, force: force)
+        revalidateIcons(afterRefreshing: targets)
         if force { refreshInstalled(force: true) }
     }
 
@@ -1731,7 +1732,30 @@ final class SourceStore: ObservableObject {
         // for anything installed/uninstalled mid-round.
         refreshInstalled()
         await refreshTargets(stale, force: true)
+        revalidateIcons(afterRefreshing: stale)
         refreshInstalled()
+    }
+
+    /// After a refresh round lands, ask the icon cache to
+    /// revalidate artwork from the refreshed sources: changed
+    /// icon content at an unchanged URL (a publisher swapping
+    /// the file) otherwise never reaches the catalog, because
+    /// the cache is keyed by URL. Bounded and deduplicated;
+    /// the cache itself throttles per icon.
+    private func revalidateIcons(afterRefreshing targets: [SourceRecord]) {
+        var urls: [String] = []
+        var seen = Set<String>()
+        for record in targets {
+            guard let payload = payloads[record.id] else { continue }
+            if let url = payload.iconURL, seen.insert(url).inserted { urls.append(url) }
+            for app in payload.apps {
+                if urls.count >= 1024 { break }
+                if let url = app.iconURL, seen.insert(url).inserted { urls.append(url) }
+            }
+            if urls.count >= 1024 { break }
+        }
+        guard !urls.isEmpty else { return }
+        IconCache.shared.revalidate(urls)
     }
 
     /// UDID that applies to a source: per-source override, else global.

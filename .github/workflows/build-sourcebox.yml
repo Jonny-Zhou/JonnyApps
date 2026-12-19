@@ -185,6 +185,7 @@ jobs:
         run: |
           cp ../SourceBox.ipa SourceBox.ipa
           cp ../SourceBox/SourceBox/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png sourcebox-icon.png
+          cp ../SourceBox/SourceBox/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png sourcebox-icon-v2.png
           python3 - <<'PY'
           import json, os, datetime
 
@@ -195,7 +196,7 @@ jobs:
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           base = "https://raw.githubusercontent.com/Jonny-Zhou/Source/release"
           url = base + "/SourceBox.ipa"
-          icon = base + "/sourcebox-icon.png"
+          icon = base + "/sourcebox-icon-v2.png"
 
           if os.path.exists("apps.json"):
               with open("apps.json", encoding="utf-8") as f:
@@ -285,6 +286,6 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           BUILD: ${{ needs.build.outputs.build }}
         run: |
-          git add SourceBox.ipa apps.json sourcebox-icon.png
+          git add SourceBox.ipa apps.json sourcebox-icon.png sourcebox-icon-v2.png
           git commit -m "SourceBox $VERSION（build $BUILD）自动发布：GitHub Actions 构建" || echo "nothing to commit"
           git push origin release

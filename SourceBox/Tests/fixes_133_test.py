@@ -73,3 +73,5 @@ check("host detection intact", 'hostBundleID == "com.kdt.livecontainer"' in disp
 
 print(f"fixes_133: {passed} passed, {failed} failed")
 raise SystemExit(1 if failed else 0)
+
+# 1.0.32 LC root-cause fix (see SourceStore.hostImportProbe / Dispatch.dispatchViaLiveContainer).

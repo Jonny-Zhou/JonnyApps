@@ -1142,19 +1142,73 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.26",
-      "versionDate": "2026-12-19T12:53:54Z",
-      "versionDescription": "更新时间：2026-12-19 20:53\n\n修复：\n- ZCDroid 核心自检误判：核心可执行文件与 Frameworks 动态库在客体安装时会被重签名，文件哈希必然与核心清单不一致，导致自检必然失败。现改为 Mach-O 文件仅校验存在且非空，数据文件（.dex/.dat 等）仍按大小与 SHA-256 校验\n- 已在 2.0.0.25 下载 ZCDroid 核心的用户，更新本版后在 ZCDroid 设置里重新自检即可通过",
+      "version": "2.0.0.27",
+      "versionDate": "2026-12-19T14:19:54Z",
+      "versionDescription": "更新时间：2026-12-19 22:19\n\n更新：\n- 新增还原：设置→通用→还原，可还原桌面（布局、壁纸、快捷方式），也可还原 zContainer（删除全部客体应用与数据及第三方模块，核心模块与内置 SideStore 保留，续签不受影响）\n- 新增 ZCTweaks：SideStoreTranslator、StikJIT 与 ZCDroid 收进模块管理的一个入口，更新统一提示，各模块开关与设置都在面板里\n- ZCDroid 核心更新纳入桌面更新提示与设置徽标\n- 设置→App 列表新增 ZC Droid 行（红色「Android 核心」标签），点按直达 ZCDroid 设置；桌面仍不显示\n- 安卓应用详情新增数据管理：数据区点按可在「文件」中打开该应用的数据文件夹；「打开」改名为「运行」\n\n修复：\n- ZCDroid 核心版本信息获取失败：核心清单的 build 字段改为字符串与数字都可读，检查失败时日志记录完整错误\n- APK 暂存失败时不再打开，避免误开上一个应用；APK 更新后大小相同也会重新暂存，不再运行旧版本\n- 卸载 ZCDroid 核心时一并清理核心容器根目录的日志与数据残留\n- 核心安装后校验包名与占位标记，包不对会明确报错\n- ZCDroid「重新自检」补上过程与结果提示，不再点了没反应\n- 冷启动不再闪默认壁纸与默认桌面：壁纸状态在首帧前同步就绪，启动遮盖优先用桌面快照与自有壁纸\n- 修复应用自更新重启后多任务快捷栏变小：重启复用宿主快捷栏并按设定宽度呈现\n- 应用自更新重启恢复原窗口模式：多任务窗口中的应用更新后仍回到多任务窗口，窗口身份完整重建\n\n优化：\n- 设置→通用「软件更新」不再重复显示版本号，只提示是否有更新\n",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 20:53\n\n修复：\n- ZCDroid 核心自检误判：核心可执行文件与 Frameworks 动态库在客体安装时会被重签名，文件哈希必然与核心清单不一致，导致自检必然失败。现改为 Mach-O 文件仅校验存在且非空，数据文件（.dex/.dat 等）仍按大小与 SHA-256 校验\n- 已在 2.0.0.25 下载 ZCDroid 核心的用户，更新本版后在 ZCDroid 设置里重新自检即可通过",
+      "localizedDescription": "更新时间：2026-12-19 22:19\n\n更新：\n- 新增还原：设置→通用→还原，可还原桌面（布局、壁纸、快捷方式），也可还原 zContainer（删除全部客体应用与数据及第三方模块，核心模块与内置 SideStore 保留，续签不受影响）\n- 新增 ZCTweaks：SideStoreTranslator、StikJIT 与 ZCDroid 收进模块管理的一个入口，更新统一提示，各模块开关与设置都在面板里\n- ZCDroid 核心更新纳入桌面更新提示与设置徽标\n- 设置→App 列表新增 ZC Droid 行（红色「Android 核心」标签），点按直达 ZCDroid 设置；桌面仍不显示\n- 安卓应用详情新增数据管理：数据区点按可在「文件」中打开该应用的数据文件夹；「打开」改名为「运行」\n\n修复：\n- ZCDroid 核心版本信息获取失败：核心清单的 build 字段改为字符串与数字都可读，检查失败时日志记录完整错误\n- APK 暂存失败时不再打开，避免误开上一个应用；APK 更新后大小相同也会重新暂存，不再运行旧版本\n- 卸载 ZCDroid 核心时一并清理核心容器根目录的日志与数据残留\n- 核心安装后校验包名与占位标记，包不对会明确报错\n- ZCDroid「重新自检」补上过程与结果提示，不再点了没反应\n- 冷启动不再闪默认壁纸与默认桌面：壁纸状态在首帧前同步就绪，启动遮盖优先用桌面快照与自有壁纸\n- 修复应用自更新重启后多任务快捷栏变小：重启复用宿主快捷栏并按设定宽度呈现\n- 应用自更新重启恢复原窗口模式：多任务窗口中的应用更新后仍回到多任务窗口，窗口身份完整重建\n\n优化：\n- 设置→通用「软件更新」不再重复显示版本号，只提示是否有更新\n",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 13553809,
+      "size": 13650498,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.27",
+          "date": "2026-12-19T14:19:54Z",
+          "localizedDescription": "更新时间：2026-12-19 22:19\n\n更新：\n- 新增还原：设置→通用→还原，可还原桌面（布局、壁纸、快捷方式），也可还原 zContainer（删除全部客体应用与数据及第三方模块，核心模块与内置 SideStore 保留，续签不受影响）\n- 新增 ZCTweaks：SideStoreTranslator、StikJIT 与 ZCDroid 收进模块管理的一个入口，更新统一提示，各模块开关与设置都在面板里\n- ZCDroid 核心更新纳入桌面更新提示与设置徽标\n- 设置→App 列表新增 ZC Droid 行（红色「Android 核心」标签），点按直达 ZCDroid 设置；桌面仍不显示\n- 安卓应用详情新增数据管理：数据区点按可在「文件」中打开该应用的数据文件夹；「打开」改名为「运行」\n\n修复：\n- ZCDroid 核心版本信息获取失败：核心清单的 build 字段改为字符串与数字都可读，检查失败时日志记录完整错误\n- APK 暂存失败时不再打开，避免误开上一个应用；APK 更新后大小相同也会重新暂存，不再运行旧版本\n- 卸载 ZCDroid 核心时一并清理核心容器根目录的日志与数据残留\n- 核心安装后校验包名与占位标记，包不对会明确报错\n- ZCDroid「重新自检」补上过程与结果提示，不再点了没反应\n- 冷启动不再闪默认壁纸与默认桌面：壁纸状态在首帧前同步就绪，启动遮盖优先用桌面快照与自有壁纸\n- 修复应用自更新重启后多任务快捷栏变小：重启复用宿主快捷栏并按设定宽度呈现\n- 应用自更新重启恢复原窗口模式：多任务窗口中的应用更新后仍回到多任务窗口，窗口身份完整重建\n\n优化：\n- 设置→通用「软件更新」不再重复显示版本号，只提示是否有更新\n",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13650498,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
         {
           "version": "2.0.0.26",
           "date": "2026-12-19T12:53:54Z",
@@ -1322,6 +1376,14 @@
         {
           "track": "stable",
           "releases": [
+            {
+              "version": "2.0.0.27",
+              "date": "2026-12-19T14:19:54Z",
+              "localizedDescription": "更新时间：2026-12-19 22:19\n\n更新：\n- 新增还原：设置→通用→还原，可还原桌面（布局、壁纸、快捷方式），也可还原 zContainer（删除全部客体应用与数据及第三方模块，核心模块与内置 SideStore 保留，续签不受影响）\n- 新增 ZCTweaks：SideStoreTranslator、StikJIT 与 ZCDroid 收进模块管理的一个入口，更新统一提示，各模块开关与设置都在面板里\n- ZCDroid 核心更新纳入桌面更新提示与设置徽标\n- 设置→App 列表新增 ZC Droid 行（红色「Android 核心」标签），点按直达 ZCDroid 设置；桌面仍不显示\n- 安卓应用详情新增数据管理：数据区点按可在「文件」中打开该应用的数据文件夹；「打开」改名为「运行」\n\n修复：\n- ZCDroid 核心版本信息获取失败：核心清单的 build 字段改为字符串与数字都可读，检查失败时日志记录完整错误\n- APK 暂存失败时不再打开，避免误开上一个应用；APK 更新后大小相同也会重新暂存，不再运行旧版本\n- 卸载 ZCDroid 核心时一并清理核心容器根目录的日志与数据残留\n- 核心安装后校验包名与占位标记，包不对会明确报错\n- ZCDroid「重新自检」补上过程与结果提示，不再点了没反应\n- 冷启动不再闪默认壁纸与默认桌面：壁纸状态在首帧前同步就绪，启动遮盖优先用桌面快照与自有壁纸\n- 修复应用自更新重启后多任务快捷栏变小：重启复用宿主快捷栏并按设定宽度呈现\n- 应用自更新重启恢复原窗口模式：多任务窗口中的应用更新后仍回到多任务窗口，窗口身份完整重建\n\n优化：\n- 设置→通用「软件更新」不再重复显示版本号，只提示是否有更新\n",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13650498,
+              "minOSVersion": "17.0"
+            },
             {
               "version": "2.0.0.26",
               "date": "2026-12-19T12:53:54Z",

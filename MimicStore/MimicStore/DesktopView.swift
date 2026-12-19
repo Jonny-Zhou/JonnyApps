@@ -327,8 +327,9 @@ struct WindowSafeAreaProbe: UIViewRepresentable {
 // MARK: - 编辑/拖拽参数（ZC HomeDesign 同款数值）
 
 enum EditDesign {
-    /// 编辑模式内按住多久拾起图标。
-    static let pickUpDelay = 0.15
+    /// 编辑模式内拖动拾起的最小移动距离（0.3.34：触摸落下即
+    /// 开始追踪，移动达到此距离才拾起，点按不拾起）。
+    static let editPickupDistance = 6.0
     /// 拾起后手指移动超过此距离算拖动。
     static let tapSlop = 10.0
     /// 拾起图标的放大倍数。
@@ -345,18 +346,22 @@ enum EditDesign {
     static let modeChange = Animation.spring(duration: 0.3)
     /// 长按菜单关闭后进编辑模式的等待（避免菜单预览下图标先抖起来）。
     static let menuCloseDelay: TimeInterval = 0.4
-    /// 长按出菜单的时长（自触摸落下起算；长按手势在 pickUpDelay
-    /// 成功后，再等 menuShowDelay 出菜单，合计约 0.45s，与 iOS 一致）。
-    static let menuShowDelay: TimeInterval = 0.30
+    /// 长按出菜单的静止时长（自触摸落下起算，0.3.34 改为
+    /// 单段静止计时：全程移动不超静止阈值才出菜单，合计约
+    /// 0.45s，与 iOS 一致）。
+    static let longPressMenuDelay: TimeInterval = 0.45
     /// 菜单已出后继续按住不动多久转为编辑模式拾起（Jonny 规格）。
     static let menuHoldToEditDelay: TimeInterval = 0.6
     /// 长按后手指移动超过此距离即转为编辑模式拖动（菜单收起）。
     static let dragTransitionDistance = 12.0
-    /// 长按静止阈值（0.3.32）：菜单出现前手指移动超过此距离，
-    /// 判定为滑动翻页而非长按，取消长按追踪并让位给分页滚动。
-    /// 菜单出现（触摸落下约 0.45s）后，移动超过
-    /// dragTransitionDistance 才转编辑拖动，与 iOS 主屏幕一致。
-    static let longPressStillnessDistance = 8.0
+    /// 长按静止阈值（0.3.34：自触摸落下起算的全程累计移动）：
+    /// 菜单出现前累计移动超过此距离，判定为滑动翻页而非长按，
+    /// 立即让位给分页滚动且本次触摸不再出菜单。菜单出现后，
+    /// 移动超过 dragTransitionDistance 才转编辑拖动。
+    static let longPressStillnessDistance = 6.0
+    /// 让位速度阈值（pt/s）：菜单出现前手指瞬时速度超过此值
+    /// 即判定为甩动翻页，立即让位（不等累计距离达标）。
+    static let pressYieldVelocity = 150.0
     /// 文件夹合并两级判定（0.3.27 修复：旧版让位在合并判定前
     /// 就把目标挤走——落点在半格距处翻转、110ms 后目标移走，
     /// 而武装区半宽仅 13.6pt，慢拖永远进不去）：
@@ -744,6 +749,12 @@ struct DesktopView: View {
     @State private var pressMenuShown = false
     @State private var pressStartLocation: CGPoint?
     @State private var pressLastFinger: CGPoint?
+    /// 触摸落下时刻与最近采样（速度让位判定用，0.3.34）。
+    @State private var pressTouchDownTime: Date?
+    @State private var pressLastSampleLocation: CGPoint?
+    @State private var pressLastSampleTime: Date?
+    /// 本次触摸已让位给滚动：菜单计时作废，后续移动全部忽略。
+    @State private var pressYielded = false
     @State private var pressMenuWork: DispatchWorkItem?
     @State private var pressHoldWork: DispatchWorkItem?
     @State private var reflowWork: DispatchWorkItem?
@@ -1026,7 +1037,7 @@ struct DesktopView: View {
         let snapshot = renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
-        guard let blurred = SimulatedGlassRenderer.blurred(snapshot, radius: blurRadius, saturation: 1.22) else { return nil }
+        guard let blurred = SimulatedGlassRenderer.blurred(snapshot, radius: blurRadius, saturation: 1.08) else { return nil }
         return SimulatedGlassBackdrop(image: blurred, size: window.bounds.size)
     }
 
@@ -1047,7 +1058,7 @@ struct DesktopView: View {
         }
         .ignoresSafeArea()
         .onTapGesture { if editing { exitEditMode() } }
-        .onLongPressGesture(minimumDuration: 0.4) {
+        .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 6) {
             MimicDragLog.write("longpress blank(wallpaper) editing=\(editing)")
             if !editing { enterEditMode() }
         }
@@ -1077,7 +1088,7 @@ struct DesktopView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { if editing { exitEditMode() } }
-                .onLongPressGesture(minimumDuration: 0.4) {
+                .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 6) {
                     MimicDragLog.write("longpress blank(page) editing=\(editing)")
                     if !editing { enterEditMode() }
                 }
@@ -1112,7 +1123,7 @@ struct DesktopView: View {
                 .modifier(DockGlass(cornerRadius: layout.dockCornerRadius))
                 .position(x: layout.dockFrame.midX, y: layout.dockFrame.midY)
                 .onTapGesture { if editing { exitEditMode() } }
-                .onLongPressGesture(minimumDuration: 0.4) {
+                .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 6) {
                     MimicDragLog.write("longpress blank(dock) editing=\(editing)")
                     if !editing { enterEditMode() }
                 }
@@ -1199,9 +1210,9 @@ struct DesktopView: View {
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
         .contentShape(Rectangle())
         .onTapGesture { tapItem(item) }
-        // 0.3.32：与分页 ScrollView 同时识别——滑动起手时分页滚动
-        // 先接管，长按未达静止时长即被 pressDragged 取消让位；
-        // 长按菜单出现后滚动被锁定，拖动转编辑拾起。
+        // 与分页 ScrollView 同时识别（0.3.34）：落下即追踪移动，
+        // 菜单出现前移动超静止阈值/速度阈值即让位滚动；
+        // 菜单出现后滚动被锁定，拖动转编辑拾起。
         .simultaneousGesture(iconPressGesture(itemID: item.id, layout: layout))
         .animation(EditDesign.reflow, value: shown)
     }
@@ -1221,7 +1232,7 @@ struct DesktopView: View {
             .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
             .contentShape(Rectangle())
             .onTapGesture { tapItem(item) }
-            .gesture(iconPressGesture(itemID: item.id, layout: layout))
+            .simultaneousGesture(iconPressGesture(itemID: item.id, layout: layout))
             .animation(EditDesign.reflow, value: shown)
     }
 
@@ -1594,21 +1605,24 @@ struct DesktopView: View {
     // MARK: 长按状态机（菜单 → 按住/拖动转编辑拾起）
 
     /// 取消长按追踪（0.3.29 点按误入编辑修复）：点按打开应用/
-    /// 文件夹时调用。根因是普通点按（>0.15s）已让长按手势
-    /// 成功并排队了出菜单/按住转编辑两个延迟工作项，点按
-    /// 打开文件夹后覆盖层出现、原格子手势的 onEnded 可能
-    /// 不再送达，工作项便在手指抬起后继续触发、把界面带进
-    /// 编辑模式。点按路径与 openFolder 都先取消追踪，
-    /// 工作项再无机会在点按之后触发。
+    /// 文件夹时调用。普通点按已排队出菜单/按住转编辑两个延迟
+    /// 工作项，点按打开文件夹后覆盖层出现、原格子手势的
+    /// onEnded 可能不再送达，工作项便在手指抬起后继续触发、
+    /// 把界面带进编辑模式。点按路径与 openFolder 都先取消
+    /// 追踪，工作项再无机会在点按之后触发。
     private func cancelPressTracking(reason: String) {
         let hadTracking = pressActive || pressMenuWork != nil || pressHoldWork != nil
         pressMenuWork?.cancel(); pressMenuWork = nil
         pressHoldWork?.cancel(); pressHoldWork = nil
         pressActive = false
         pressMenuShown = false
+        pressYielded = false
         pressItemID = nil
         pressStartLocation = nil
         pressLastFinger = nil
+        pressTouchDownTime = nil
+        pressLastSampleLocation = nil
+        pressLastSampleTime = nil
         if hadTracking {
             MimicDragLog.write("press tracking cancelled reason=\(reason)")
         }
@@ -1623,27 +1637,66 @@ struct DesktopView: View {
         }
     }
 
-    /// 长按手势成功（0.15s）：非编辑模式下排队出菜单（合计约
-    /// 0.45s，与 iOS 一致）；编辑模式下什么都不做，拾起由首个
-    /// 拖动更新触发（与 0.3.21 行为一致）。
-    private func pressBegan(itemID: String, layout: HomeLayout) {
-        guard !editing, openedApp == nil, openedFolderID == nil else { return }
+    /// 触摸落下（0.3.34）：自落下起追踪累计移动与速度。
+    /// 非编辑模式排队静止计时（longPressMenuDelay 全程静止
+    /// 才出菜单）；编辑模式不计时，移动达拾起距离即拾起。
+    /// 另一触摸正在追踪时忽略（第二指点按加入堆叠走点按路径）。
+    private func beginTouchTracking(itemID: String, location: CGPoint, layout: HomeLayout) {
+        guard openedApp == nil, openedFolderID == nil else { return }
+        if let current = pressItemID, current != itemID { return }
         menuContext = .desktop
         pressItemID = itemID
         pressActive = true
         pressMenuShown = false
-        pressStartLocation = nil
-        pressLastFinger = nil
-        pressMenuWork?.cancel()
+        pressYielded = false
+        pressStartLocation = location
+        pressLastFinger = location
+        pressTouchDownTime = Date()
+        pressLastSampleLocation = location
+        pressLastSampleTime = Date()
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        MimicDragLog.write("touch down item=\(itemID) editing=\(editing)")
+        guard !editing else { return }
         let work = DispatchWorkItem { showLongPressMenu(itemID: itemID, layout: layout) }
         pressMenuWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.menuShowDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.longPressMenuDelay, execute: work)
+    }
+
+    /// 触摸移动分发（0.3.34）：首个事件即触摸落下，先建追踪；
+    /// 后续按采样算瞬时速度，交给 pressDragged 仲裁。
+    private func touchChanged(itemID: String, value: DragGesture.Value, layout: HomeLayout) {
+        if pressItemID != itemID || !pressActive {
+            beginTouchTracking(itemID: itemID, location: value.startLocation, layout: layout)
+            guard pressItemID == itemID, pressActive else { return }
+        }
+        var velocity = 0.0
+        if let lastLocation = pressLastSampleLocation, let lastTime = pressLastSampleTime {
+            let dt = value.time.timeIntervalSince(lastTime)
+            if dt > 0.004 {
+                velocity = hypot(value.location.x - lastLocation.x,
+                                 value.location.y - lastLocation.y) / dt
+            }
+        }
+        pressLastSampleLocation = value.location
+        pressLastSampleTime = value.time
+        let start = pressStartLocation ?? value.startLocation
+        pressDragged(itemID: itemID, finger: value.location, start: start, velocity: velocity, layout: layout)
     }
 
     private func showLongPressMenu(itemID: String, layout: HomeLayout) {
         // openedFolderID 守卫：点按已打开文件夹后，排队中的
         // 出菜单工作项不得再触发（0.3.29）。
-        guard pressActive, pressItemID == itemID, !editing, openedApp == nil, openedFolderID == nil else { return }
+        guard pressActive, pressItemID == itemID, !pressYielded, !editing, openedApp == nil, openedFolderID == nil else { return }
+        // 静止复检（0.3.34）：计时触发瞬间若累计移动已超阈值
+        // （移动事件与计时同轮竞态），不出菜单并让位滚动。
+        if let start = pressStartLocation, let finger = pressLastFinger {
+            let distance = hypot(finger.x - start.x, finger.y - start.y)
+            if distance > EditDesign.longPressStillnessDistance {
+                MimicDragLog.write("menu suppressed (moved) item=\(itemID) distance=\(String(format: "%.1f", distance))")
+                pressYielded = true
+                return
+            }
+        }
         guard let resolved = resolveDragItem(itemID) else { return }
         menuDismissWork?.cancel(); menuDismissWork = nil
         // 菜单卡模拟玻璃背景：菜单出现前捕获桌面模糊快照。
@@ -1682,28 +1735,35 @@ struct DesktopView: View {
         dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
     }
 
-    /// 拖动更新：编辑模式走原拖拽路径；非编辑模式下移动超过
-    /// 阈值即转编辑拖动（菜单已出与否同理，iOS 同款）。
-    private func pressDragged(itemID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout) {
+    /// 拖动更新（0.3.34 仲裁）：距离自触摸落下起算。编辑模式
+    /// 移动达拾起距离即拾起；非编辑模式菜单未出时，累计移动
+    /// 超静止阈值或速度超让位阈值即让位滚动（本次触摸作废）；
+    /// 菜单已出后移动超转编辑距离才转编辑拖动。
+    private func pressDragged(itemID: String, finger: CGPoint, start: CGPoint, velocity: Double, layout: HomeLayout) {
         if itemID.hasPrefix("folderapp:") {
-            folderPressDragged(appID: String(itemID.dropFirst("folderapp:".count)), finger: finger, start: start, layout: layout)
+            folderPressDragged(appID: String(itemID.dropFirst("folderapp:".count)), finger: finger, start: start, velocity: velocity, layout: layout)
             return
         }
-        if pressStartLocation == nil { pressStartLocation = start }
+        guard pressActive, pressItemID == itemID else { return }
         pressLastFinger = finger
+        if pressYielded { return }
+        let distance = hypot(finger.x - start.x, finger.y - start.y)
         if editing {
-            dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
+            if drag != nil || distance >= EditDesign.editPickupDistance {
+                dragChanged(itemID: itemID, finger: finger, start: start, layout: layout)
+            }
             return
         }
-        guard pressActive, pressItemID == itemID, openedApp == nil, openedFolderID == nil else { return }
-        let distance = hypot(finger.x - start.x, finger.y - start.y)
+        guard openedApp == nil, openedFolderID == nil else { return }
         if !pressMenuShown {
-            // 菜单未出先移动：这是滑动翻页，不是长按（0.3.32）。
-            // 取消追踪后排队中的出菜单/按住转编辑工作项一并作废，
-            // 同一触摸交给分页滚动。
-            if distance > EditDesign.longPressStillnessDistance {
-                MimicDragLog.write("press yielded to scroll item=\(itemID) distance=\(String(format: "%.1f", distance))")
-                cancelPressTracking(reason: "scroll-yield")
+            // 菜单未出先移动：这是滑动翻页，不是长按。让位后
+            // 出菜单计时作废，同一触摸由分页滚动接管（手势与
+            // ScrollView 同时识别，滚动从未被阻断）。
+            if distance > EditDesign.longPressStillnessDistance || velocity > EditDesign.pressYieldVelocity {
+                MimicDragLog.write("press yielded to scroll item=\(itemID) distance=\(String(format: "%.1f", distance)) velocity=\(Int(velocity))")
+                pressYielded = true
+                pressMenuWork?.cancel(); pressMenuWork = nil
+                pressHoldWork?.cancel(); pressHoldWork = nil
             }
             return
         }
@@ -1715,6 +1775,8 @@ struct DesktopView: View {
     /// 手指抬起：编辑模式落点；非编辑模式取消计时，菜单若已
     /// 出则保留呈现（iOS 同款：松手菜单不消失，点项执行）。
     private func pressEnded(itemID: String, layout: HomeLayout) {
+        // 另一条目正在追踪时忽略（第二指的抬起不打扰拖拽中触摸）。
+        if let current = pressItemID, current != itemID { return }
         if itemID.hasPrefix("folderapp:") {
             folderPressEnded(appID: String(itemID.dropFirst("folderapp:".count)), layout: layout)
             return
@@ -1723,7 +1785,7 @@ struct DesktopView: View {
         pressHoldWork?.cancel(); pressHoldWork = nil
         pressActive = false
         if editing, drag?.item.id == itemID {
-            // 仅本次按压真正拾起过才落点；快速点按（长按失败）
+            // 仅本次按压真正拾起过才落点；快速点按（未拾起）
             // 不得刷新 dragEndedAt，否则第二指点按加入堆叠被挡。
             iconReleased(itemID: itemID, layout: layout)
         } else if !editing, pressMenuShown {
@@ -1732,6 +1794,10 @@ struct DesktopView: View {
         pressItemID = nil
         pressStartLocation = nil
         pressLastFinger = nil
+        pressYielded = false
+        pressTouchDownTime = nil
+        pressLastSampleLocation = nil
+        pressLastSampleTime = nil
     }
 
     // MARK: 编辑模式进出
@@ -1800,24 +1866,18 @@ struct DesktopView: View {
 
     // MARK: 编辑模式拖拽（按住拾起 → 跟随 → 让位/合成/翻页 → 落点飞行）
 
-    /// 图标常驻按压手势（编辑/非编辑共用同一身份与参数）：
-    /// 编辑模式翻转不重置手势，长按转编辑拖动时同一触摸不断
-    /// 续（0.3.13 的教训：手势按模式切换会让进行中的触摸丢
-    /// 拖动）。手势只捕获 itemID：预览变化时手势值不变，拖动
-    /// 不会被取消；来源在拾起时按当前布局解析。分支逻辑见
-    /// pressBegan / pressDragged / pressEnded。
+    /// 图标常驻按压手势（0.3.34 重构）：单一 DragGesture 自
+    /// 触摸落下即上报移动，与分页 ScrollView 同时识别——
+    /// 滚动从不被阻断，长按只是「全程静止满时长」的计时
+    /// 判定（见 touchChanged / pressDragged）。旧版长按+拖动
+    /// 序列手势在长按成功（0.15s）前不上报移动，慢起手滑动
+    /// 会先触发长按、菜单出现后又被转编辑，静止门控形同虚设。
+    /// 手势只捕获 itemID：预览变化时手势值不变，拖动不会被
+    /// 取消；来源在拾起时按当前布局解析。
     private func iconPressGesture(itemID: String, layout: HomeLayout) -> some Gesture {
-        LongPressGesture(minimumDuration: EditDesign.pickUpDelay, maximumDistance: 10)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rootSpace)))
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rootSpace))
             .onChanged { value in
-                switch value {
-                case .first(true):
-                    pressBegan(itemID: itemID, layout: layout)
-                case .second(true, let dragValue?):
-                    pressDragged(itemID: itemID, finger: dragValue.location, start: dragValue.startLocation, layout: layout)
-                default:
-                    break
-                }
+                touchChanged(itemID: itemID, value: value, layout: layout)
             }
             .onEnded { _ in
                 pressEnded(itemID: itemID, layout: layout)
@@ -2842,15 +2902,10 @@ struct DesktopView: View {
                 .offset(y: (1 - titleFade) * 12)
             // 面板玻璃：自贴片帧展开到面板帧（与应用缩放同一
             // 动画语言），材质与贴片同一 FolderGlassBackground；
-            // 边缘镜面高光随展开淡入（iOS 27 清透玻璃的轮廓光）。
+            // 无描边环（0.3.34 去掉边缘描边）。
             Color.clear
                 .frame(width: frame.width, height: frame.height)
                 .background { FolderGlassBackground(cornerRadius: radius, backdrop: folderBackdrop) }
-                .overlay {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
-                        .opacity(Double(q))
-                }
                 .position(x: frame.midX, y: frame.midY)
                 .allowsHitTesting(false)
             folderPanelContent(metrics: metrics, layout: layout)
@@ -3073,7 +3128,7 @@ struct DesktopView: View {
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(appID)))
         .contentShape(Rectangle())
         .onTapGesture { folderTapApp(appID) }
-        .gesture(folderPressGesture(appID: appID, layout: layout))
+        .simultaneousGesture(folderPressGesture(appID: appID, layout: layout))
     }
 
     // MARK: 文件夹内交互（点按打开 / 长按菜单 / 拖拽重排与拖出）
@@ -3099,40 +3154,69 @@ struct DesktopView: View {
     }
 
     private func folderPressGesture(appID: String, layout: HomeLayout) -> some Gesture {
-        LongPressGesture(minimumDuration: EditDesign.pickUpDelay, maximumDistance: 10)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rootSpace)))
+        // 与桌面同一仲裁（0.3.34）：落下即追踪，静止满时长才出菜单。
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rootSpace))
             .onChanged { value in
-                switch value {
-                case .first(true):
-                    folderPressBegan(appID: appID, layout: layout)
-                case .second(true, let dragValue?):
-                    pressDragged(itemID: "folderapp:\(appID)", finger: dragValue.location, start: dragValue.startLocation, layout: layout)
-                default:
-                    break
-                }
+                folderTouchChanged(appID: appID, value: value, layout: layout)
             }
             .onEnded { _ in
                 pressEnded(itemID: "folderapp:\(appID)", layout: layout)
             }
     }
 
-    private func folderPressBegan(appID: String, layout: HomeLayout) {
+    private func folderTouchChanged(appID: String, value: DragGesture.Value, layout: HomeLayout) {
+        let itemID = "folderapp:\(appID)"
+        if pressItemID != itemID || !pressActive {
+            folderBeginTouchTracking(appID: appID, location: value.startLocation, layout: layout)
+            guard pressItemID == itemID, pressActive else { return }
+        }
+        var velocity = 0.0
+        if let lastLocation = pressLastSampleLocation, let lastTime = pressLastSampleTime {
+            let dt = value.time.timeIntervalSince(lastTime)
+            if dt > 0.004 {
+                velocity = hypot(value.location.x - lastLocation.x,
+                                 value.location.y - lastLocation.y) / dt
+            }
+        }
+        pressLastSampleLocation = value.location
+        pressLastSampleTime = value.time
+        let start = pressStartLocation ?? value.startLocation
+        pressDragged(itemID: itemID, finger: value.location, start: start, velocity: velocity, layout: layout)
+    }
+
+    private func folderBeginTouchTracking(appID: String, location: CGPoint, layout: HomeLayout) {
         guard openedFolderID != nil, openedApp == nil, !folderHandoff else { return }
-        if editing { return }
-        pressItemID = "folderapp:\(appID)"
+        let itemID = "folderapp:\(appID)"
+        if let current = pressItemID, current != itemID { return }
+        pressItemID = itemID
         pressActive = true
         pressMenuShown = false
-        pressStartLocation = nil
-        pressLastFinger = nil
-        pressMenuWork?.cancel()
+        pressYielded = false
+        pressStartLocation = location
+        pressLastFinger = location
+        pressTouchDownTime = Date()
+        pressLastSampleLocation = location
+        pressLastSampleTime = Date()
+        pressMenuWork?.cancel(); pressMenuWork = nil
+        MimicDragLog.write("touch down item=\(itemID) editing=\(editing)")
+        guard !editing else { return }
         let work = DispatchWorkItem { showFolderMenu(appID: appID, layout: layout) }
         pressMenuWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.menuShowDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + EditDesign.longPressMenuDelay, execute: work)
     }
 
     private func showFolderMenu(appID: String, layout: HomeLayout) {
-        guard pressActive, pressItemID == "folderapp:\(appID)", !editing, !folderClosing,
+        guard pressActive, pressItemID == "folderapp:\(appID)", !pressYielded, !editing, !folderClosing,
               let folderID = openedFolderID else { return }
+        // 静止复检（0.3.34），与桌面 showLongPressMenu 同理。
+        if let start = pressStartLocation, let finger = pressLastFinger {
+            let distance = hypot(finger.x - start.x, finger.y - start.y)
+            if distance > EditDesign.longPressStillnessDistance {
+                MimicDragLog.write("menu suppressed (moved) item=folderapp:\(appID) distance=\(String(format: "%.1f", distance))")
+                pressYielded = true
+                return
+            }
+        }
         menuDismissWork?.cancel(); menuDismissWork = nil
         menuBackdrop = captureBlurredDesktopBackdrop(blurRadius: 7)
         menuContext = .folderApp(folderID: folderID)
@@ -3167,23 +3251,28 @@ struct DesktopView: View {
         folderDragChanged(appID: appID, finger: finger, start: start, layout: layout)
     }
 
-    private func folderPressDragged(appID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout) {
+    private func folderPressDragged(appID: String, finger: CGPoint, start: CGPoint, velocity: Double, layout: HomeLayout) {
         if folderHandoff {
             dragChanged(itemID: "app:\(appID)", finger: finger, start: start, layout: layout)
             return
         }
-        if pressStartLocation == nil { pressStartLocation = start }
+        guard pressActive, pressItemID == "folderapp:\(appID)" else { return }
         pressLastFinger = finger
+        if pressYielded { return }
+        let distance = hypot(finger.x - start.x, finger.y - start.y)
         if editing {
-            folderDragChanged(appID: appID, finger: finger, start: start, layout: layout)
+            if folderDrag != nil || distance >= EditDesign.editPickupDistance {
+                folderDragChanged(appID: appID, finger: finger, start: start, layout: layout)
+            }
             return
         }
-        guard pressActive, pressItemID == "folderapp:\(appID)", openedFolderID != nil, !folderClosing else { return }
-        let distance = hypot(finger.x - start.x, finger.y - start.y)
+        guard openedFolderID != nil, !folderClosing else { return }
         if !pressMenuShown {
-            if distance > EditDesign.longPressStillnessDistance {
-                MimicDragLog.write("press yielded to scroll item=folderapp:\(appID) distance=\(String(format: "%.1f", distance))")
-                cancelPressTracking(reason: "folder-scroll-yield")
+            if distance > EditDesign.longPressStillnessDistance || velocity > EditDesign.pressYieldVelocity {
+                MimicDragLog.write("press yielded to scroll item=folderapp:\(appID) distance=\(String(format: "%.1f", distance)) velocity=\(Int(velocity))")
+                pressYielded = true
+                pressMenuWork?.cancel(); pressMenuWork = nil
+                pressHoldWork?.cancel(); pressHoldWork = nil
             }
             return
         }
@@ -3206,6 +3295,10 @@ struct DesktopView: View {
         pressItemID = nil
         pressStartLocation = nil
         pressLastFinger = nil
+        pressYielded = false
+        pressTouchDownTime = nil
+        pressLastSampleLocation = nil
+        pressLastSampleTime = nil
     }
 
     private func folderDragChanged(appID: String, finger: CGPoint, start: CGPoint, layout: HomeLayout) {
@@ -3450,7 +3543,7 @@ struct FolderGlassBackground: View {
     }
 }
 
-// MARK: - 液态玻璃（0.3.32：iOS 27 配方——强扩散快照 + 深色内描边 + 顶部亮高光，透明度拉满；0.3.31 模拟玻璃已备份）
+// MARK: - 模拟玻璃（0.3.34：回滚 0.3.31 磨砂配方并移除描边环——Jonny 真机判定液态玻璃的内描边/镜面描边像一圈边框）
 
 /// 模拟玻璃的背景快照：预渲染模糊图 + 其对应的屏幕尺寸
 /// （pt）。玻璃面按自身在 rootSpace 中的帧裁切对应区域，
@@ -3482,12 +3575,11 @@ enum SimulatedGlassStyle {
     case material
 }
 
-/// 液态玻璃背景（0.3.32 按 iOS 27 配方升级）：裁切预渲染
-/// 强扩散模糊快照（frost 强、饱和提升）+ 极淡色调（透明度
-/// 拉满）+ 顶部亮高光带 + 深色内描边（depth/separation）+
-/// 更亮的镜面边缘高光 + 底部内阴影。无快照时回退半透明
-/// 色调（首帧快照未就绪的极短窗口）。Dock 形状/尺寸不变，
-/// 只换材质。
+/// 模拟玻璃背景（0.3.34 回滚 0.3.31 磨砂配方）：裁切预渲染
+/// 模糊快照 + 色调渐变 + 底部内阴影。无描边环（0.3.32 的
+/// 深色内描边与镜面描边在真机上像一圈边框，已移除）。
+/// 无快照时回退半透明色调（首帧快照未就绪的极短窗口）。
+/// Dock 形状/尺寸不变，只换材质。
 struct SimulatedGlassBackground: View {
     var cornerRadius: CGFloat
     var capsule = false
@@ -3516,40 +3608,15 @@ struct SimulatedGlassBackground: View {
                         )
                 }
                 shape.fill(tintGradient)
-                // 顶部亮高光带：上缘最亮、向下快速衰减（iOS 27
-                // 高光更亮，固定上下光源）。
+                // 底部内阴影：下缘轻微压暗，模拟玻璃厚度。
                 shape.fill(
                     LinearGradient(
-                        stops: [
-                            .init(color: Color.white.opacity(dark ? 0.22 : 0.34), location: 0),
-                            .init(color: Color.white.opacity(dark ? 0.06 : 0.10), location: 0.18),
-                            .init(color: .clear, location: 0.42),
-                        ],
+                        colors: [.clear, .clear, Color.black.opacity(dark ? 0.10 : 0.06)],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
-                // 底部内阴影：下缘轻微压暗，模拟玻璃厚度（depth）。
-                shape.fill(
-                    LinearGradient(
-                        colors: [.clear, .clear, Color.black.opacity(dark ? 0.14 : 0.08)],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                )
-                // 深色内描边：与背景拉开分离度（iOS 27 depth/
-                // separation），贴内缘一圈。
-                shape.strokeBorder(Color.black.opacity(dark ? 0.26 : 0.14), lineWidth: 1.0)
-                // 镜面边缘高光：左上最亮、右下转暗（液态玻璃轮廓光）。
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(dark ? 0.58 : 0.78),
-                            Color.white.opacity(0.20),
-                            Color.black.opacity(dark ? 0.20 : 0.10),
-                        ],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.75
-                )
+                // 无描边环：玻璃面只靠模糊快照与色调成形，
+                // 不再叠内描边/镜面描边（真机上像一圈边框）。
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .clipShape(shape)
@@ -3563,23 +3630,21 @@ struct SimulatedGlassBackground: View {
         let colors: [Color]
         switch style {
         case .clear:
-            // 透明度拉满：只留极淡色调，靠强扩散快照与边缘光成形。
             colors = dark
-                ? [Color.white.opacity(0.05), Color.white.opacity(0.02), Color.black.opacity(0.02)]
-                : [Color.white.opacity(0.08), Color.white.opacity(0.03), Color.white.opacity(0.01)]
+                ? [Color.white.opacity(0.12), Color.white.opacity(0.05), Color.black.opacity(0.05)]
+                : [Color.white.opacity(0.20), Color.white.opacity(0.08), Color.white.opacity(0.03)]
         case .regular:
-            // 菜单卡保留可读底色，但比 0.3.31 更透。
             colors = dark
-                ? [Color.black.opacity(0.26), Color.black.opacity(0.32), Color.black.opacity(0.38)]
-                : [Color.white.opacity(0.32), Color.white.opacity(0.26), Color.white.opacity(0.21)]
+                ? [Color.black.opacity(0.34), Color.black.opacity(0.42), Color.black.opacity(0.48)]
+                : [Color.white.opacity(0.50), Color.white.opacity(0.42), Color.white.opacity(0.36)]
         case .dock:
             colors = dark
-                ? [Color.white.opacity(0.04), Color.white.opacity(0.015), Color.black.opacity(0.015)]
-                : [Color.white.opacity(0.07), Color.white.opacity(0.03), Color.white.opacity(0.01)]
+                ? [Color.white.opacity(0.10), Color.white.opacity(0.05), Color.black.opacity(0.04)]
+                : [Color.white.opacity(0.18), Color.white.opacity(0.10), Color.white.opacity(0.05)]
         case .material:
             colors = dark
-                ? [Color.black.opacity(0.42), Color.black.opacity(0.50)]
-                : [Color.white.opacity(0.64), Color.white.opacity(0.56)]
+                ? [Color.black.opacity(0.58), Color.black.opacity(0.66)]
+                : [Color.white.opacity(0.82), Color.white.opacity(0.74)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
@@ -3610,12 +3675,11 @@ enum SimulatedGlassRenderer {
             image = black.composited(over: image)
         }
         image = image.applyingFilter("CIColorControls", parameters: [
-            kCIInputSaturationKey: 1.28,
-            kCIInputBrightnessKey: 0.02,
-            kCIInputContrastKey: 1.05,
+            kCIInputSaturationKey: 1.16,
+            kCIInputBrightnessKey: 0.01,
+            kCIInputContrastKey: 1.03,
         ])
-        // 强扩散（iOS 27 复杂背景扩散更强）：半径 15→21。
-        return renderBlurred(image, radius: 21, outputSize: target, scale: scale)
+        return renderBlurred(image, radius: 15, outputSize: target, scale: scale)
     }
 
     static func blurred(_ source: UIImage, radius: CGFloat, saturation: CGFloat) -> UIImage? {
@@ -3791,29 +3855,15 @@ struct EditCapsule: View {
 
 // MARK: - 长按菜单玻璃（iOS 27 系统 contextMenu 材质克隆）
 
-/// 菜单卡材质：模拟液态玻璃 regular（0.3.31：菜单出现瞬间
-/// 捕获的桌面模糊快照裁切 + 色调渐变），连续圆角 24，顶部
-/// 镜面高光描边，柔和投影。浅/深外观由色调适配。
+/// 菜单卡材质：模拟玻璃 regular（菜单出现瞬间捕获的桌面
+/// 模糊快照裁切 + 色调渐变），连续圆角 24，柔和投影，
+/// 无描边环（0.3.34 去掉顶部镜面描边）。浅/深外观由色调适配。
 struct ContextMenuGlass: ViewModifier {
     var backdrop: SimulatedGlassBackdrop? = nil
-    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return content
             .background { SimulatedGlassBackground(cornerRadius: 24, style: .regular, backdropOverride: backdrop) }
-            .overlay {
-                // 顶部镜面高光：上亮下透的描边渐变（玻璃边缘光）。
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [Color.white.opacity(colorScheme == .dark ? 0.38 : 0.65),
-                                 Color.white.opacity(0.10),
-                                 Color.white.opacity(0.02)],
-                        startPoint: .top, endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
-            }
             .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
     }
 }

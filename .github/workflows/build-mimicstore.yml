@@ -72,8 +72,6 @@ jobs:
           SRC=MimicStore/MimicStore/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
           sips -z 180 180 "$SRC" --out "$APP/AppIcon60x60@3x.png" >/dev/null
           sips -z 120 120 "$SRC" --out "$APP/AppIcon60x60@2x.png" >/dev/null
-          sips -z 167 167 "$SRC" --out "$APP/AppIcon83.5x83.5@2x~ipad.png" >/dev/null
-          sips -z 152 152 "$SRC" --out "$APP/AppIcon76x76@2x~ipad.png" >/dev/null
           sips -z 120 120 "$SRC" --out "$APP/AppIcon40x40@3x.png" >/dev/null
           sips -z 80 80 "$SRC" --out "$APP/AppIcon40x40@2x.png" >/dev/null
           sips -z 87 87 "$SRC" --out "$APP/AppIcon29x29@3x.png" >/dev/null
@@ -86,11 +84,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles: string AppIcon60x60" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
-          for F in AppIcon60x60 AppIcon76x76 AppIcon83.5x83.5; do
-            /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles: string $F" "$PLIST"
-          done
+          # 0.3.34 起仅 iPhone（TARGETED_DEVICE_FAMILY=1），删除 ~ipad 图标键。
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons~ipad" "$PLIST" 2>/dev/null || true
           ls "$APP" | grep AppIcon
 
       # 必须带 entitlements 签名：SideStore/AltStore 从二进制的 entitlements blob 读取

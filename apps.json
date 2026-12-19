@@ -116,6 +116,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.20",
+          "buildVersion": "24",
+          "date": "2026-12-19T08:11:27Z",
+          "localizedDescription": "更新时间：2026-12-19 16:18\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 3180445,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.19",
           "buildVersion": "23",
           "date": "2026-12-19T07:47:28Z",
@@ -496,11 +514,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.19",
-      "versionDate": "2026-12-19T07:47:28Z",
-      "versionDescription": "更新时间：2026-12-19 15:52\n\n修复\n- 冷启动软件页仍显示「没有软件」数秒：改成逐源缓存先行显示，哪个源先解析完先出内容，刷新到哪个源再更新页面，不再等最慢的源\n- 旧版目录快照不再拖慢首帧：有源缓存时直接跳过旧快照解码，首帧后自动升级为新快照\n- 有缓存时不再误报「没有软件」，加载中只显示加载状态\n\n优化\n- 新增冷启动计时日志，可定位首帧等待点",
+      "version": "1.0.20",
+      "versionDate": "2026-12-19T08:11:27Z",
+      "versionDescription": "更新时间：2026-12-19 16:18\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 914588,
+      "size": 3180445,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

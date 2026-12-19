@@ -114,10 +114,10 @@
         {
           "version": "1.0.32",
           "buildVersion": "36",
-          "date": "2026-12-19T11:43:40Z",
-          "localizedDescription": "盒子 1.0.32：修复 NSUserDefaults 改名编译错误",
+          "date": "2026-12-19T11:44:21Z",
+          "localizedDescription": "更新时间：2026-12-19 19:40\n\n修复\n- LiveContainer 里「导入已添加的源」读不到源：改为运行时活读宿主源列表，多通道兜底并缓存上次成功结果\n- LiveContainer 里安装失败：安装包暂存改到宿主 Documents/SourceBoxStaging（不再用系统投递目录 Inbox），LiveProcess 模式改走宿主直达安装通道\n- 安装前校验安装包完整性与目标一致，错包不再交给宿主\n\n优化\n- 新增安装交接诊断日志 install.log，导入日志记录每条读取通道\n- 暂存安装包保留 24 小时，确认弹窗久置也能装",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-          "size": 1654069,
+          "size": 1654070,
           "minOSVersion": "26.0",
           "appPermissions": {
             "entitlements": [
@@ -673,10 +673,10 @@
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
       "version": "1.0.32",
-      "versionDate": "2026-12-19T11:43:40Z",
-      "versionDescription": "盒子 1.0.32：修复 NSUserDefaults 改名编译错误",
+      "versionDate": "2026-12-19T11:44:21Z",
+      "versionDescription": "更新时间：2026-12-19 19:40\n\n修复\n- LiveContainer 里「导入已添加的源」读不到源：改为运行时活读宿主源列表，多通道兜底并缓存上次成功结果\n- LiveContainer 里安装失败：安装包暂存改到宿主 Documents/SourceBoxStaging（不再用系统投递目录 Inbox），LiveProcess 模式改走宿主直达安装通道\n- 安装前校验安装包完整性与目标一致，错包不再交给宿主\n\n优化\n- 新增安装交接诊断日志 install.log，导入日志记录每条读取通道\n- 暂存安装包保留 24 小时，确认弹窗久置也能装",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1654069,
+      "size": 1654070,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon-v2.png",
       "appPermissions": {
         "entitlements": [

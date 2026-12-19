@@ -1,7 +1,7 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": "1.0.4",
+  "latest": "1.0.5",
   "name": "ZC Droid",
   "releaseTemplate": {
     "build": "5",
@@ -15,6 +15,17 @@
     "version": "1.0.3"
   },
   "releases": [
+    {
+      "build": "6",
+      "date": "2026-12-19T22:07:00+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.5/ZCDroid-1.0.5.ipa",
+      "minimumZCVersion": "2.0.0.25",
+      "notes": "JIT 区域查找修复：单二进制下翻译层按名查找不到已建立的双映射（符号被裁剪且未导出），引擎误报无可执行内存；改为弱直接引用并导出符号。日志镜像改写宿主 Documents/Logs。",
+      "patches": [],
+      "sha256": "974b7b7906d1b559845241ac446c343fa2ab9fd2dc9bed32ebde24c6332564ce",
+      "size": 54715708,
+      "version": "1.0.5"
+    },
     {
       "build": "5",
       "date": "2026-12-19T21:47:40+08:00",

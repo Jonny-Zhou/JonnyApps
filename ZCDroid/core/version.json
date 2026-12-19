@@ -1,20 +1,33 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": "1.0.2",
+  "latest": "1.0.3",
   "name": "ZC Droid",
   "releaseTemplate": {
-    "build": "3",
+    "build": "4",
     "date": "YYYY-MM-DDTHH:mm:ss+08:00",
-    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.2/ZCDroid-1.0.2.ipa",
+    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.3/ZCDroid-1.0.3.ipa",
     "minimumZCVersion": "2.0.0.25",
     "notes": "更新说明",
     "patches": [],
-    "sha256": "b88a9b570be11ede140fbff7f075d20ab50abb546b2cb6cc7459ee1850b368d0",
-    "size": 54720974,
-    "version": "1.0.2"
+    "sha256": "9b91b84e6818d0e1175db7f820edd1d5a04f3ecf0a39966f74480d2ff79ed358",
+    "size": 54726909,
+    "version": "1.0.3"
   },
   "releases": [
+    {
+      "version": "1.0.3",
+      "build": "4",
+      "date": "2026-12-19T21:24:47+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.3/ZCDroid-1.0.3.ipa",
+      "size": 54726909,
+      "sha256": "9b91b84e6818d0e1175db7f820edd1d5a04f3ecf0a39966f74480d2ff79ed358",
+      "minimumZCVersion": "2.0.0.25",
+      "notes": "日志封顶：zcdroid.log、镜像日志与 zcdroid-native.log 各上限 4 MB 自动轮转，连续重复行折叠为重复计数，旧版百 MB 级 prev 日志启动时裁到尾部 1 MB。含 1.0.2 全部修复（JIT 门控、package 校验、运行中切换、损坏文案、splits 警告、日志镜像）。",
+      "patches": [
+        "0001-progressbar-indeterminate-null"
+      ]
+    },
     {
       "version": "1.0.2",
       "build": "3",

@@ -2,7 +2,14 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-// 桌面（0.3.31）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 桌面（0.3.32）：壁纸、分页桌面、页点/搜索胶囊、悬浮 Dock、
+// 0.3.32：修复从图标起手滑动误入编辑模式——长按菜单出现前手指
+// 移动超过静止阈值即取消长按追踪并让位给分页滚动，菜单出现后
+// 移动超过拖动阈值才转编辑拾起；首次安装与重置布局改为 Dock
+// Muse/抖音/QQ/微信、桌面系统应用在前且两组均按名称排序；
+// 玻璃按 iOS 27 液态玻璃配方升级（更强扩散、深色内描边、顶部
+// 亮高光、透明度拉满），Dock 形状与尺寸不变，0.3.31 模拟玻璃
+// 已备份于 ~/workspace/mimicstore/backups/glass-simulated-0.3.31。
 // 0.3.31：实时液态玻璃（UIGlassEffect/glassEffect 逐帧采样折射）
 // 全部换成模拟液态玻璃——壁纸预渲染模糊快照 + 静态色调渐变 +
 // 镜面边缘高光，玻璃面只贴静态纹理，抖动/morph/翻页时不再逐帧
@@ -345,6 +352,11 @@ enum EditDesign {
     static let menuHoldToEditDelay: TimeInterval = 0.6
     /// 长按后手指移动超过此距离即转为编辑模式拖动（菜单收起）。
     static let dragTransitionDistance = 12.0
+    /// 长按静止阈值（0.3.32）：菜单出现前手指移动超过此距离，
+    /// 判定为滑动翻页而非长按，取消长按追踪并让位给分页滚动。
+    /// 菜单出现（触摸落下约 0.45s）后，移动超过
+    /// dragTransitionDistance 才转编辑拖动，与 iOS 主屏幕一致。
+    static let longPressStillnessDistance = 8.0
     /// 文件夹合并两级判定（0.3.27 修复：旧版让位在合并判定前
     /// 就把目标挤走——落点在半格距处翻转、110ms 后目标移走，
     /// 而武装区半宽仅 13.6pt，慢拖永远进不去）：
@@ -1014,7 +1026,7 @@ struct DesktopView: View {
         let snapshot = renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
-        guard let blurred = SimulatedGlassRenderer.blurred(snapshot, radius: blurRadius, saturation: 1.08) else { return nil }
+        guard let blurred = SimulatedGlassRenderer.blurred(snapshot, radius: blurRadius, saturation: 1.22) else { return nil }
         return SimulatedGlassBackdrop(image: blurred, size: window.bounds.size)
     }
 
@@ -1056,7 +1068,7 @@ struct DesktopView: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $currentPage)
-        .scrollDisabled(editing || openedApp != nil)
+        .scrollDisabled(editing || openedApp != nil || longPressMenuItem != nil)
     }
 
     private func pageContent(_ page: Int, _ layout: HomeLayout) -> some View {
@@ -1187,7 +1199,10 @@ struct DesktopView: View {
         .modifier(JiggleModifier(isActive: editing && !isDragged, seed: Self.seed(item.id)))
         .contentShape(Rectangle())
         .onTapGesture { tapItem(item) }
-        .gesture(iconPressGesture(itemID: item.id, layout: layout))
+        // 0.3.32：与分页 ScrollView 同时识别——滑动起手时分页滚动
+        // 先接管，长按未达静止时长即被 pressDragged 取消让位；
+        // 长按菜单出现后滚动被锁定，拖动转编辑拾起。
+        .simultaneousGesture(iconPressGesture(itemID: item.id, layout: layout))
         .animation(EditDesign.reflow, value: shown)
     }
 
@@ -1681,7 +1696,18 @@ struct DesktopView: View {
             return
         }
         guard pressActive, pressItemID == itemID, openedApp == nil, openedFolderID == nil else { return }
-        if hypot(finger.x - start.x, finger.y - start.y) > EditDesign.dragTransitionDistance {
+        let distance = hypot(finger.x - start.x, finger.y - start.y)
+        if !pressMenuShown {
+            // 菜单未出先移动：这是滑动翻页，不是长按（0.3.32）。
+            // 取消追踪后排队中的出菜单/按住转编辑工作项一并作废，
+            // 同一触摸交给分页滚动。
+            if distance > EditDesign.longPressStillnessDistance {
+                MimicDragLog.write("press yielded to scroll item=\(itemID) distance=\(String(format: "%.1f", distance))")
+                cancelPressTracking(reason: "scroll-yield")
+            }
+            return
+        }
+        if distance > EditDesign.dragTransitionDistance {
             transitionToEditDrag(itemID: itemID, finger: finger, start: start, layout: layout, reason: "drag")
         }
     }
@@ -3153,7 +3179,15 @@ struct DesktopView: View {
             return
         }
         guard pressActive, pressItemID == "folderapp:\(appID)", openedFolderID != nil, !folderClosing else { return }
-        if hypot(finger.x - start.x, finger.y - start.y) > EditDesign.dragTransitionDistance {
+        let distance = hypot(finger.x - start.x, finger.y - start.y)
+        if !pressMenuShown {
+            if distance > EditDesign.longPressStillnessDistance {
+                MimicDragLog.write("press yielded to scroll item=folderapp:\(appID) distance=\(String(format: "%.1f", distance))")
+                cancelPressTracking(reason: "folder-scroll-yield")
+            }
+            return
+        }
+        if distance > EditDesign.dragTransitionDistance {
             folderTransitionToEditDrag(appID: appID, finger: finger, start: start, layout: layout, reason: "drag")
         }
     }
@@ -3416,7 +3450,7 @@ struct FolderGlassBackground: View {
     }
 }
 
-// MARK: - 模拟液态玻璃（0.3.31：静态快照纹理 + 色调渐变 + 镜面高光）
+// MARK: - 液态玻璃（0.3.32：iOS 27 配方——强扩散快照 + 深色内描边 + 顶部亮高光，透明度拉满；0.3.31 模拟玻璃已备份）
 
 /// 模拟玻璃的背景快照：预渲染模糊图 + 其对应的屏幕尺寸
 /// （pt）。玻璃面按自身在 rootSpace 中的帧裁切对应区域，
@@ -3448,9 +3482,12 @@ enum SimulatedGlassStyle {
     case material
 }
 
-/// 模拟液态玻璃背景：裁切预渲染模糊快照 + 顶部更亮的色调
-/// 渐变 + 左上更强的镜面边缘高光 + 底部内阴影。无快照时
-/// 回退半透明色调（首帧快照未就绪的极短窗口）。
+/// 液态玻璃背景（0.3.32 按 iOS 27 配方升级）：裁切预渲染
+/// 强扩散模糊快照（frost 强、饱和提升）+ 极淡色调（透明度
+/// 拉满）+ 顶部亮高光带 + 深色内描边（depth/separation）+
+/// 更亮的镜面边缘高光 + 底部内阴影。无快照时回退半透明
+/// 色调（首帧快照未就绪的极短窗口）。Dock 形状/尺寸不变，
+/// 只换材质。
 struct SimulatedGlassBackground: View {
     var cornerRadius: CGFloat
     var capsule = false
@@ -3479,20 +3516,35 @@ struct SimulatedGlassBackground: View {
                         )
                 }
                 shape.fill(tintGradient)
-                // 底部内阴影：下缘轻微压暗，模拟玻璃厚度。
+                // 顶部亮高光带：上缘最亮、向下快速衰减（iOS 27
+                // 高光更亮，固定上下光源）。
                 shape.fill(
                     LinearGradient(
-                        colors: [.clear, .clear, Color.black.opacity(dark ? 0.10 : 0.06)],
+                        stops: [
+                            .init(color: Color.white.opacity(dark ? 0.22 : 0.34), location: 0),
+                            .init(color: Color.white.opacity(dark ? 0.06 : 0.10), location: 0.18),
+                            .init(color: .clear, location: 0.42),
+                        ],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
+                // 底部内阴影：下缘轻微压暗，模拟玻璃厚度（depth）。
+                shape.fill(
+                    LinearGradient(
+                        colors: [.clear, .clear, Color.black.opacity(dark ? 0.14 : 0.08)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+                // 深色内描边：与背景拉开分离度（iOS 27 depth/
+                // separation），贴内缘一圈。
+                shape.strokeBorder(Color.black.opacity(dark ? 0.26 : 0.14), lineWidth: 1.0)
                 // 镜面边缘高光：左上最亮、右下转暗（液态玻璃轮廓光）。
                 shape.strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(dark ? 0.42 : 0.62),
-                            Color.white.opacity(0.16),
-                            Color.black.opacity(dark ? 0.18 : 0.08),
+                            Color.white.opacity(dark ? 0.58 : 0.78),
+                            Color.white.opacity(0.20),
+                            Color.black.opacity(dark ? 0.20 : 0.10),
                         ],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     ),
@@ -3511,21 +3563,23 @@ struct SimulatedGlassBackground: View {
         let colors: [Color]
         switch style {
         case .clear:
+            // 透明度拉满：只留极淡色调，靠强扩散快照与边缘光成形。
             colors = dark
-                ? [Color.white.opacity(0.12), Color.white.opacity(0.05), Color.black.opacity(0.05)]
-                : [Color.white.opacity(0.20), Color.white.opacity(0.08), Color.white.opacity(0.03)]
+                ? [Color.white.opacity(0.05), Color.white.opacity(0.02), Color.black.opacity(0.02)]
+                : [Color.white.opacity(0.08), Color.white.opacity(0.03), Color.white.opacity(0.01)]
         case .regular:
+            // 菜单卡保留可读底色，但比 0.3.31 更透。
             colors = dark
-                ? [Color.black.opacity(0.34), Color.black.opacity(0.42), Color.black.opacity(0.48)]
-                : [Color.white.opacity(0.50), Color.white.opacity(0.42), Color.white.opacity(0.36)]
+                ? [Color.black.opacity(0.26), Color.black.opacity(0.32), Color.black.opacity(0.38)]
+                : [Color.white.opacity(0.32), Color.white.opacity(0.26), Color.white.opacity(0.21)]
         case .dock:
             colors = dark
-                ? [Color.white.opacity(0.10), Color.white.opacity(0.05), Color.black.opacity(0.04)]
-                : [Color.white.opacity(0.18), Color.white.opacity(0.10), Color.white.opacity(0.05)]
+                ? [Color.white.opacity(0.04), Color.white.opacity(0.015), Color.black.opacity(0.015)]
+                : [Color.white.opacity(0.07), Color.white.opacity(0.03), Color.white.opacity(0.01)]
         case .material:
             colors = dark
-                ? [Color.black.opacity(0.58), Color.black.opacity(0.66)]
-                : [Color.white.opacity(0.82), Color.white.opacity(0.74)]
+                ? [Color.black.opacity(0.42), Color.black.opacity(0.50)]
+                : [Color.white.opacity(0.64), Color.white.opacity(0.56)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
@@ -3556,11 +3610,12 @@ enum SimulatedGlassRenderer {
             image = black.composited(over: image)
         }
         image = image.applyingFilter("CIColorControls", parameters: [
-            kCIInputSaturationKey: 1.16,
-            kCIInputBrightnessKey: 0.01,
-            kCIInputContrastKey: 1.03,
+            kCIInputSaturationKey: 1.28,
+            kCIInputBrightnessKey: 0.02,
+            kCIInputContrastKey: 1.05,
         ])
-        return renderBlurred(image, radius: 15, outputSize: target, scale: scale)
+        // 强扩散（iOS 27 复杂背景扩散更强）：半径 15→21。
+        return renderBlurred(image, radius: 21, outputSize: target, scale: scale)
     }
 
     static func blurred(_ source: UIImage, radius: CGFloat, saturation: CGFloat) -> UIImage? {

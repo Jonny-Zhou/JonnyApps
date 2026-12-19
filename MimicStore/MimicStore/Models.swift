@@ -100,13 +100,10 @@ enum TestAppCatalog {
             + desktop.filter { !isSystemApp($0) }.sorted(by: byName)
     }
 
-    /// 首次种子布局：Dock 4 个真实应用 + 三页（Muse 在第一页首位）。
-    static let seedDock = ["wechat", "qq", "douyin", "alipay"]
-    static let seedPages: [[String]] = [
-        ["muse", "taobao", "pinduoduo", "jd", "meituan", "eleme", "xiaohongshu", "bilibili", "weibo", "kuaishou", "amap", "settings"],
-        ["doubao", "netease", "qqmusic", "iqiyi", "tencentvideo", "didi", "rail12306", "xianyu", "dewu", "photos", "camera", "clock"],
-        ["weather", "maps", "notes", "calendar", "reminders", "files", "music", "appstore"],
-    ]
+    /// 首次种子 Dock（0.3.32 固定规格）：Muse、抖音、QQ、微信。
+    /// 首次安装桌面与重置布局共用 resetDesktopOrder（系统应用
+    /// 在前、其余在后，两组均按名称排序，逐页填满）。
+    static let seedDock = ["muse", "douyin", "qq", "wechat"]
 }
 
 // MARK: - 桌面条目（应用）与位置
@@ -402,7 +399,14 @@ final class DesktopStore: ObservableObject {
 
     private func applySeed() {
         dock = Self.normalizedDock(TestAppCatalog.seedDock.map { DesktopItem.app($0) })
-        pages = TestAppCatalog.seedPages.map { ids in Self.normalizedPage(ids.map { DesktopItem.app($0) }) }
+        let ordered = TestAppCatalog.resetDesktopOrder
+        let perPage = DesktopMetrics.slotsPerPage
+        pages = stride(from: 0, to: ordered.count, by: perPage).map { start in
+            Self.normalizedPage(
+                ordered[start..<min(start + perPage, ordered.count)].map { DesktopItem.app($0.id) }
+            )
+        }
+        if pages.isEmpty { pages = [Self.emptyPage()] }
         save()
     }
 

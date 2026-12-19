@@ -531,11 +531,17 @@ final class DispatchCoordinator {
             fileURL: downloads.finalFileURL(job),
             app: entry,
             version: version,
-            installed: store.installed[job.bundleIdentifier]
+            installed: store.installed[job.bundleIdentifier],
+            willHandOff: { stagedName in
+                downloads.updateDispatch(job.id, state: .waitingResult, message: Self.classicHandOffMessage(stagedName: stagedName))
+            }
         )
         switch outcome {
         case .sentToZeus(let requestID):
             downloads.updateDispatch(job.id, state: .waitingResult, message: outcome.message, zeusRequestID: requestID)
+            startPolling(store: store, downloads: downloads)
+        case .handedToHost:
+            downloads.updateDispatch(job.id, state: .waitingResult, message: outcome.message)
             startPolling(store: store, downloads: downloads)
         case .openedDeepLink(let container):
             downloads.updateDispatch(job.id, state: .succeeded, message: outcome.message)
@@ -547,31 +553,49 @@ final class DispatchCoordinator {
         }
     }
 
-    /// Self-update: hand the downloaded IPA to the zContainer host, which
-    /// terminates this guest, swaps the bundle, and relaunches the box.
-    /// The job stays in waitingResult across the termination; the new
-    /// build reconciles it on launch (see checkPendingResults).
+    /// Self-update: hand the downloaded IPA to the host. zContainer
+    /// terminates this guest, swaps the bundle, and relaunches the
+    /// box; LiveContainer installs the staged IPA through its own
+    /// install entry. The job stays in waitingResult across the
+    /// termination; the new build reconciles it on launch (see
+    /// checkPendingResults).
     private func dispatchSelfOnce(job: DownloadJob, store: SourceStore, downloads: DownloadEngine) async {
         if SelfUpdate.isCurrent(version: job.version, build: job.build) {
             downloads.updateDispatch(job.id, state: .succeeded, message: "已是当前版本，无需更新")
             return
         }
-        downloads.updateDispatch(job.id, state: .dispatching, message: "正在交给 zContainer 更新盒子…")
+        let hostName = ContainerBridge.shared.hostDisplayName
+        downloads.updateDispatch(job.id, state: .dispatching, message: "正在交给 \(hostName) 更新盒子…")
         let outcome = await ContainerBridge.shared.dispatchSelfUpdate(
             fileURL: downloads.finalFileURL(job),
             version: job.version,
             build: job.build,
-            installed: store.installed[SelfUpdate.bundleID]
+            installed: store.installed[SelfUpdate.bundleID],
+            willHandOff: { stagedName in
+                downloads.updateDispatch(job.id, state: .waitingResult, message: Self.classicHandOffMessage(stagedName: stagedName) + "，装好后从 LiveContainer 重新打开盒子")
+            }
         )
         switch outcome {
         case .sentToZeus(let requestID):
             downloads.updateDispatch(job.id, state: .waitingResult, message: "已交给 zContainer：盒子将关闭，更新完成后自动重新打开", zeusRequestID: requestID)
             startPolling(store: store, downloads: downloads)
+        case .handedToHost(_, let classicHostUI, let stagedFileName):
+            let message = classicHostUI
+                ? Self.classicHandOffMessage(stagedName: stagedFileName) + "，装好后从 LiveContainer 重新打开盒子"
+                : "已交给 LiveContainer 更新盒子：更新完成后从 LiveContainer 重新打开盒子"
+            downloads.updateDispatch(job.id, state: .waitingResult, message: message)
+            startPolling(store: store, downloads: downloads)
         case .failed(let message):
             downloads.updateDispatch(job.id, state: .failed, message: message)
         default:
-            downloads.updateDispatch(job.id, state: .failed, message: "自更新未能交给 zContainer，请重试")
+            downloads.updateDispatch(job.id, state: .failed, message: "自更新未能交给 \(hostName)，请重试")
         }
+    }
+
+    /// Classic-mode LC hand-off instruction (shared by the
+    /// pre-switch persistence and the outcome handling).
+    private static func classicHandOffMessage(stagedName: String?) -> String {
+        "已交给 LiveContainer：请在 LiveContainer 界面点左上角 + → 从文件安装，选择 Inbox 里的 \(stagedName ?? "安装包")"
     }
 
     /// Link jobs dispatch on their IPA-derived identity (no catalog row).
@@ -584,11 +608,17 @@ final class DispatchCoordinator {
             name: job.appName,
             installed: realBID.flatMap { store.installed[$0] },
             version: job.version,
-            build: job.build
+            build: job.build,
+            willHandOff: { stagedName in
+                downloads.updateDispatch(job.id, state: .waitingResult, message: Self.classicHandOffMessage(stagedName: stagedName))
+            }
         )
         switch outcome {
         case .sentToZeus(let requestID):
             downloads.updateDispatch(job.id, state: .waitingResult, message: outcome.message, zeusRequestID: requestID)
+            startPolling(store: store, downloads: downloads)
+        case .handedToHost:
+            downloads.updateDispatch(job.id, state: .waitingResult, message: outcome.message)
             startPolling(store: store, downloads: downloads)
         case .openedDeepLink(let container):
             downloads.updateDispatch(job.id, state: .succeeded, message: outcome.message)
@@ -600,6 +630,21 @@ final class DispatchCoordinator {
         case .failed(let message):
             downloads.updateDispatch(job.id, state: .failed, message: message)
         }
+    }
+
+    /// Whether a physical installed scan shows the job's target
+    /// version (or newer). Record-bridge entries never count: the
+    /// host's own bundles are the proof.
+    private func installedMatches(job: DownloadJob, store: SourceStore) -> Bool {
+        guard let installed = store.installed[job.bundleIdentifier],
+              installed.origin != .record,
+              let installedVersion = installed.version else { return false }
+        return !VersionCompare.isNewer(
+            version: job.version,
+            build: job.build,
+            than: installedVersion,
+            installedBuild: installed.build
+        )
     }
 
     private func indicatesRunning(_ result: ZeusResultPayload) -> Bool {
@@ -622,12 +667,31 @@ final class DispatchCoordinator {
                     bundleID: SelfUpdate.bundleID,
                     version: job.version,
                     build: job.build,
-                    container: "zContainer",
+                    container: ContainerBridge.shared.hostDisplayName,
                     succeeded: true
                 )
                 continue
             }
-            guard let requestID = job.zeusRequestID else { continue }
+            guard let requestID = job.zeusRequestID else {
+                // LiveContainer hand-off (no Zeus result channel):
+                // completion is the installed version reaching the
+                // dispatched one, read from the physical guest scan.
+                store.refreshInstalled()
+                if installedMatches(job: job, store: store) {
+                    runningRetries[job.id] = nil
+                    downloads.updateDispatch(job.id, state: .succeeded, message: "LiveContainer 已安装 \(job.version)")
+                    store.recordDispatch(
+                        bundleID: job.bundleIdentifier,
+                        version: job.version,
+                        build: job.build,
+                        container: "LiveContainer",
+                        succeeded: true
+                    )
+                } else {
+                    anyPending = true
+                }
+                continue
+            }
             if let result = ContainerBridge.shared.zeusResult(requestID: requestID) {
                 if result.succeeded {
                     runningRetries[job.id] = nil
@@ -683,7 +747,8 @@ final class DispatchCoordinator {
                 if job.selfUpdate, SelfUpdate.isCurrent(version: job.version, build: job.build) {
                     downloads.updateDispatch(job.id, state: .succeeded, message: "盒子已更新到 \(job.version)")
                 } else {
-                    downloads.updateDispatch(job.id, state: .failed, message: job.selfUpdate ? "等待 zContainer 完成自更新超时，可点「交给宿主更新」重试" : "等待 zContainer 结果超时，可点发送安装重试")
+                    let hostName = job.zeusRequestID != nil ? "zContainer" : ContainerBridge.shared.hostDisplayName
+                    downloads.updateDispatch(job.id, state: .failed, message: job.selfUpdate ? "等待 \(hostName) 完成自更新超时，可点「交给宿主更新」重试" : "等待 \(hostName) 完成安装超时，可点发送安装重试")
                 }
             }
         }

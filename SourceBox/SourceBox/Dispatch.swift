@@ -26,6 +26,13 @@ enum ContainerKind: String, CaseIterable, Sendable {
 enum DispatchOutcome: Sendable {
     case sentToZeus(requestID: UUID)
     case openedDeepLink(container: ContainerKind)
+    /// LiveContainer hand-off: the IPA sits in the host's Inbox and
+    /// the host install entry was opened. Completion is confirmed
+    /// by polling the installed version, never assumed. In classic
+    /// mode the host UI must run the install (a guest opening the
+    /// install link only gets LC's "restart to install" alert), so
+    /// the message names the picker step.
+    case handedToHost(container: ContainerKind, classicHostUI: Bool, stagedFileName: String?)
     case shared
     case failed(String)
 
@@ -33,8 +40,44 @@ enum DispatchOutcome: Sendable {
         switch self {
         case .sentToZeus: return "已发送到 zContainer，等待安装确认"
         case .openedDeepLink(let c): return "已发送到 \(c.displayName) 安装"
+        case .handedToHost(let c, let classicHostUI, let stagedFileName):
+            if classicHostUI {
+                return "已交给 \(c.displayName)：请在 \(c.displayName) 界面点左上角 + → 从文件安装，选择 Inbox 里的 \(stagedFileName ?? "安装包")"
+            }
+            return "已发送到 \(c.displayName) 安装，等待确认"
         case .shared: return "已通过分享发送"
         case .failed(let m): return m
+        }
+    }
+}
+
+/// Which container hosts this box process. Detected from the host
+/// bundle (argv[0] walks to the host .app), the Zeus manifest, and
+/// guest markers — never from canOpenURL alone, which cannot tell
+/// the running host from another installed container.
+enum HostKind: Sendable {
+    case zContainer
+    case liveContainer
+    case standalone
+}
+
+struct HostInfo: Sendable {
+    var kind: HostKind
+    /// The host's URL scheme (livecontainer/livecontainer2/… or zcontainer).
+    var scheme: String
+    /// Host home directory when running as a guest (LC_HOME_PATH).
+    var hostHome: URL?
+    /// Guest runs in a LiveProcess appex (host UI is a separate
+    /// process, so the install link reaches it directly). Classic
+    /// guests share the host process and must switch to the UI.
+    var isLiveProcess: Bool
+    var hostBundleID: String?
+
+    var displayName: String {
+        switch kind {
+        case .zContainer: return "zContainer"
+        case .liveContainer: return "LiveContainer"
+        case .standalone: return "容器"
         }
     }
 }
@@ -54,10 +97,120 @@ final class ContainerBridge {
         }
     }
 
+    private var cachedHostInfo: HostInfo?
+
+    /// The container hosting this process (cached; the host cannot
+    /// change within a process lifetime).
+    var hostInfo: HostInfo {
+        if let cachedHostInfo { return cachedHostInfo }
+        let info = detectHost()
+        cachedHostInfo = info
+        return info
+    }
+
+    /// Name of the actual host for user-facing copy. On LC this is
+    /// always LiveContainer — dispatch copy must never name
+    /// zContainer there (Jonny, 2026-12-19).
+    var hostDisplayName: String {
+        switch hostInfo.kind {
+        case .zContainer: return "zContainer"
+        case .liveContainer: return "LiveContainer"
+        case .standalone: return preferredContainer?.displayName ?? "容器"
+        }
+    }
+
     var preferredContainer: ContainerKind? {
-        let available = availableContainers
-        if available.contains(.zContainer) { return .zContainer }
-        return available.first
+        switch hostInfo.kind {
+        case .zContainer: return .zContainer
+        case .liveContainer: return .liveContainer
+        case .standalone:
+            let available = availableContainers
+            if available.contains(.zContainer) { return .zContainer }
+            return available.first
+        }
+    }
+
+    private func detectHost() -> HostInfo {
+        let fm = FileManager.default
+        let argv0 = ProcessInfo.processInfo.arguments.first ?? ""
+        let isLiveProcess = argv0.contains(".appex/")
+
+        // Host bundle: argv[0] is the host executable in classic
+        // mode, the LiveProcess appex executable in window mode,
+        // and SourceBox's own executable standalone. The first
+        // .app component on the path is the host app bundle.
+        var hostBundleID: String?
+        var hostScheme: String?
+        if let appRange = argv0.range(of: ".app/") {
+            let bundlePath = String(argv0[..<appRange.upperBound].dropLast())
+            let plistURL = URL(fileURLWithPath: bundlePath).appending(path: "Info.plist", directoryHint: .notDirectory)
+            if let data = try? Data(contentsOf: plistURL),
+               let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+                hostBundleID = plist["CFBundleIdentifier"] as? String
+                if let types = plist["CFBundleURLTypes"] as? [[String: Any]],
+                   let schemes = types.first?["CFBundleURLSchemes"] as? [String] {
+                    hostScheme = schemes.first
+                }
+            }
+        }
+
+        // Host home: LC/ZC bootstrap exports LC_HOME_PATH (the
+        // host HOME before the guest home remap); the guest
+        // Applications folder's grandparent is the same place.
+        let env = ProcessInfo.processInfo.environment
+        var hostHome: URL?
+        for (key, value) in env where key.hasSuffix("HOME_PATH") && !value.isEmpty && value != env["HOME"] {
+            let candidate = URL(fileURLWithPath: value)
+            if fm.fileExists(atPath: candidate.appending(path: "Documents", directoryHint: .isDirectory).path) {
+                hostHome = candidate
+                break
+            }
+        }
+        if hostHome == nil, let (applications, _) = guestApplicationsFolder() {
+            let candidate = applications.deletingLastPathComponent().deletingLastPathComponent()
+            if fm.fileExists(atPath: candidate.appending(path: "Documents", directoryHint: .isDirectory).path) {
+                hostHome = candidate
+            }
+        }
+
+        let zeusManifestExists: Bool = {
+            guard let root = zeusGroupRoot() else { return false }
+            let manifest = root
+                .appending(path: "zContainer", directoryHint: .isDirectory)
+                .appending(path: "Apps.json", directoryHint: .notDirectory)
+            return fm.fileExists(atPath: manifest.path)
+        }()
+
+        let kind: HostKind
+        if zeusManifestExists || hostBundleID == "app.reiko.zcontainer" {
+            kind = .zContainer
+        } else if hostBundleID == "com.kdt.livecontainer" {
+            kind = .liveContainer
+        } else if hostBundleID == Bundle.main.bundleIdentifier {
+            kind = .standalone
+        } else if hostHome != nil {
+            kind = .liveContainer
+        } else {
+            kind = .standalone
+        }
+
+        let scheme: String
+        switch kind {
+        case .zContainer:
+            scheme = "zcontainer"
+        case .liveContainer:
+            scheme = (hostScheme?.hasPrefix("livecontainer") == true) ? hostScheme! : "livecontainer"
+        case .standalone:
+            scheme = hostScheme ?? "livecontainer"
+        }
+
+        return HostInfo(
+            kind: kind,
+            scheme: scheme,
+            hostHome: kind == .standalone ? nil : hostHome,
+            isLiveProcess: isLiveProcess,
+            hostBundleID: hostBundleID
+        )
     }
 
     // MARK: Installed apps
@@ -378,16 +531,20 @@ final class ContainerBridge {
 
     // MARK: Dispatch
 
-    func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?) async -> DispatchOutcome {
+    /// `willHandOff` runs synchronously right before a classic-mode
+    /// LC hand-off switches to the host UI (which may terminate
+    /// this guest): the caller persists its waiting state there so
+    /// the hand-off survives the switch.
+    func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         guard let container = preferredContainer else {
             return .failed("未检测到 zContainer 或 LiveContainer，请先安装容器，或用分享发送")
         }
-        return await dispatch(fileURL: fileURL, app: app, version: version, installed: installed, to: container)
+        return await dispatch(fileURL: fileURL, app: app, version: version, installed: installed, to: container, willHandOff: willHandOff)
     }
 
-    func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?, to container: ContainerKind) async -> DispatchOutcome {
+    func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?, to container: ContainerKind, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         if app.app.bundleIdentifier == SelfUpdate.bundleID {
-            return await dispatchSelfUpdate(fileURL: fileURL, version: version.version, build: version.buildVersion, installed: installed)
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version.version, build: version.buildVersion, installed: installed, willHandOff: willHandOff)
         }
         switch container {
         case .zContainer:
@@ -396,23 +553,21 @@ final class ContainerBridge {
             }
             return await dispatchViaLocalServer(fileURL: fileURL, container: .zContainer)
         case .liveContainer:
-            if isRunningAsGuest {
-                let encoded = fileURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? fileURL.absoluteString
-                if let url = URL(string: "livecontainer://install?url=\(encoded)&silent=1") {
-                    let opened = await UIApplication.shared.open(url)
-                    if opened { return .openedDeepLink(container: .liveContainer) }
-                }
-            }
-            return await dispatchViaLocalServer(fileURL: fileURL, container: .liveContainer)
+            return await dispatchViaLiveContainer(
+                fileURL: fileURL,
+                bundleID: app.app.bundleIdentifier,
+                version: version.version,
+                willHandOff: willHandOff
+            )
         }
     }
 
     /// Dispatch for link downloads (no catalog entry): identity comes from
     /// the IPA's own Info.plist. Without a bundle ID the Zeus path is
     /// skipped and the loopback deep link carries the install.
-    func dispatchLink(fileURL: URL, bundleID: String?, name: String, installed: InstalledApp?, version: String? = nil, build: String? = nil) async -> DispatchOutcome {
+    func dispatchLink(fileURL: URL, bundleID: String?, name: String, installed: InstalledApp?, version: String? = nil, build: String? = nil, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         if bundleID == SelfUpdate.bundleID {
-            return await dispatchSelfUpdate(fileURL: fileURL, version: version, build: build, installed: installed)
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version, build: build, installed: installed, willHandOff: willHandOff)
         }
         guard let container = preferredContainer else {
             return .failed("未检测到 zContainer 或 LiveContainer，请先安装容器，或用分享发送")
@@ -425,37 +580,133 @@ final class ContainerBridge {
             }
             return await dispatchViaLocalServer(fileURL: fileURL, container: .zContainer)
         case .liveContainer:
-            if isRunningAsGuest {
-                let encoded = fileURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? fileURL.absoluteString
-                if let url = URL(string: "livecontainer://install?url=\(encoded)&silent=1") {
-                    let opened = await UIApplication.shared.open(url)
-                    if opened { return .openedDeepLink(container: .liveContainer) }
-                }
-            }
-            return await dispatchViaLocalServer(fileURL: fileURL, container: .liveContainer)
+            return await dispatchViaLiveContainer(
+                fileURL: fileURL,
+                bundleID: bundleID ?? "link",
+                version: version ?? "",
+                willHandOff: willHandOff
+            )
         }
     }
 
     /// Self-update dispatch: SourceBox cannot replace its own running
-    /// bundle, and the loopback file server would die with this process,
-    /// so the only valid route is a Zeus request the host carries out
-    /// after terminating this guest. No deep-link/local-server fallback.
-    func dispatchSelfUpdate(fileURL: URL, version: String?, build: String?, installed: InstalledApp?) async -> DispatchOutcome {
-        guard zeusGroupRoot() != nil else {
-            return .failed("自更新需要 zContainer 宿主完成：请在 zContainer 里打开盒子后再更新（盒子不能在运行中替换自己）")
+    /// bundle, and the loopback file server would die with this process.
+    /// zContainer carries it out via Zeus after terminating this guest;
+    /// LiveContainer installs the staged IPA through its own install
+    /// entry (the box reconciles on its next launch). Standalone there
+    /// is no host to hand off to.
+    func dispatchSelfUpdate(fileURL: URL, version: String?, build: String?, installed: InstalledApp?, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
+        switch hostInfo.kind {
+        case .zContainer:
+            guard zeusGroupRoot() != nil else {
+                return .failed("未能把更新交给 zContainer，请确认 zContainer 可打开后重试")
+            }
+            guard let outcome = await dispatchViaZeus(
+                fileURL: fileURL,
+                bundleID: SelfUpdate.bundleID,
+                name: "盒子",
+                installed: installed,
+                selfUpdate: true,
+                expectedVersion: version,
+                expectedBuild: build
+            ) else {
+                return .failed("未能把更新交给 zContainer，请确认 zContainer 可打开后重试")
+            }
+            return outcome
+        case .liveContainer:
+            return await dispatchViaLiveContainer(
+                fileURL: fileURL,
+                bundleID: SelfUpdate.bundleID,
+                version: version ?? "",
+                willHandOff: willHandOff
+            )
+        case .standalone:
+            return .failed("自更新需要在容器里完成：请在 LiveContainer 或 zContainer 里打开盒子后再更新（盒子不能在运行中替换自己）")
         }
-        guard let outcome = await dispatchViaZeus(
-            fileURL: fileURL,
-            bundleID: SelfUpdate.bundleID,
-            name: "盒子",
-            installed: installed,
-            selfUpdate: true,
-            expectedVersion: version,
-            expectedBuild: build
-        ) else {
-            return .failed("未能把更新交给 zContainer，请确认 zContainer 可打开后重试")
+    }
+
+    // MARK: LiveContainer hand-off
+    //
+    // LC's real install entry is `<scheme>://install?url=<url>`:
+    // the host UI downloads (http) or reads (file) the IPA and runs
+    // its own install (patch + sign + replace prompt). A guest
+    // opening that link in classic mode only gets LC's "restart to
+    // install" alert — guest and host share one process, and the
+    // guest hook stops the link — so classic hand-off stages the
+    // IPA in the host Inbox (where LC's file import picks it up,
+    // and LC deletes it after install) and switches to the host
+    // UI via livecontainer-launch?bundle-name=ui. In LiveProcess
+    // mode the host UI is a separate process and the install link
+    // reaches it directly with the staged file URL.
+
+    private func dispatchViaLiveContainer(fileURL: URL, bundleID: String, version: String, willHandOff: (@MainActor (String?) -> Void)?) async -> DispatchOutcome {
+        let host = hostInfo
+        guard host.kind == .liveContainer, let hostHome = host.hostHome else {
+            // Standalone box: no host home to stage into; the
+            // loopback deep link carries the install as before.
+            return await dispatchViaLocalServer(fileURL: fileURL, container: .liveContainer)
         }
-        return outcome
+        guard let staged = stageIPAForHost(fileURL: fileURL, bundleID: bundleID, version: version, hostHome: hostHome) else {
+            return .failed("未能把安装包交给 LiveContainer，请重试")
+        }
+        if host.isLiveProcess {
+            var components = URLComponents()
+            components.scheme = host.scheme
+            components.host = "install"
+            components.queryItems = [URLQueryItem(name: "url", value: staged.url.absoluteString)]
+            guard let url = components.url else {
+                return .failed("安装链接生成失败")
+            }
+            let opened = await UIApplication.shared.open(url)
+            return opened
+                ? .handedToHost(container: .liveContainer, classicHostUI: false, stagedFileName: staged.fileName)
+                : .failed("无法打开 LiveContainer，请确认 LiveContainer 可打开后重试")
+        }
+        // Classic: persist the waiting state before the switch,
+        // which may terminate this guest.
+        willHandOff?(staged.fileName)
+        var components = URLComponents()
+        components.scheme = host.scheme
+        components.host = "livecontainer-launch"
+        components.queryItems = [URLQueryItem(name: "bundle-name", value: "ui")]
+        guard let url = components.url else {
+            return .failed("安装链接生成失败")
+        }
+        let opened = await UIApplication.shared.open(url)
+        return opened
+            ? .handedToHost(container: .liveContainer, classicHostUI: true, stagedFileName: staged.fileName)
+            : .failed("无法打开 LiveContainer，请确认 LiveContainer 可打开后重试")
+    }
+
+    /// Copies the IPA into the host's Documents/Inbox under a
+    /// stable, recognizable name. LC's file import reads it from
+    /// there and LC removes Inbox packages after install.
+    private func stageIPAForHost(fileURL: URL, bundleID: String, version: String, hostHome: URL) -> (url: URL, fileName: String)? {
+        let fm = FileManager.default
+        let inbox = hostHome
+            .appending(path: "Documents", directoryHint: .isDirectory)
+            .appending(path: "Inbox", directoryHint: .isDirectory)
+        do {
+            try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+            let rawName = version.isEmpty ? "\(bundleID).ipa" : "\(bundleID)-\(version).ipa"
+            let fileName = String(rawName.map { ch -> Character in
+                (ch.isLetter || ch.isNumber || ch == "." || ch == "-" || ch == "_") ? ch : "-"
+            })
+            let staging = inbox.appending(path: ".sourcebox-staging-\(UUID().uuidString).ipa", directoryHint: .notDirectory)
+            try fm.copyItem(at: fileURL, to: staging)
+            let sourceSize = (try fm.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.int64Value
+            let stagedSize = (try fm.attributesOfItem(atPath: staging.path)[.size] as? NSNumber)?.int64Value
+            guard let sourceSize, sourceSize == stagedSize, sourceSize > 0 else {
+                try? fm.removeItem(at: staging)
+                return nil
+            }
+            let final = inbox.appending(path: fileName, directoryHint: .notDirectory)
+            try? fm.removeItem(at: final)
+            try fm.moveItem(at: staging, to: final)
+            return (final, fileName)
+        } catch {
+            return nil
+        }
     }
 
     private func dispatchViaZeus(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?) async -> DispatchOutcome? {
@@ -671,7 +922,7 @@ final class ContainerBridge {
         let scheme: String
         switch app.origin {
         case .zContainer: scheme = ContainerKind.zContainer.scheme
-        case .liveContainer: scheme = ContainerKind.liveContainer.scheme
+        case .liveContainer: scheme = hostInfo.kind == .liveContainer ? hostInfo.scheme : ContainerKind.liveContainer.scheme
         case .record: scheme = preferredContainer?.scheme ?? ContainerKind.zContainer.scheme
         }
         var components = URLComponents()

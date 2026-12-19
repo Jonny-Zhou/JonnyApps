@@ -979,13 +979,13 @@ struct UnlockSheet: View {
                         if fetchingUDID {
                             HStack(spacing: 8) {
                                 ProgressView()
-                                Text("正在向 zContainer 获取…")
+                                Text("正在向 \(ContainerBridge.shared.hostDisplayName) 获取…")
                             }
                         } else {
-                            Label("自动获取 UDID（zContainer）", systemImage: "iphone.gen3")
+                            Label("自动获取 UDID（\(ContainerBridge.shared.hostDisplayName)）", systemImage: "iphone.gen3")
                         }
                     }
-                    .disabled(fetchingUDID)
+                    .disabled(fetchingUDID || ContainerBridge.shared.hostInfo.kind != .zContainer)
                     Button {
                         if let pasted = UIPasteboard.general.string {
                             udidText = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -993,7 +993,9 @@ struct UnlockSheet: View {
                     } label: {
                         Label("粘贴剪贴板", systemImage: "doc.on.clipboard")
                     }
-                    Text("自动获取需要 zContainer 已配对并支持设备信息共享；获取不到时可在 zContainer 配对信息里查看 UDID 手动填入。")
+                    Text(ContainerBridge.shared.hostInfo.kind == .zContainer
+                        ? "自动获取需要 zContainer 已配对并支持设备信息共享；获取不到时可在 zContainer 配对信息里查看 UDID 手动填入。"
+                        : "自动获取 UDID 需要 zContainer 宿主；当前宿主不支持，请手动填写 UDID。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -1080,7 +1082,9 @@ struct UnlockSheet: View {
                 statusText = "请先更新 zContainer 到 2.0.0.9（当前 \(version ?? "旧版本")），更新后即可自动获取 UDID"
                 statusIsError = true
             case .unavailable:
-                statusText = "未获取到 UDID，请确认 zContainer 已配对，或手动填写"
+                statusText = ContainerBridge.shared.hostInfo.kind == .zContainer
+                    ? "未获取到 UDID，请确认 zContainer 已配对，或手动填写"
+                    : "未获取到 UDID：自动获取需要 zContainer 宿主，请手动填写"
                 statusIsError = true
             }
         }

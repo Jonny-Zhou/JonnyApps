@@ -81,12 +81,15 @@ jobs:
           sips -z 60 60 "$SRC" --out "$APP/AppIcon20x20@3x.png" >/dev/null
           sips -z 40 40 "$SRC" --out "$APP/AppIcon20x20@2x.png" >/dev/null
           PLIST="$APP/Info.plist"
-          for ROOT in CFBundleIcons "CFBundleIcons~ipad"; do
-            /usr/libexec/PlistBuddy -c "Delete :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
-            /usr/libexec/PlistBuddy -c "Add :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
-            for F in AppIcon60x60 AppIcon40x40 AppIcon29x29 AppIcon20x20 AppIcon76x76 AppIcon83.5x83.5; do
-              /usr/libexec/PlistBuddy -c "Add :$ROOT:CFBundlePrimaryIcon:CFBundleIconFiles: string $F" "$PLIST"
-            done
+          # AltSign 取 CFBundleIconFiles 末项作图标名：iPhone 末项必须是 AppIcon60x60，
+          # 末项为 83.5x83.5 时 iPhone 找不到 ~ipad 文件，SideStore 图标空白。
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles: string AppIcon60x60" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
+          for F in AppIcon60x60 AppIcon76x76 AppIcon83.5x83.5; do
+            /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles: string $F" "$PLIST"
           done
           ls "$APP" | grep AppIcon
 

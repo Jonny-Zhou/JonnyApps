@@ -1,1322 +1,1318 @@
 {
- "name": "Jonny's Apps",
- "identifier": "com.jonny.appidmanager.source",
- "website": "https://github.com/Jonny-Zhou/Source",
- "subtitle": "Jonny 的自有 App 源",
- "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
- "tintColor": "#7A5CFF",
- "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/main/icons/jonny-apps.png",
- "apps": [
-  {
-   "bundleIdentifier": "com.jonny.appidmanager",
-   "developerName": "Jonny",
-   "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
-   "tintColor": "#7A5CFF",
-   "screenshotURLs": [],
-   "category": "utilities",
-   "versions": [
+  "name": "Jonny's Apps",
+  "identifier": "com.jonny.appidmanager.source",
+  "website": "https://github.com/Jonny-Zhou/Source",
+  "subtitle": "Jonny 的自有 App 源",
+  "description": "Jonny 自有 App 的构建源：GitHub Actions 自动构建发布。",
+  "tintColor": "#7A5CFF",
+  "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/appid-icon.png",
+  "apps": [
     {
-     "version": "0.1.8",
-     "buildVersion": "9",
-     "date": "2026-12-15T19:11:40Z",
-     "localizedDescription": "Delete AppIDManager/README.md",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1722532,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.1.7",
-     "buildVersion": "8",
-     "date": "2026-12-13T22:09:46Z",
-     "localizedDescription": "0.1.7：移除设置页重复的快捷入口",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1642630,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.1.6",
-     "buildVersion": "7",
-     "date": "2026-12-13T22:06:51Z",
-     "localizedDescription": "0.1.6：快捷入口不再误报未安装",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1646303,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.1.5",
-     "buildVersion": "6",
-     "date": "2026-12-13T21:59:27Z",
-     "localizedDescription": "0.1.5：修复证书指纹计算的编译错误",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1644830,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.1.4",
-     "buildVersion": "5",
-     "date": "2026-12-13T21:38:06Z",
-     "localizedDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1500706,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.1.3",
-     "buildVersion": "4",
-     "date": "2026-12-13T20:45:58Z",
-     "localizedDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-     "size": 1411565,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {}
-     }
-    }
-   ],
-   "name": "App ID 管家",
-   "subtitle": "App ID 额度管理 + IPA 体检",
-   "version": "0.1.8",
-   "versionDate": "2026-12-15T19:11:40Z",
-   "versionDescription": "Delete AppIDManager/README.md",
-   "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
-   "size": 1722532,
-   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/appid-icon.png",
-   "appPermissions": {
-    "entitlements": [],
-    "privacy": {}
-   }
-  },
-  {
-   "bundleIdentifier": "com.jonny.sourcebox",
-   "developerName": "Jonny",
-   "localizedDescription": "给 LiveContainer / zContainer 用的软件管理：软件源、更新检查、分段下载，下载完成直接派发到容器安装，不碰签名。",
-   "tintColor": "#0E7C86",
-   "screenshotURLs": [],
-   "category": "utilities",
-   "versions": [
-    {
-     "version": "1.0.21",
-     "buildVersion": "25",
-     "date": "2026-12-19T08:21:13Z",
-     "localizedDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 3217693,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
+      "bundleIdentifier": "com.jonny.appidmanager",
+      "developerName": "Jonny",
+      "localizedDescription": "装应用前先算 App ID 消耗，注册后盯着释放时间。IPA 体检可解析扩展、架构与签名信息，App ID 管家记录注册并模拟何时能装新应用。",
+      "tintColor": "#7A5CFF",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.1.8",
+          "buildVersion": "9",
+          "date": "2026-12-19T08:38:47Z",
+          "localizedDescription": "MimicStore 0.3.34：滑动误入编辑重做仲裁、玻璃回滚磨砂去描边环、图标瘦身去 iPad 尺寸",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1700861,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "0.1.7",
+          "buildVersion": "8",
+          "date": "2026-12-13T22:09:46Z",
+          "localizedDescription": "0.1.7：移除设置页重复的快捷入口",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1642630,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.1.6",
+          "buildVersion": "7",
+          "date": "2026-12-13T22:06:51Z",
+          "localizedDescription": "0.1.6：快捷入口不再误报未安装",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1646303,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.1.5",
+          "buildVersion": "6",
+          "date": "2026-12-13T21:59:27Z",
+          "localizedDescription": "0.1.5：修复证书指纹计算的编译错误",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1644830,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.1.4",
+          "buildVersion": "5",
+          "date": "2026-12-13T21:38:06Z",
+          "localizedDescription": "0.1.4：新增 APK 体检，IPA 体检支持图标提取",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1500706,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.1.3",
+          "buildVersion": "4",
+          "date": "2026-12-13T20:45:58Z",
+          "localizedDescription": "0.1.3：Bundle ID 改为 com.jonny.appidmanager，发布分支改名为 release",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+          "size": 1411565,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {}
+          }
+        }
       ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+      "name": "App ID 管家",
+      "subtitle": "App ID 额度管理 + IPA 体检",
+      "version": "0.1.8",
+      "versionDate": "2026-12-19T08:38:47Z",
+      "versionDescription": "MimicStore 0.3.34：滑动误入编辑重做仲裁、玻璃回滚磨砂去描边环、图标瘦身去 iPad 尺寸",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/AppIDManager.ipa",
+      "size": 1700861,
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/appid-icon.png",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
       }
-     }
     },
     {
-     "version": "1.0.20",
-     "buildVersion": "24",
-     "date": "2026-12-19T08:12:36Z",
-     "localizedDescription": "更新时间：2026-12-19 16:20\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 3210644,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
+      "bundleIdentifier": "com.jonny.sourcebox",
+      "developerName": "Jonny",
+      "localizedDescription": "给 LiveContainer / zContainer 用的软件管理：软件源、更新检查、分段下载，下载完成直接派发到容器安装，不碰签名。",
+      "tintColor": "#0E7C86",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.0.21",
+          "buildVersion": "25",
+          "date": "2026-12-19T08:21:13Z",
+          "localizedDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 3217693,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.20",
+          "buildVersion": "24",
+          "date": "2026-12-19T08:12:36Z",
+          "localizedDescription": "更新时间：2026-12-19 16:20\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 3210644,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.19",
+          "buildVersion": "23",
+          "date": "2026-12-19T07:47:28Z",
+          "localizedDescription": "更新时间：2026-12-19 15:52\n\n修复\n- 冷启动软件页仍显示「没有软件」数秒：改成逐源缓存先行显示，哪个源先解析完先出内容，刷新到哪个源再更新页面，不再等最慢的源\n- 旧版目录快照不再拖慢首帧：有源缓存时直接跳过旧快照解码，首帧后自动升级为新快照\n- 有缓存时不再误报「没有软件」，加载中只显示加载状态\n\n优化\n- 新增冷启动计时日志，可定位首帧等待点",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 914588,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.18",
+          "buildVersion": "22",
+          "date": "2026-12-19T07:33:25Z",
+          "localizedDescription": "更新时间：2026-12-19 15:31\n\n修复\n- 冷启动软件页要等 5-8 秒才出内容：目录快照瘦身到首屏必需字段、快照与源缓存并行加载、源缓存并行解析，先出内容再后台刷新\n- 启动时不再重复强制扫描已安装列表，减少首帧抢占\n\n优化\n- 两万级目录重建提速：垃圾条目判定去掉逐条正则与重复分配\n- 首屏图标预取收敛到第一屏，滚动预取不变",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 903101,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.17",
+          "buildVersion": "21",
+          "date": "2026-12-18T21:59:01Z",
+          "localizedDescription": "更新时间：2026-12-19 05:56\n\n优化\n- Dock 栏下移贴近屏幕底部\n- 软件页与源详情页四条基线对齐（标题、第一块、第二块、首行卡片），切换不再上下错层\n- 源详情长简介截断显示，点按查看全文",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 900425,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.16",
+          "buildVersion": "20",
+          "date": "2026-12-18T21:13:40Z",
+          "localizedDescription": "更新时间：2026-12-19 05:11\n\n优化\n- 源详情右上角改为与软件页相同的两个独立胶囊（排序 + 布局切换）\n- 软件页与源详情页纵向对齐：标题、按钮行与首行卡片同一基线，切换不再上下错层\n- 更新、下载、源管理页标题同步对齐",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 896445,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.15",
+          "buildVersion": "19",
+          "date": "2026-12-18T20:13:37Z",
+          "localizedDescription": "更新时间：2026-12-19 04:12\n\n修复\n- 下载失败（如 HTTP 404）不再只在下载页显示：软件、更新、详情页胶囊统一显示红色「失败 · 重试」并附失败原因，点按直接重试",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 898517,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.14",
+          "buildVersion": "18",
+          "date": "2026-12-18T20:03:38Z",
+          "localizedDescription": "更新时间：2026-12-19 04:05\n\n修复\n- 安装中胶囊填充不再每秒往回缩：改从左到右连续推进，先快后慢逼近上限，安装完成前不假装到 100%",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 893083,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.13",
+          "buildVersion": "17",
+          "date": "2026-12-18T19:50:53Z",
+          "localizedDescription": "更新时间：2026-12-19 03:43\n\n修复\n- 下载完成后胶囊不再消失：安装阶段显示安装中…与已用时，大软件安装过程全程可见\n- 安装成功自动翻为已安装；安装失败显示安装失败与原因，点按可直接重新发送安装\n- 下载页同步显示安装中…用时与安装失败状态\n- 已安装扫描改后台执行且无变化不刷新界面，修复两万以上软件时切页与刷新卡顿",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 891950,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.12",
+          "buildVersion": "16",
+          "date": "2026-12-18T19:29:04Z",
+          "localizedDescription": "更新时间：2026-12-19 03:21\n\n修复\n- 卸载软件后不再错误显示已安装（以宿主实际包体为准，陈旧清单与旧记录不再复活已卸载应用）\n- 下拉刷新立即重新扫描已安装列表\n- 两万以上软件时界面卡死：源详情与统计改为后台构建，目录重建不再全量重排\n\n优化\n- 目录快照瘦身，启动渲染更快\n- 新增已安装扫描诊断日志 scan.log",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 881775,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.11",
+          "buildVersion": "15",
+          "date": "2026-12-18T19:04:25Z",
+          "localizedDescription": "更新时间：2026-12-19 02:52\n\n修复\n- 进度胶囊百分比与速度文字在浅色和深色模式下都清晰可读\n- 点击更新后胶囊立即显示测速中，不再停留在更新二字\n- 卸载软件后不再错误显示已安装\n\n优化\n- 回到前台与安装完成后自动刷新已安装状态",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 864528,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.10",
+          "buildVersion": "14",
+          "date": "2026-12-18T18:15:13Z",
+          "localizedDescription": "更新时间：2026-12-19 02:07\n\n修复\n- 下载一直 0 字节时自动切换单流重试，不再卡在 0% 无提示\n- 线路切换只切到探活通过的线路，不再转到死镜像\n- 服务器 ETag 抖动不再误判文件变化整任务重开\n\n优化\n- 直连优先，镜像只作兜底\n- 下载卡片显示线路状态提示\n- 新增下载诊断日志",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 861660,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.9",
+          "buildVersion": "13",
+          "date": "2026-12-18T17:16:13Z",
+          "localizedDescription": "更新时间：2026-12-19 01:03\n\n更新：\n- 下载引擎重做：最多 32 条真实连接并行，连接数按速度自动爬坡，慢分段有空闲连接救援\n- 按服务器学习连接上限，惩罚限速时自动回退，不再越下越慢\n- 后台下载接力：容器代收的后台下载文件，打开盒子自动接回继续\n\n修复：\n- 发布链接跳转后分片下载不再卡 0%，404 等错误直接显示原因\n- 源详情右上角改为单个胶囊，源排序换系统原生拖拽\n- 源卡片链接固定长度，已下载初始显示 0 KB\n\n优化：\n- 断点续传只补缺失部分，暂停、杀进程、切后台都不丢进度\n- 下载速度显示更稳，停滞连接自动断开重试",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 848422,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.9",
+          "buildVersion": "11",
+          "date": "2026-12-18T16:47:35Z",
+          "localizedDescription": "更新时间：2026-12-19 00:40\n\n更新：\n- 下载引擎重做：最多 32 条真实连接并行，连接数按速度自动爬坡，慢分段有空闲连接救援\n- 按服务器学习连接上限，惩罚限速时自动回退，不再越下越慢\n- 后台下载接力：容器代收的后台下载文件，打开盒子自动接回继续\n\n修复：\n- 发布链接跳转后分片下载不再卡 0%，404 等错误直接显示原因\n- 源详情右上角改为单个胶囊，源排序换系统原生拖拽\n- 源卡片链接固定长度，已下载初始显示 0 KB\n\n优化：\n- 断点续传只补缺失部分，暂停、杀进程、切后台都不丢进度\n- 下载速度显示更稳，停滞连接自动断开重试",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 848420,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.8",
+          "buildVersion": "9",
+          "date": "2026-12-18T15:57:14Z",
+          "localizedDescription": "更新时间：2026-12-18 23:49\n修复：\n- 源刷新失败：304 无内容响应不再挂死；慢源不再被截止时间误杀；取消不再记为失败，错误可长按查看详情\n- 下载速度：修复 NAS 类源被误判为不支持分片导致单连接慢速；分片并行 + 自适应并发\n- 暂停续传：继续下载不再从零开始，只补缺失部分\n- 图标大面积字母占位：图标缓存重做，预取、重试、镜像兜底\n- 软件页卡在整理目录：目录落盘缓存，打开秒显，后台增量更新\n更新：\n- 下载胶囊点按暂停/继续，长按取消；下载卡片显示应用图标\n- 应用卡片显示来源源名（如 91Sign官方源 · 3 个源）\n- Dock 重复点按：回顶部；源管理再点返回源列表\n- 下拉刷新进度、源卡片三行、长按复制地址、证书贩卖条目过滤\n优化：\n- 源名保留官方源/自签源后缀；解锁计数对账；UDID 获取失败分型提示",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 796381,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.7",
+          "buildVersion": "8",
+          "date": "2026-12-18T14:38:51Z",
+          "localizedDescription": "更新时间：2026-12-18 22:32\n更新：源管理点「编辑」进入排序模式，拖动手柄调整源顺序，点「完成」保存；软件聚合默认顺序跟随源顺序\n更新：过滤垃圾条目（推广广告、占位测试、无下载链接、零大小、无版本、重复刷屏），源卡片显示已过滤数量，源详情可切换显示已过滤\n优化：同软件多源时优先靠前源的条目",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 668751,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.6",
+          "buildVersion": "7",
+          "date": "2026-12-18T14:25:45Z",
+          "localizedDescription": "更新时间：2026-12-18 22:18\n\n更新：\n- 新增链接下载：粘贴 IPA 直链、altstore:// 链接或从文件打开 IPA 即可下载安装，剪贴板有链接时自动提示\n- 新增批量导入源：粘贴含多个源链接的文字，一次识别全部并逐条显示结果\n- 盒子可更新自己：下载后交给 zContainer 关闭旧版、替换并自动重开\n\n修复：\n- 切换默认/最新排序时卡死、闪退（大源目录）\n- 从后台切回盒子黑屏\n- 闪退后源名称变域名、数量消失、转圈不停\n\n优化：\n- 排序切换即时完成，大目录整理不再卡界面\n- 源列表打开即显示缓存名称与数量",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 650079,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.5",
+          "buildVersion": "6",
+          "date": "2026-12-18T13:44:29Z",
+          "localizedDescription": "更新时间：2026-12-18 21:42\n\n优化\n- Dock 选中项改为深色胶囊 + 白色实心图标与粗体文字，与玻璃栏拉开对比，深色模式下一眼可辨；未选中保持灰色描边图标，液态玻璃滑动动画不变",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 550393,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.4",
+          "buildVersion": "5",
+          "date": "2026-12-18T13:41:42Z",
+          "localizedDescription": "更新时间：2026-12-18 21:39\n\n新增\n- UDID 自动获取：向 zContainer 请求设备 UDID 自动填入，手动填写与粘贴保留\n- 应用内解锁：填 UDID + 解锁码直接绑定，服务器回复原样显示，成功自动刷新源；状态显示未绑定/已绑定/解锁码无效\n- 更新管理：跳过此版本、忽略此应用，更新页有已忽略列表可恢复；Dock 更新角标同步扣除已忽略\n- 排序：软件与源详情可切换默认/最新排序\n- 多源同应用合并：同一应用在多个源只显示一条，详情页可切换来源，更新按所有源的最新版本判断\n\n优化\n- 大源加载：流式下载带进度、失败自动重试、缓存优先显示（缓存数据·刷新中），聚合源不再硬超时\n- 下载加速：分片加密（约 8MB 一片、最多 8 片）、GitHub 软件镜像测速选最快、失败自动换镜像重试\n- 后台下载：切后台或杀进程后继续下载，断点续传保留\n- 下载胶囊显示速度；下载控制改为暂停/继续/取消文字按钮\n- 安装完成立即显示已安装，后台与容器清单对账\n- 双列卡片缩小一屏显示更多；横幅行高收紧；源详情页同步横幅/双列切换\n- Dock 选中态更醒目：实心图标 + 强对比胶囊，深色模式一眼可辨",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 550304,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.3",
+          "buildVersion": "4",
+          "date": "2026-12-18T13:30:59Z",
+          "localizedDescription": "更新时间：2026-12-18 21:29\n\n优化\n- 商店源名称精简：91Sign官方源-解锁更多好玩的app 显示为 91Sign，聚合自签源 显示为 聚合\n- 软件名称去掉 丨版本号/日期 后缀（如 红果短剧｜🆕7.4.9 显示为 红果短剧），版本与日期仍在各自字段显示；地区后缀（日本版等）保留\n- 名称清理只作用于 91/聚合 这类自签商店源，普通源与软件变体名（如 微信 · 多开）不受影响",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 463059,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.2",
+          "buildVersion": "3",
+          "date": "2026-12-18T13:22:06Z",
+          "localizedDescription": "更新时间：2026-12-18 21:20\n\n更新\n- 支持 91/聚合 UDID 自签源：锁定软件显示需解锁，填 UDID 解锁后可下载\n- 源卡片新增启用开关，关掉的源不参与软件聚合与更新检查\n- 软件/更新/下载三页可切换横幅与双列列表，设置三页同步\n\n优化\n- 图标缓存与降采样、源数据增量校验、大源懒加载，打开更快\n- 下载胶囊动态填充进度，页面切换改为顺滑过渡\n- 安装静默派发，更新运行中的应用自动关闭后重试，下载记录去重",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 457062,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.1",
+          "buildVersion": "2",
+          "date": "2026-12-18T12:37:07Z",
+          "localizedDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 软件源解析改为容错模式：兼容旧式平铺格式、字符串/数字混写、别名键，单个坏条目只跳过不拖垮整个源\n- 网页地址、Cydia/Sileo 源给出明确提示，不再只报格式不正确\n- 粘贴 GitHub 链接或 altstore:// 链接自动转成源地址\n\n优化：\n- 底部 Dock 改为连体液态玻璃栏，选中胶囊滑动形变",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 360105,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-18T07:56:38Z",
+          "localizedDescription": "更新时间：2026-12-18 15:54\n\n更新：\n- 软件源管理：添加、停用、刷新 AltSource 源，预置 Jonny's Apps\n- 软件列表：跨源聚合、搜索、详情与版本历史\n- 更新检查：对比容器已安装版本，支持全部更新\n- 下载：分段下载、暂停续传，完成后自动派发到 zContainer / LiveContainer 安装\n\n说明：\n- 需要 iOS 26 或更高版本\n- 不处理签名，安装由容器完成",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 346339,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        }
       ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+      "name": "SourceBox",
+      "subtitle": "容器软件源管理",
+      "version": "1.0.21",
+      "versionDate": "2026-12-19T08:21:13Z",
+      "versionDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+      "size": 3217693,
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+          "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+        }
       }
-     }
     },
     {
-     "version": "1.0.19",
-     "buildVersion": "23",
-     "date": "2026-12-19T07:47:28Z",
-     "localizedDescription": "更新时间：2026-12-19 15:52\n\n修复\n- 冷启动软件页仍显示「没有软件」数秒：改成逐源缓存先行显示，哪个源先解析完先出内容，刷新到哪个源再更新页面，不再等最慢的源\n- 旧版目录快照不再拖慢首帧：有源缓存时直接跳过旧快照解码，首帧后自动升级为新快照\n- 有缓存时不再误报「没有软件」，加载中只显示加载状态\n\n优化\n- 新增冷启动计时日志，可定位首帧等待点",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 914588,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
+      "bundleIdentifier": "com.jonny.mimicstore",
+      "developerName": "Jonny",
+      "localizedDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
+      "tintColor": "#5AC8FA",
+      "screenshotURLs": [],
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.3.34",
+          "date": "2026-12-19T08:37:08Z",
+          "localizedDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2659374,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.33",
+          "date": "2026-12-19T08:28:25Z",
+          "localizedDescription": "更新时间：2026-12-19 16:28\n修复：\n- SideStore「我的应用」里 MimicStore 图标仍空白：图标文件列表末项改为 iPhone 可识别的 60x60 图标（此前末项为 iPad 尺寸，SideStore 在 iPhone 上取不到图标）\n优化：\n- 散装图标改用标准 RGBA PNG，与 zContainer 一致",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2954168,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.32",
+          "date": "2026-12-19T08:04:12Z",
+          "localizedDescription": "更新时间：2026-12-19 16:04\n更新：\n- 首次安装与重置布局：Dock 为 Muse、抖音、QQ、微信；桌面系统应用在前、其余应用在后，两组均按名称排序\n- 玻璃升级为 iOS 27 液态玻璃：更强扩散、深色内描边、顶部亮高光，透明度拉满；Dock 形状与尺寸不变\n修复：\n- 从图标起手滑动桌面不再误入编辑模式：长按菜单出现前移动即让位给翻页，菜单出现后拖动才转编辑拾起\n- SideStore「我的应用」里 MimicStore 图标空白：补齐 App 图标全尺寸渲染（默认/深色/染色）\n优化：\n- 玻璃继续使用静态快照纹理，不增加逐帧采样负担",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2886477,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.31",
+          "date": "2026-12-15T09:05:12Z",
+          "localizedDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3026027,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.30",
+          "date": "2026-12-15T08:29:55Z",
+          "localizedDescription": "文件夹逻辑修复：往已有文件夹添加应用不再自动弹窗（移除 spring-loading，停留多久都不打开、松手静默合并）；修复点按文件夹误入编辑模式（点按打开时取消长按追踪，排队工作项不再事后触发）；打开文件夹的面板照抄 ZC——图标与桌面同尺寸同间距、面板边距等于图标间距、名称 34pt 大字在面板上方左对齐第一列、页点与减号徽章同规格（0.3.29）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3002796,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.28",
+          "date": "2026-12-15T07:55:16Z",
+          "localizedDescription": "文件夹贴片改 iOS 27 样式：清透液态玻璃 + 3×3 迷你图标网格（前 9 个成员），面板与贴片同一材质；文件夹行为遵循 iOS 机制——新建文件夹自动打开供命名、并入已有文件夹静默合并（贴片脉冲确认、不再打开）、拖动中在文件夹上停留自动打开选位放下（spring-loading）、拖出面板自动收回（0.3.28）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2981493,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.27",
+          "date": "2026-12-15T07:42:41Z",
+          "localizedDescription": "修复拖拽创建文件夹不生效：合并判定改两级——拖动图标与目标重叠达标即冻结让位（目标不再被挤走），中心进入武装区停留 0.25s 武装、松手成夹；武装区放宽、解除武装带迟滞；合并全程日志可查（0.3.27）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2967715,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.26",
+          "date": "2026-12-15T07:37:41Z",
+          "localizedDescription": "新增文件夹管理（iOS 27 行为，1×1）：编辑模式拖应用到另一应用上悬停成夹（按类别自动命名）、毛玻璃贴片 2×2 迷你网格、点按展开 3×3 分页面板、点名称改名、文件夹内拖拽重排/减号移出/拖出面板回桌面、空文件夹自动解散、Dock 可放文件夹（0.3.26）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2960304,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.25",
+          "date": "2026-12-15T07:12:24Z",
+          "localizedDescription": "桌面长按菜单字号对齐编辑模式左上「编辑」菜单：文字 17→14pt、行高 44→36pt、符号 18→15pt，内距与分隔线同步对齐，两菜单同一设计语言（0.3.25）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2830255,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.24",
+          "date": "2026-12-15T07:01:55Z",
+          "localizedDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2827126,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.23",
+          "date": "2026-12-15T06:49:14Z",
+          "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 7932274,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.22",
+          "date": "2026-12-15T06:39:10Z",
+          "localizedDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4081213,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.21",
+          "date": "2026-12-15T06:27:49Z",
+          "localizedDescription": "紧急修复 0.3.20 交互回归：应用可正常点按打开、长按桌面可进入编辑模式、状态栏恢复为仅编辑模式隐藏（正常模式显示）；保留 Dock 圆角与窗口贴边修复（0.3.21）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4054122,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.20",
+          "date": "2026-12-15T06:14:39Z",
+          "localizedDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4052363,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.19",
+          "date": "2026-12-15T05:01:51Z",
+          "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4018764,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.18",
+          "date": "2026-12-15T04:33:39Z",
+          "localizedDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4015967,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.17",
+          "date": "2026-12-15T04:21:11Z",
+          "localizedDescription": "修复应用打开/关闭后窗口四边内缩：缩放覆盖层改为构造上全屏（根层全屏布局，容器即窗口），落定后窗口四边与屏幕边缘严丝合缝、圆角与屏幕圆角重合；落定吸附消除动画尾段的左侧条（0.3.17）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4018721,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.16",
+          "date": "2026-12-15T04:13:17Z",
+          "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4004451,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.15",
+          "date": "2026-12-15T04:00:59Z",
+          "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3991824,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.14",
+          "date": "2026-12-14T21:40:04Z",
+          "localizedDescription": "桌面操作按 ZC/iOS 重做：编辑模式隐藏状态栏、左右上角液态玻璃胶囊（编辑/完成）、减号移除徽章、按住拾起拖拽让位、拖叠建文件夹、文件夹大小（1×1/2×2/4×2/4×4）、边缘翻页、长按菜单（0.3.14）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 4115463,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.13",
+          "date": "2026-12-14T21:11:30Z",
+          "localizedDescription": "iOS 式打开/关闭缩放动画；长按编辑模式自由拖放；拖叠成文件夹（液态玻璃）；仿 iOS 设置；桌面换中国区真实应用图标与 Muse（0.3.13）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3971883,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.12",
+          "date": "2026-12-14T16:38:02Z",
+          "localizedDescription": "桌面铺内置测试应用图标（电话/Safari/信息/音乐等 20 个）：点按打开占位窗口，浅色白底、深色黑底，方便后期测试（0.3.12）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3189710,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.11",
+          "date": "2026-12-14T15:36:31Z",
+          "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 3141208,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.10",
+          "date": "2026-12-14T12:35:25Z",
+          "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 801119,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.9",
+          "date": "2026-12-14T11:46:28Z",
+          "localizedDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 891947,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.8",
+          "date": "2026-12-14T11:30:30Z",
+          "localizedDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 586064,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
+        {
+          "version": "0.3.0",
+          "date": "2026-12-14T11:14:53Z",
+          "localizedDescription": "MimicStore 换思路重做：自带桌面预览版（桌面只有一个设置图标，可换壁纸、图标自由放置）",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 124446,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        }
       ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+      "name": "MimicStore",
+      "subtitle": "拟态商店 · 桌面骨架",
+      "version": "0.3.34",
+      "versionDate": "2026-12-19T08:37:08Z",
+      "versionDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
+      "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+      "size": 2659374,
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/mimic-icon-v2.png",
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups",
+          "keychain-access-groups"
+        ],
+        "privacy": {}
       }
-     }
     },
     {
-     "version": "1.0.18",
-     "buildVersion": "22",
-     "date": "2026-12-19T07:33:25Z",
-     "localizedDescription": "更新时间：2026-12-19 15:31\n\n修复\n- 冷启动软件页要等 5-8 秒才出内容：目录快照瘦身到首屏必需字段、快照与源缓存并行加载、源缓存并行解析，先出内容再后台刷新\n- 启动时不再重复强制扫描已安装列表，减少首帧抢占\n\n优化\n- 两万级目录重建提速：垃圾条目判定去掉逐条正则与重复分配\n- 首屏图标预取收敛到第一屏，滚动预取不变",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 903101,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
+      "beta": false,
+      "name": "zContainer（Jonny）",
+      "bundleIdentifier": "app.reiko.zcontainer",
+      "developerName": "Jonny",
+      "subtitle": "桌面式容器应用",
+      "version": "2.0.0.21",
+      "versionDate": "2026-12-19T07:54:03Z",
+      "versionDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+      "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+      "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
+      "tintColor": "#CE55A2",
+      "category": "utilities",
+      "size": 13402116,
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+      "versions": [
+        {
+          "version": "2.0.0.21",
+          "date": "2026-12-19T07:54:03Z",
+          "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13402116,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
+        {
+          "version": "2.0.0.20",
+          "date": "2026-12-19T06:48:22Z",
+          "localizedDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13391145,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
+        {
+          "version": "2.0.0.19",
+          "date": "2026-12-18T22:46:28Z",
+          "localizedDescription": "更新时间：2026-12-19 06:46\n\n新增：\n- 内置 JIT（试验）：设置→高级→JIT 选「内置 JIT」后，点 APK 图标直接给 Husk 开 JIT 运行，不再跳 StikDebug；经典与窗口客体同样支持\n- 内置 JIT 由可移除模块 ZCJIT 提供（StikJIT 2.0.1）：模块管理可开关/删除，删后不复活，JIT 设置页可恢复；首次使用下载约 17MB DDI 并缓存，可清除\n- JIT 设置页新增内置 JIT 状态（模块/DDI/配对）、恢复模块、配对文件导入与强制脚本开关\n\n优化：\n- APK 打开走内置 JIT 时自动以 JIT 启动 Husk，免手动开「以 JIT 启动」\n\n说明：\n- 内置 JIT 需要 iOS 17.4+、开发者模式、LocalDevVPN 回环与配对文件（优先复用 SideStore 配对）；失败会明示原因，可随时切回 StikDebug\n- 签名链未动，SideStore 续签不受影响",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13374836,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        }
+      ],
+      "releaseChannels": [
+        {
+          "track": "stable",
+          "releases": [
+            {
+              "version": "2.0.0.21",
+              "date": "2026-12-19T07:54:03Z",
+              "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13402116,
+              "minOSVersion": "17.0"
+            },
+            {
+              "version": "2.0.0.20",
+              "date": "2026-12-19T06:48:22Z",
+              "localizedDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13391145,
+              "minOSVersion": "17.0"
+            },
+            {
+              "version": "2.0.0.19",
+              "date": "2026-12-18T22:46:28Z",
+              "localizedDescription": "更新时间：2026-12-19 06:46\n\n新增：\n- 内置 JIT（试验）：设置→高级→JIT 选「内置 JIT」后，点 APK 图标直接给 Husk 开 JIT 运行，不再跳 StikDebug；经典与窗口客体同样支持\n- 内置 JIT 由可移除模块 ZCJIT 提供（StikJIT 2.0.1）：模块管理可开关/删除，删后不复活，JIT 设置页可恢复；首次使用下载约 17MB DDI 并缓存，可清除\n- JIT 设置页新增内置 JIT 状态（模块/DDI/配对）、恢复模块、配对文件导入与强制脚本开关\n\n优化：\n- APK 打开走内置 JIT 时自动以 JIT 启动 Husk，免手动开「以 JIT 启动」\n\n说明：\n- 内置 JIT 需要 iOS 17.4+、开发者模式、LocalDevVPN 回环与配对文件（优先复用 SideStore 配对）；失败会明示原因，可随时切回 StikDebug\n- 签名链未动，SideStore 续签不受影响",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13374836,
+              "minOSVersion": "17.0"
+            }
+          ]
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.healthkit",
+          "com.apple.developer.healthkit.access",
+          "com.apple.developer.healthkit.background-delivery",
+          "com.apple.developer.kernel.increased-memory-limit",
+          "com.apple.security.application-groups",
+          "get-task-allow",
+          "keychain-access-groups"
+        ],
+        "privacy": {
+          "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+          "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+          "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+          "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+          "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+          "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+          "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+          "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+          "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+          "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+          "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+          "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+          "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+          "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+          "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+          "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+          "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+          "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+        }
       }
-     }
     },
     {
-     "version": "1.0.17",
-     "buildVersion": "21",
-     "date": "2026-12-18T21:59:01Z",
-     "localizedDescription": "更新时间：2026-12-19 05:56\n\n优化\n- Dock 栏下移贴近屏幕底部\n- 软件页与源详情页四条基线对齐（标题、第一块、第二块、首行卡片），切换不再上下错层\n- 源详情长简介截断显示，点按查看全文",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 900425,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
+      "name": "Andarium Lite",
+      "bundleIdentifier": "com.imxieyi.andarium",
+      "developerName": "Jonny",
+      "subtitle": "在 iPhone 和 iPad 上运行安卓",
+      "localizedDescription": "Andarium Lite 是 Andarium 的精简版：IPA 不带约 1GB 的安卓系统镜像，首次启动时自动下载并校验，下载完成后重新打开应用即可启动安卓。\n\n需要 iOS 26 及以上、A14 及以上芯片。免费 Apple ID 下安卓可用内存较少。JIT 可选且为实验功能，默认使用 AOT。\n\n原项目 Andarium 由 imxieyi 开发，GPL-2.0-or-later，许可证与署名保留。",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/main/icons/andarium-lite.png",
+      "versions": [
+        {
+          "version": "1.3",
+          "buildVersion": "23",
+          "date": "2026-12-18T23:35:33Z",
+          "localizedDescription": "更新时间：2026-12-19 07:35\n\n更新\n- 系统镜像下载改为多连接分段下载：连接数自动爬坡、断点续传，首次下载速度大幅提升\n- 下载界面显示速度与剩余时间，下载停滞会自动切换并给出提示\n- 系统镜像与精简内容与 v2 一致；已下载镜像的老安装不重复下载\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-3/Andarium-Lite-1.3-23-slim.ipa",
+          "size": 188690883,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {
+              "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
+              "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
+              "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
+              "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
+              "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
+            }
+          }
+        },
+        {
+          "version": "1.3",
+          "buildVersion": "22",
+          "date": "2026-12-18T21:28:38Z",
+          "localizedDescription": "更新时间：2026-12-19 05:28\n\n更新\n- 精简版 v2：系统镜像极简化，首次下载约 780MB（v1 约 1.1GB）\n- 首次启动可选择精简版或全量版系统镜像；已有镜像的老安装自动沿用，不重复下载\n- 设置中可切换系统镜像，数据保留\n- 32 位（armeabi-v7a）应用照常支持\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-2/Andarium-Lite-1.3-22-slim.ipa",
+          "size": 188660374,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {
+              "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
+              "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
+              "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
+              "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
+              "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
+            }
+          }
+        },
+        {
+          "version": "1.3",
+          "buildVersion": "21",
+          "date": "2026-12-18T02:09:19Z",
+          "localizedDescription": "更新时间：2026-12-18 10:09\n\n更新\n- 精简版 v1：IPA 不带系统镜像，首次启动自动下载安卓系统镜像并校验，下载完成后重新打开应用即可启动安卓\n- 下载界面与系统镜像文案中文\n\n说明\n- 基于 Andarium 1.3，系统镜像为上游预构建原样文件，未改动\n- 需要 iOS 26 及以上、A14 及以上；首次下载约 1GB",
+          "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-1/Andarium-Lite-1.3-21-slim.ipa",
+          "size": 188642488,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [],
+            "privacy": {
+              "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
+              "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
+              "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
+              "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
+              "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
+            }
+          }
+        }
       ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.16",
-     "buildVersion": "20",
-     "date": "2026-12-18T21:13:40Z",
-     "localizedDescription": "更新时间：2026-12-19 05:11\n\n优化\n- 源详情右上角改为与软件页相同的两个独立胶囊（排序 + 布局切换）\n- 软件页与源详情页纵向对齐：标题、按钮行与首行卡片同一基线，切换不再上下错层\n- 更新、下载、源管理页标题同步对齐",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 896445,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.15",
-     "buildVersion": "19",
-     "date": "2026-12-18T20:13:37Z",
-     "localizedDescription": "更新时间：2026-12-19 04:12\n\n修复\n- 下载失败（如 HTTP 404）不再只在下载页显示：软件、更新、详情页胶囊统一显示红色「失败 · 重试」并附失败原因，点按直接重试",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 898517,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.14",
-     "buildVersion": "18",
-     "date": "2026-12-18T20:03:38Z",
-     "localizedDescription": "更新时间：2026-12-19 04:05\n\n修复\n- 安装中胶囊填充不再每秒往回缩：改从左到右连续推进，先快后慢逼近上限，安装完成前不假装到 100%",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 893083,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.13",
-     "buildVersion": "17",
-     "date": "2026-12-18T19:50:53Z",
-     "localizedDescription": "更新时间：2026-12-19 03:43\n\n修复\n- 下载完成后胶囊不再消失：安装阶段显示安装中…与已用时，大软件安装过程全程可见\n- 安装成功自动翻为已安装；安装失败显示安装失败与原因，点按可直接重新发送安装\n- 下载页同步显示安装中…用时与安装失败状态\n- 已安装扫描改后台执行且无变化不刷新界面，修复两万以上软件时切页与刷新卡顿",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 891950,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.12",
-     "buildVersion": "16",
-     "date": "2026-12-18T19:29:04Z",
-     "localizedDescription": "更新时间：2026-12-19 03:21\n\n修复\n- 卸载软件后不再错误显示已安装（以宿主实际包体为准，陈旧清单与旧记录不再复活已卸载应用）\n- 下拉刷新立即重新扫描已安装列表\n- 两万以上软件时界面卡死：源详情与统计改为后台构建，目录重建不再全量重排\n\n优化\n- 目录快照瘦身，启动渲染更快\n- 新增已安装扫描诊断日志 scan.log",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 881775,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.11",
-     "buildVersion": "15",
-     "date": "2026-12-18T19:04:25Z",
-     "localizedDescription": "更新时间：2026-12-19 02:52\n\n修复\n- 进度胶囊百分比与速度文字在浅色和深色模式下都清晰可读\n- 点击更新后胶囊立即显示测速中，不再停留在更新二字\n- 卸载软件后不再错误显示已安装\n\n优化\n- 回到前台与安装完成后自动刷新已安装状态",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 864528,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.10",
-     "buildVersion": "14",
-     "date": "2026-12-18T18:15:13Z",
-     "localizedDescription": "更新时间：2026-12-19 02:07\n\n修复\n- 下载一直 0 字节时自动切换单流重试，不再卡在 0% 无提示\n- 线路切换只切到探活通过的线路，不再转到死镜像\n- 服务器 ETag 抖动不再误判文件变化整任务重开\n\n优化\n- 直连优先，镜像只作兜底\n- 下载卡片显示线路状态提示\n- 新增下载诊断日志",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 861660,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.9",
-     "buildVersion": "13",
-     "date": "2026-12-18T17:16:13Z",
-     "localizedDescription": "更新时间：2026-12-19 01:03\n\n更新：\n- 下载引擎重做：最多 32 条真实连接并行，连接数按速度自动爬坡，慢分段有空闲连接救援\n- 按服务器学习连接上限，惩罚限速时自动回退，不再越下越慢\n- 后台下载接力：容器代收的后台下载文件，打开盒子自动接回继续\n\n修复：\n- 发布链接跳转后分片下载不再卡 0%，404 等错误直接显示原因\n- 源详情右上角改为单个胶囊，源排序换系统原生拖拽\n- 源卡片链接固定长度，已下载初始显示 0 KB\n\n优化：\n- 断点续传只补缺失部分，暂停、杀进程、切后台都不丢进度\n- 下载速度显示更稳，停滞连接自动断开重试",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 848422,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.9",
-     "buildVersion": "11",
-     "date": "2026-12-18T16:47:35Z",
-     "localizedDescription": "更新时间：2026-12-19 00:40\n\n更新：\n- 下载引擎重做：最多 32 条真实连接并行，连接数按速度自动爬坡，慢分段有空闲连接救援\n- 按服务器学习连接上限，惩罚限速时自动回退，不再越下越慢\n- 后台下载接力：容器代收的后台下载文件，打开盒子自动接回继续\n\n修复：\n- 发布链接跳转后分片下载不再卡 0%，404 等错误直接显示原因\n- 源详情右上角改为单个胶囊，源排序换系统原生拖拽\n- 源卡片链接固定长度，已下载初始显示 0 KB\n\n优化：\n- 断点续传只补缺失部分，暂停、杀进程、切后台都不丢进度\n- 下载速度显示更稳，停滞连接自动断开重试",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 848420,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.8",
-     "buildVersion": "9",
-     "date": "2026-12-18T15:57:14Z",
-     "localizedDescription": "更新时间：2026-12-18 23:49\n修复：\n- 源刷新失败：304 无内容响应不再挂死；慢源不再被截止时间误杀；取消不再记为失败，错误可长按查看详情\n- 下载速度：修复 NAS 类源被误判为不支持分片导致单连接慢速；分片并行 + 自适应并发\n- 暂停续传：继续下载不再从零开始，只补缺失部分\n- 图标大面积字母占位：图标缓存重做，预取、重试、镜像兜底\n- 软件页卡在整理目录：目录落盘缓存，打开秒显，后台增量更新\n更新：\n- 下载胶囊点按暂停/继续，长按取消；下载卡片显示应用图标\n- 应用卡片显示来源源名（如 91Sign官方源 · 3 个源）\n- Dock 重复点按：回顶部；源管理再点返回源列表\n- 下拉刷新进度、源卡片三行、长按复制地址、证书贩卖条目过滤\n优化：\n- 源名保留官方源/自签源后缀；解锁计数对账；UDID 获取失败分型提示",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 796381,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.7",
-     "buildVersion": "8",
-     "date": "2026-12-18T14:38:51Z",
-     "localizedDescription": "更新时间：2026-12-18 22:32\n更新：源管理点「编辑」进入排序模式，拖动手柄调整源顺序，点「完成」保存；软件聚合默认顺序跟随源顺序\n更新：过滤垃圾条目（推广广告、占位测试、无下载链接、零大小、无版本、重复刷屏），源卡片显示已过滤数量，源详情可切换显示已过滤\n优化：同软件多源时优先靠前源的条目",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 668751,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.6",
-     "buildVersion": "7",
-     "date": "2026-12-18T14:25:45Z",
-     "localizedDescription": "更新时间：2026-12-18 22:18\n\n更新：\n- 新增链接下载：粘贴 IPA 直链、altstore:// 链接或从文件打开 IPA 即可下载安装，剪贴板有链接时自动提示\n- 新增批量导入源：粘贴含多个源链接的文字，一次识别全部并逐条显示结果\n- 盒子可更新自己：下载后交给 zContainer 关闭旧版、替换并自动重开\n\n修复：\n- 切换默认/最新排序时卡死、闪退（大源目录）\n- 从后台切回盒子黑屏\n- 闪退后源名称变域名、数量消失、转圈不停\n\n优化：\n- 排序切换即时完成，大目录整理不再卡界面\n- 源列表打开即显示缓存名称与数量",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 650079,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.5",
-     "buildVersion": "6",
-     "date": "2026-12-18T13:44:29Z",
-     "localizedDescription": "更新时间：2026-12-18 21:42\n\n优化\n- Dock 选中项改为深色胶囊 + 白色实心图标与粗体文字，与玻璃栏拉开对比，深色模式下一眼可辨；未选中保持灰色描边图标，液态玻璃滑动动画不变",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 550393,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.4",
-     "buildVersion": "5",
-     "date": "2026-12-18T13:41:42Z",
-     "localizedDescription": "更新时间：2026-12-18 21:39\n\n新增\n- UDID 自动获取：向 zContainer 请求设备 UDID 自动填入，手动填写与粘贴保留\n- 应用内解锁：填 UDID + 解锁码直接绑定，服务器回复原样显示，成功自动刷新源；状态显示未绑定/已绑定/解锁码无效\n- 更新管理：跳过此版本、忽略此应用，更新页有已忽略列表可恢复；Dock 更新角标同步扣除已忽略\n- 排序：软件与源详情可切换默认/最新排序\n- 多源同应用合并：同一应用在多个源只显示一条，详情页可切换来源，更新按所有源的最新版本判断\n\n优化\n- 大源加载：流式下载带进度、失败自动重试、缓存优先显示（缓存数据·刷新中），聚合源不再硬超时\n- 下载加速：分片加密（约 8MB 一片、最多 8 片）、GitHub 软件镜像测速选最快、失败自动换镜像重试\n- 后台下载：切后台或杀进程后继续下载，断点续传保留\n- 下载胶囊显示速度；下载控制改为暂停/继续/取消文字按钮\n- 安装完成立即显示已安装，后台与容器清单对账\n- 双列卡片缩小一屏显示更多；横幅行高收紧；源详情页同步横幅/双列切换\n- Dock 选中态更醒目：实心图标 + 强对比胶囊，深色模式一眼可辨",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 550304,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.3",
-     "buildVersion": "4",
-     "date": "2026-12-18T13:30:59Z",
-     "localizedDescription": "更新时间：2026-12-18 21:29\n\n优化\n- 商店源名称精简：91Sign官方源-解锁更多好玩的app 显示为 91Sign，聚合自签源 显示为 聚合\n- 软件名称去掉 丨版本号/日期 后缀（如 红果短剧｜🆕7.4.9 显示为 红果短剧），版本与日期仍在各自字段显示；地区后缀（日本版等）保留\n- 名称清理只作用于 91/聚合 这类自签商店源，普通源与软件变体名（如 微信 · 多开）不受影响",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 463059,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.2",
-     "buildVersion": "3",
-     "date": "2026-12-18T13:22:06Z",
-     "localizedDescription": "更新时间：2026-12-18 21:20\n\n更新\n- 支持 91/聚合 UDID 自签源：锁定软件显示需解锁，填 UDID 解锁后可下载\n- 源卡片新增启用开关，关掉的源不参与软件聚合与更新检查\n- 软件/更新/下载三页可切换横幅与双列列表，设置三页同步\n\n优化\n- 图标缓存与降采样、源数据增量校验、大源懒加载，打开更快\n- 下载胶囊动态填充进度，页面切换改为顺滑过渡\n- 安装静默派发，更新运行中的应用自动关闭后重试，下载记录去重",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 457062,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.1",
-     "buildVersion": "2",
-     "date": "2026-12-18T12:37:07Z",
-     "localizedDescription": "更新时间：2026-12-18 20:29\n\n修复：\n- 软件源解析改为容错模式：兼容旧式平铺格式、字符串/数字混写、别名键，单个坏条目只跳过不拖垮整个源\n- 网页地址、Cydia/Sileo 源给出明确提示，不再只报格式不正确\n- 粘贴 GitHub 链接或 altstore:// 链接自动转成源地址\n\n优化：\n- 底部 Dock 改为连体液态玻璃栏，选中胶囊滑动形变",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 360105,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    },
-    {
-     "version": "1.0.0",
-     "buildVersion": "1",
-     "date": "2026-12-18T07:56:38Z",
-     "localizedDescription": "更新时间：2026-12-18 15:54\n\n更新：\n- 软件源管理：添加、停用、刷新 AltSource 源，预置 Jonny's Apps\n- 软件列表：跨源聚合、搜索、详情与版本历史\n- 更新检查：对比容器已安装版本，支持全部更新\n- 下载：分段下载、暂停续传，完成后自动派发到 zContainer / LiveContainer 安装\n\n说明：\n- 需要 iOS 26 或更高版本\n- 不处理签名，安装由容器完成",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-     "size": 346339,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups"
-      ],
-      "privacy": {
-       "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-       "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-      }
-     }
-    }
-   ],
-   "name": "SourceBox",
-   "subtitle": "容器软件源管理",
-   "version": "1.0.21",
-   "versionDate": "2026-12-19T08:21:13Z",
-   "versionDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入已添加的源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
-   "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-   "size": 3217693,
-   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
-   "appPermissions": {
-    "entitlements": [
-     "com.apple.security.application-groups"
-    ],
-    "privacy": {
-     "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
-     "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
-    }
-   }
-  },
-  {
-   "bundleIdentifier": "com.jonny.mimicstore",
-   "developerName": "Jonny",
-   "localizedDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
-   "tintColor": "#5AC8FA",
-   "screenshotURLs": [],
-   "category": "utilities",
-   "versions": [
-    {
-     "version": "0.3.34",
-     "date": "2026-12-19T08:37:08Z",
-     "localizedDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2659374,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.33",
-     "date": "2026-12-19T08:28:25Z",
-     "localizedDescription": "更新时间：2026-12-19 16:28\n修复：\n- SideStore「我的应用」里 MimicStore 图标仍空白：图标文件列表末项改为 iPhone 可识别的 60x60 图标（此前末项为 iPad 尺寸，SideStore 在 iPhone 上取不到图标）\n优化：\n- 散装图标改用标准 RGBA PNG，与 zContainer 一致",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2954168,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.32",
-     "date": "2026-12-19T08:04:12Z",
-     "localizedDescription": "更新时间：2026-12-19 16:04\n更新：\n- 首次安装与重置布局：Dock 为 Muse、抖音、QQ、微信；桌面系统应用在前、其余应用在后，两组均按名称排序\n- 玻璃升级为 iOS 27 液态玻璃：更强扩散、深色内描边、顶部亮高光，透明度拉满；Dock 形状与尺寸不变\n修复：\n- 从图标起手滑动桌面不再误入编辑模式：长按菜单出现前移动即让位给翻页，菜单出现后拖动才转编辑拾起\n- SideStore「我的应用」里 MimicStore 图标空白：补齐 App 图标全尺寸渲染（默认/深色/染色）\n优化：\n- 玻璃继续使用静态快照纹理，不增加逐帧采样负担",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2886477,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.31",
-     "date": "2026-12-15T09:05:12Z",
-     "localizedDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3026027,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.30",
-     "date": "2026-12-15T08:29:55Z",
-     "localizedDescription": "文件夹逻辑修复：往已有文件夹添加应用不再自动弹窗（移除 spring-loading，停留多久都不打开、松手静默合并）；修复点按文件夹误入编辑模式（点按打开时取消长按追踪，排队工作项不再事后触发）；打开文件夹的面板照抄 ZC——图标与桌面同尺寸同间距、面板边距等于图标间距、名称 34pt 大字在面板上方左对齐第一列、页点与减号徽章同规格（0.3.29）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3002796,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.28",
-     "date": "2026-12-15T07:55:16Z",
-     "localizedDescription": "文件夹贴片改 iOS 27 样式：清透液态玻璃 + 3×3 迷你图标网格（前 9 个成员），面板与贴片同一材质；文件夹行为遵循 iOS 机制——新建文件夹自动打开供命名、并入已有文件夹静默合并（贴片脉冲确认、不再打开）、拖动中在文件夹上停留自动打开选位放下（spring-loading）、拖出面板自动收回（0.3.28）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2981493,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.27",
-     "date": "2026-12-15T07:42:41Z",
-     "localizedDescription": "修复拖拽创建文件夹不生效：合并判定改两级——拖动图标与目标重叠达标即冻结让位（目标不再被挤走），中心进入武装区停留 0.25s 武装、松手成夹；武装区放宽、解除武装带迟滞；合并全程日志可查（0.3.27）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2967715,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.26",
-     "date": "2026-12-15T07:37:41Z",
-     "localizedDescription": "新增文件夹管理（iOS 27 行为，1×1）：编辑模式拖应用到另一应用上悬停成夹（按类别自动命名）、毛玻璃贴片 2×2 迷你网格、点按展开 3×3 分页面板、点名称改名、文件夹内拖拽重排/减号移出/拖出面板回桌面、空文件夹自动解散、Dock 可放文件夹（0.3.26）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2960304,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.25",
-     "date": "2026-12-15T07:12:24Z",
-     "localizedDescription": "桌面长按菜单字号对齐编辑模式左上「编辑」菜单：文字 17→14pt、行高 44→36pt、符号 18→15pt，内距与分隔线同步对齐，两菜单同一设计语言（0.3.25）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2830255,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.24",
-     "date": "2026-12-15T07:01:55Z",
-     "localizedDescription": "长按菜单按真 iOS 主屏幕改：桌面保持清晰不模糊（只极淡变暗）、菜单紧贴图标、符号改行首；图标资产瘦身：种子图标转 HEIC、删未用时钟/日历位图、App 图标与壁纸压缩，包体 7.9MB→2.8MB（0.3.24）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 2827126,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.23",
-     "date": "2026-12-15T06:49:14Z",
-     "localizedDescription": "长按菜单改回 iOS 27 系统样式（Liquid Glass 卡片、图标预览浮起、背景模糊）；系统图标换 iOS 27 官方图标（浅/深双套）；时钟图标实时走针、日历实时日期（0.3.23）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 7932274,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.22",
-     "date": "2026-12-15T06:39:10Z",
-     "localizedDescription": "左侧条结构修复：根层垫不透明黑底、窗口下加全幅应用底色背板，内容可见后边缘不再透出变暗层；长按应用新行为：长按出设置菜单，继续按住或开始拖动即进入编辑模式拾起拖动（iOS 同款），松手菜单保留（0.3.22）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4081213,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.21",
-     "date": "2026-12-15T06:27:49Z",
-     "localizedDescription": "紧急修复 0.3.20 交互回归：应用可正常点按打开、长按桌面可进入编辑模式、状态栏恢复为仅编辑模式隐藏（正常模式显示）；保留 Dock 圆角与窗口贴边修复（0.3.21）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4054122,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.20",
-     "date": "2026-12-15T06:14:39Z",
-     "localizedDescription": "Dock 恢复 iOS 悬浮圆角样式（修复安全区误读导致 Dock 变方形）；应用打开/关闭左侧条修复：窗口边缘更快贴满、落定吸附提前并加兜底、落定后背景不透明贴边（0.3.20）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4052363,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.19",
-     "date": "2026-12-15T05:01:51Z",
-     "localizedDescription": "紧急修复 0.3.18 打开应用闪退：缩放动画回滚到 0.3.17 的稳定实现，窗口边缘到达速度大幅提前（动画中途也不再留边条）；保留文件共享，文件 App 里可直接取日志（0.3.19）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4018764,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.18",
-     "date": "2026-12-15T04:33:39Z",
-     "localizedDescription": "应用打开/关闭缩放改由窗口层直接驱动：卡片边缘更早贴满屏幕、落定后四边与屏幕严丝合缝、圆角与屏幕圆角重合，关闭按钮不再被圆角裁切；新增文件共享，可在「文件」App 中访问 MimicStore 的 Documents（0.3.18）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4015967,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.17",
-     "date": "2026-12-15T04:21:11Z",
-     "localizedDescription": "修复应用打开/关闭后窗口四边内缩：缩放覆盖层改为构造上全屏（根层全屏布局，容器即窗口），落定后窗口四边与屏幕边缘严丝合缝、圆角与屏幕圆角重合；落定吸附消除动画尾段的左侧条（0.3.17）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4018721,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.16",
-     "date": "2026-12-15T04:13:17Z",
-     "localizedDescription": "修复应用窗口落定后四边内缩：打开/关闭缩放目标帧改为物理屏幕全屏，窗口落定与屏幕边缘严丝合缝；重置主屏幕布局改为系统应用在前、其余按名称排序并逐页填满；减号徽章改为 iOS 系统同款（近白色圆压图标左上角、深色减号、柔和阴影）（0.3.16）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4004451,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.15",
-     "date": "2026-12-15T04:00:59Z",
-     "localizedDescription": "移除文件夹功能（已有文件夹自动解散、应用回到桌面空位）；修复打开/关闭应用动画左侧留条，窗口落定严丝合缝全屏；窗口圆角随缩放由图标圆角插值到屏幕圆角（0.3.15）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3991824,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.14",
-     "date": "2026-12-14T21:40:04Z",
-     "localizedDescription": "桌面操作按 ZC/iOS 重做：编辑模式隐藏状态栏、左右上角液态玻璃胶囊（编辑/完成）、减号移除徽章、按住拾起拖拽让位、拖叠建文件夹、文件夹大小（1×1/2×2/4×2/4×4）、边缘翻页、长按菜单（0.3.14）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 4115463,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.13",
-     "date": "2026-12-14T21:11:30Z",
-     "localizedDescription": "iOS 式打开/关闭缩放动画；长按编辑模式自由拖放；拖叠成文件夹（液态玻璃）；仿 iOS 设置；桌面换中国区真实应用图标与 Muse（0.3.13）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3971883,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.12",
-     "date": "2026-12-14T16:38:02Z",
-     "localizedDescription": "桌面铺内置测试应用图标（电话/Safari/信息/音乐等 20 个）：点按打开占位窗口，浅色白底、深色黑底，方便后期测试（0.3.12）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3189710,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.11",
-     "date": "2026-12-14T15:36:31Z",
-     "localizedDescription": "更换 MimicStore 图标：M 方块与手提袋 S，日间与夜间双版（0.3.11）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 3141208,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.10",
-     "date": "2026-12-14T12:35:25Z",
-     "localizedDescription": "精简为桌面骨架：仅保留桌面、Dock 与壁纸，删除设置/配置、编辑模式与 LiveProcess 扩展（0.3.10）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 801119,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.9",
-     "date": "2026-12-14T11:46:28Z",
-     "localizedDescription": "修复桌面安全区计算（Dock 悬浮、编辑按钮下移）、默认壁纸换山湖图、设置图标迁移回网格",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 891947,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.8",
-     "date": "2026-12-14T11:30:30Z",
-     "localizedDescription": "修复状态栏样式的 iOS 版本可用性（.statusBar placement 仅 iOS 27+，低版本回退默认）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 586064,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    },
-    {
-     "version": "0.3.0",
-     "date": "2026-12-14T11:14:53Z",
-     "localizedDescription": "MimicStore 换思路重做：自带桌面预览版（桌面只有一个设置图标，可换壁纸、图标自由放置）",
-     "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-     "size": 124446,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.security.application-groups",
-       "keychain-access-groups"
-      ],
-      "privacy": {}
-     }
-    }
-   ],
-   "name": "MimicStore",
-   "subtitle": "拟态商店 · 桌面骨架",
-   "version": "0.3.34",
-   "versionDate": "2026-12-19T08:37:08Z",
-   "versionDescription": "更新时间：2026-12-19 16:37\n修复：\n- 从图标起手滑动桌面仍误入编辑模式：重做手势仲裁，触摸落下即追踪移动，菜单出现前移动或甩动即让位给翻页，静止满时长才出菜单\n更新：\n- 玻璃换回之前的磨砂玻璃，并去掉玻璃面那圈边框式描边渲染\n优化：\n- App 图标瘦身：去掉 iPad 尺寸，只留 iPhone 尺寸与默认/深色/染色主图，安装包更小",
-   "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-   "size": 2659374,
-   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/mimic-icon-v2.png",
-   "appPermissions": {
-    "entitlements": [
-     "com.apple.security.application-groups",
-     "keychain-access-groups"
-    ],
-    "privacy": {}
-   }
-  },
-  {
-   "beta": false,
-   "name": "zContainer（Jonny）",
-   "bundleIdentifier": "app.reiko.zcontainer",
-   "developerName": "Jonny",
-   "subtitle": "桌面式容器应用",
-   "version": "2.0.0.21",
-   "versionDate": "2026-12-19T07:54:03Z",
-   "versionDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
-   "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-   "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
-   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
-   "tintColor": "#CE55A2",
-   "category": "utilities",
-   "size": 13402116,
-   "screenshotURLs": [
-    "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
-   ],
-   "versions": [
-    {
-     "version": "2.0.0.21",
-     "date": "2026-12-19T07:54:03Z",
-     "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
-     "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-     "size": 13402116,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.developer.healthkit",
-       "com.apple.developer.healthkit.access",
-       "com.apple.developer.healthkit.background-delivery",
-       "com.apple.developer.kernel.increased-memory-limit",
-       "com.apple.security.application-groups",
-       "get-task-allow",
-       "keychain-access-groups"
-      ],
-      "privacy": {
-       "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-       "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-       "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-       "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-       "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-       "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-       "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-       "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-       "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-       "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-       "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-       "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-       "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-      }
-     }
-    },
-    {
-     "version": "2.0.0.20",
-     "date": "2026-12-19T06:48:22Z",
-     "localizedDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
-     "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-     "size": 13391145,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.developer.healthkit",
-       "com.apple.developer.healthkit.access",
-       "com.apple.developer.healthkit.background-delivery",
-       "com.apple.developer.kernel.increased-memory-limit",
-       "com.apple.security.application-groups",
-       "get-task-allow",
-       "keychain-access-groups"
-      ],
-      "privacy": {
-       "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-       "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-       "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-       "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-       "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-       "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-       "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-       "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-       "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-       "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-       "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-       "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-       "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-      }
-     }
-    },
-    {
-     "version": "2.0.0.19",
-     "date": "2026-12-18T22:46:28Z",
-     "localizedDescription": "更新时间：2026-12-19 06:46\n\n新增：\n- 内置 JIT（试验）：设置→高级→JIT 选「内置 JIT」后，点 APK 图标直接给 Husk 开 JIT 运行，不再跳 StikDebug；经典与窗口客体同样支持\n- 内置 JIT 由可移除模块 ZCJIT 提供（StikJIT 2.0.1）：模块管理可开关/删除，删后不复活，JIT 设置页可恢复；首次使用下载约 17MB DDI 并缓存，可清除\n- JIT 设置页新增内置 JIT 状态（模块/DDI/配对）、恢复模块、配对文件导入与强制脚本开关\n\n优化：\n- APK 打开走内置 JIT 时自动以 JIT 启动 Husk，免手动开「以 JIT 启动」\n\n说明：\n- 内置 JIT 需要 iOS 17.4+、开发者模式、LocalDevVPN 回环与配对文件（优先复用 SideStore 配对）；失败会明示原因，可随时切回 StikDebug\n- 签名链未动，SideStore 续签不受影响",
-     "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-     "size": 13374836,
-     "minOSVersion": "17.0",
-     "appPermissions": {
-      "entitlements": [
-       "com.apple.developer.healthkit",
-       "com.apple.developer.healthkit.access",
-       "com.apple.developer.healthkit.background-delivery",
-       "com.apple.developer.kernel.increased-memory-limit",
-       "com.apple.security.application-groups",
-       "get-task-allow",
-       "keychain-access-groups"
-      ],
-      "privacy": {
-       "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-       "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-       "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-       "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-       "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-       "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-       "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-       "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-       "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-       "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-       "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-       "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-       "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-       "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-       "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-       "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-       "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-       "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-       "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-       "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-       "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-      }
-     }
-    }
-   ],
-   "releaseChannels": [
-    {
-     "track": "stable",
-     "releases": [
-      {
-       "version": "2.0.0.21",
-       "date": "2026-12-19T07:54:03Z",
-       "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
-       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-       "size": 13402116,
-       "minOSVersion": "17.0"
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
+          "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
+          "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
+          "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
+          "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
+        }
       },
-      {
-       "version": "2.0.0.20",
-       "date": "2026-12-19T06:48:22Z",
-       "localizedDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
-       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-       "size": 13391145,
-       "minOSVersion": "17.0"
-      },
-      {
-       "version": "2.0.0.19",
-       "date": "2026-12-18T22:46:28Z",
-       "localizedDescription": "更新时间：2026-12-19 06:46\n\n新增：\n- 内置 JIT（试验）：设置→高级→JIT 选「内置 JIT」后，点 APK 图标直接给 Husk 开 JIT 运行，不再跳 StikDebug；经典与窗口客体同样支持\n- 内置 JIT 由可移除模块 ZCJIT 提供（StikJIT 2.0.1）：模块管理可开关/删除，删后不复活，JIT 设置页可恢复；首次使用下载约 17MB DDI 并缓存，可清除\n- JIT 设置页新增内置 JIT 状态（模块/DDI/配对）、恢复模块、配对文件导入与强制脚本开关\n\n优化：\n- APK 打开走内置 JIT 时自动以 JIT 启动 Husk，免手动开「以 JIT 启动」\n\n说明：\n- 内置 JIT 需要 iOS 17.4+、开发者模式、LocalDevVPN 回环与配对文件（优先复用 SideStore 配对）；失败会明示原因，可随时切回 StikDebug\n- 签名链未动，SideStore 续签不受影响",
-       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-       "size": 13374836,
-       "minOSVersion": "17.0"
-      }
-     ]
+      "version": "1.3",
+      "size": 188690883
     }
-   ],
-   "appPermissions": {
-    "entitlements": [
-     "com.apple.developer.healthkit",
-     "com.apple.developer.healthkit.access",
-     "com.apple.developer.healthkit.background-delivery",
-     "com.apple.developer.kernel.increased-memory-limit",
-     "com.apple.security.application-groups",
-     "get-task-allow",
-     "keychain-access-groups"
-    ],
-    "privacy": {
-     "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-     "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-     "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-     "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-     "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-     "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-     "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-     "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-     "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-     "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-     "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-     "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-     "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-     "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-     "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-     "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-     "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-     "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-     "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-     "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-     "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-     "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-     "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-     "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-     "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-     "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-     "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-     "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-     "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-     "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-     "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-     "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-     "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-    }
-   }
-  },
-  {
-   "name": "Andarium Lite",
-   "bundleIdentifier": "com.imxieyi.andarium",
-   "developerName": "Jonny",
-   "subtitle": "在 iPhone 和 iPad 上运行安卓",
-   "localizedDescription": "Andarium Lite 是 Andarium 的精简版：IPA 不带约 1GB 的安卓系统镜像，首次启动时自动下载并校验，下载完成后重新打开应用即可启动安卓。\n\n需要 iOS 26 及以上、A14 及以上芯片。免费 Apple ID 下安卓可用内存较少。JIT 可选且为实验功能，默认使用 AOT。\n\n原项目 Andarium 由 imxieyi 开发，GPL-2.0-or-later，许可证与署名保留。",
-   "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/main/icons/andarium-lite.png",
-   "versions": [
-    {
-     "version": "1.3",
-     "buildVersion": "23",
-     "date": "2026-12-18T23:35:33Z",
-     "localizedDescription": "更新时间：2026-12-19 07:35\n\n更新\n- 系统镜像下载改为多连接分段下载：连接数自动爬坡、断点续传，首次下载速度大幅提升\n- 下载界面显示速度与剩余时间，下载停滞会自动切换并给出提示\n- 系统镜像与精简内容与 v2 一致；已下载镜像的老安装不重复下载\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
-     "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-3/Andarium-Lite-1.3-23-slim.ipa",
-     "size": 188690883,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {
-       "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
-       "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
-       "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
-       "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
-       "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
-      }
-     }
-    },
-    {
-     "version": "1.3",
-     "buildVersion": "22",
-     "date": "2026-12-18T21:28:38Z",
-     "localizedDescription": "更新时间：2026-12-19 05:28\n\n更新\n- 精简版 v2：系统镜像极简化，首次下载约 780MB（v1 约 1.1GB）\n- 首次启动可选择精简版或全量版系统镜像；已有镜像的老安装自动沿用，不重复下载\n- 设置中可切换系统镜像，数据保留\n- 32 位（armeabi-v7a）应用照常支持\n\n说明\n- 基于 Andarium 1.3，系统镜像由上游预构建镜像裁剪重打包\n- 需要 iOS 26 及以上、A14 及以上",
-     "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-2/Andarium-Lite-1.3-22-slim.ipa",
-     "size": 188660374,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {
-       "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
-       "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
-       "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
-       "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
-       "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
-      }
-     }
-    },
-    {
-     "version": "1.3",
-     "buildVersion": "21",
-     "date": "2026-12-18T02:09:19Z",
-     "localizedDescription": "更新时间：2026-12-18 10:09\n\n更新\n- 精简版 v1：IPA 不带系统镜像，首次启动自动下载安卓系统镜像并校验，下载完成后重新打开应用即可启动安卓\n- 下载界面与系统镜像文案中文\n\n说明\n- 基于 Andarium 1.3，系统镜像为上游预构建原样文件，未改动\n- 需要 iOS 26 及以上、A14 及以上；首次下载约 1GB",
-     "downloadURL": "https://github.com/Jonny-Zhou/Kernarium/releases/download/andarium-lite-1/Andarium-Lite-1.3-21-slim.ipa",
-     "size": 188642488,
-     "minOSVersion": "26.0",
-     "appPermissions": {
-      "entitlements": [],
-      "privacy": {
-       "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
-       "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
-       "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
-       "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
-       "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
-      }
-     }
-    }
-   ],
-   "appPermissions": {
-    "entitlements": [],
-    "privacy": {
-     "NSBluetoothAlwaysUsageDescription": "Andarium uses Bluetooth only when you turn on Bluetooth LE, so that apps in the virtual machine can use it.",
-     "NSCameraUsageDescription": "Andarium uses the camera only when you turn on Camera, so that apps in the virtual machine can use it.",
-     "NSLocalNetworkUsageDescription": "Apps running in Andarium use this to connect to devices on your local network. Internet access doesn't need it.",
-     "NSLocationWhenInUseUsageDescription": "Andarium shares this device's location only when you turn on Location, so that apps in the virtual machine can use it.",
-     "NSMicrophoneUsageDescription": "Andarium records from the microphone only when you turn on Microphone, so that apps in the virtual machine can use it."
-    }
-   },
-   "version": "1.3",
-   "size": 188690883
-  }
- ],
- "news": []
+  ],
+  "news": []
 }

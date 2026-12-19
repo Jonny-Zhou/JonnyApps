@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.26",
+          "buildVersion": "30",
+          "date": "2026-12-19T08:57:41Z",
+          "localizedDescription": "更新时间：2026-12-19 16:56\n\n更新\n- 打开应用、回到前台、进入软件和更新页时自动在后台检查更新，不用再手动下拉\n- 缓存先显示，源逐个刷新、逐个更新，更新角标实时变化\n- 5 分钟内检查过的源不重复请求，下拉刷新仍可手动强制检查",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1581560,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.25",
           "buildVersion": "29",
           "date": "2026-12-19T08:41:49Z",
@@ -546,11 +564,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.25",
-      "versionDate": "2026-12-19T08:41:49Z",
-      "versionDescription": "SourceBox 1.0.25：软件卡片长按复制下载链接",
+      "version": "1.0.26",
+      "versionDate": "2026-12-19T08:57:41Z",
+      "versionDescription": "更新时间：2026-12-19 16:56\n\n更新\n- 打开应用、回到前台、进入软件和更新页时自动在后台检查更新，不用再手动下拉\n- 缓存先显示，源逐个刷新、逐个更新，更新角标实时变化\n- 5 分钟内检查过的源不重复请求，下拉刷新仍可手动强制检查",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 1578512,
+      "size": 1581560,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

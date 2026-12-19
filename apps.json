@@ -116,6 +116,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.19",
+          "buildVersion": "23",
+          "date": "2026-12-19T07:47:28Z",
+          "localizedDescription": "更新时间：2026-12-19 15:52\n\n修复\n- 冷启动软件页仍显示「没有软件」数秒：改成逐源缓存先行显示，哪个源先解析完先出内容，刷新到哪个源再更新页面，不再等最慢的源\n- 旧版目录快照不再拖慢首帧：有源缓存时直接跳过旧快照解码，首帧后自动升级为新快照\n- 有缓存时不再误报「没有软件」，加载中只显示加载状态\n\n优化\n- 新增冷启动计时日志，可定位首帧等待点",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 914588,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.18",
           "buildVersion": "22",
           "date": "2026-12-19T07:33:25Z",
@@ -478,11 +496,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.18",
-      "versionDate": "2026-12-19T07:33:25Z",
-      "versionDescription": "更新时间：2026-12-19 15:31\n\n修复\n- 冷启动软件页要等 5-8 秒才出内容：目录快照瘦身到首屏必需字段、快照与源缓存并行加载、源缓存并行解析，先出内容再后台刷新\n- 启动时不再重复强制扫描已安装列表，减少首帧抢占\n\n优化\n- 两万级目录重建提速：垃圾条目判定去掉逐条正则与重复分配\n- 首屏图标预取收敛到第一屏，滚动预取不变",
+      "version": "1.0.19",
+      "versionDate": "2026-12-19T07:47:28Z",
+      "versionDescription": "更新时间：2026-12-19 15:52\n\n修复\n- 冷启动软件页仍显示「没有软件」数秒：改成逐源缓存先行显示，哪个源先解析完先出内容，刷新到哪个源再更新页面，不再等最慢的源\n- 旧版目录快照不再拖慢首帧：有源缓存时直接跳过旧快照解码，首帧后自动升级为新快照\n- 有缓存时不再误报「没有软件」，加载中只显示加载状态\n\n优化\n- 新增冷启动计时日志，可定位首帧等待点",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 903101,
+      "size": 914588,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

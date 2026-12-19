@@ -297,6 +297,7 @@ struct CatalogRow: View {
     @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
+    @State private var copiedToast = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -323,8 +324,39 @@ struct CatalogRow: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
+        .contextMenu {
+            if let url = copyableDownloadURL {
+                Button {
+                    copyDownloadLink(url)
+                } label: {
+                    Label("复制下载链接", systemImage: "doc.on.doc")
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if copiedToast {
+                CopyToastView()
+                    .padding(.bottom, 6)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: copiedToast)
         .sheet(isPresented: $showDetail) {
             AppDetailView(entry: entry)
+        }
+    }
+
+    private var copyableDownloadURL: String? {
+        guard let url = entry.bestEntry.latest?.downloadURL, !url.isEmpty else { return nil }
+        return url
+    }
+
+    private func copyDownloadLink(_ url: String) {
+        UIPasteboard.general.string = url
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        copiedToast = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            copiedToast = false
         }
     }
 
@@ -344,6 +376,7 @@ struct CatalogGridCell: View {
     @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
+    @State private var copiedToast = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -372,8 +405,39 @@ struct CatalogGridCell: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
+        .contextMenu {
+            if let url = copyableDownloadURL {
+                Button {
+                    copyDownloadLink(url)
+                } label: {
+                    Label("复制下载链接", systemImage: "doc.on.doc")
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if copiedToast {
+                CopyToastView()
+                    .padding(.bottom, 6)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: copiedToast)
         .sheet(isPresented: $showDetail) {
             AppDetailView(entry: entry)
+        }
+    }
+
+    private var copyableDownloadURL: String? {
+        guard let url = entry.bestEntry.latest?.downloadURL, !url.isEmpty else { return nil }
+        return url
+    }
+
+    private func copyDownloadLink(_ url: String) {
+        UIPasteboard.general.string = url
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        copiedToast = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            copiedToast = false
         }
     }
 
@@ -385,6 +449,22 @@ struct CatalogGridCell: View {
             text += " · 已过滤（\(junkReason)）"
         }
         return text
+    }
+}
+
+/// Small confirmation capsule shown briefly after copying a link.
+struct CopyToastView: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+            Text("已复制下载链接")
+                .font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.78), in: Capsule())
     }
 }
 

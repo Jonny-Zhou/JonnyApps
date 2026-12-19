@@ -118,10 +118,10 @@
         {
           "version": "1.0.20",
           "buildVersion": "24",
-          "date": "2026-12-19T08:11:27Z",
-          "localizedDescription": "更新时间：2026-12-19 16:18\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
+          "date": "2026-12-19T08:12:36Z",
+          "localizedDescription": "更新时间：2026-12-19 16:20\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
           "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-          "size": 3180445,
+          "size": 3210644,
           "minOSVersion": "26.0",
           "appPermissions": {
             "entitlements": [
@@ -515,10 +515,10 @@
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
       "version": "1.0.20",
-      "versionDate": "2026-12-19T08:11:27Z",
-      "versionDescription": "更新时间：2026-12-19 16:18\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
+      "versionDate": "2026-12-19T08:12:36Z",
+      "versionDescription": "更新时间：2026-12-19 16:20\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 3180445,
+      "size": 3210644,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

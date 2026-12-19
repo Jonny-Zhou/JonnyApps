@@ -190,15 +190,24 @@ struct SourcesView: View {
         Task { @MainActor in
             // The preferences scan is small but touches the file
             // system; run it off-main, then apply on the store.
-            let hostURLs = await Task.detached(priority: .userInitiated) {
-                SourceStore.hostSourceURLsForImport()
+            let probe = await Task.detached(priority: .userInitiated) {
+                SourceStore.hostImportProbe()
             }.value
-            let report = store.applyHostImport(hostURLs)
+            let report = store.applyHostImport(probe)
             importingHost = false
             if !report.foundHostList {
-                hostImportMessage = "暂无可导入的源"
+                if report.liveProcessBlocked {
+                    hostImportMessage = report.hostHasSourceCache
+                        ? "LiveContainer 里有源，但 LiveProcess 模式下读不到源列表。请在 LiveContainer 里把 SourceBox 切到经典模式后重试，或手动添加源。"
+                        : "LiveProcess 模式下读不到 LiveContainer 的源列表。请在 LiveContainer 里把 SourceBox 切到经典模式后重试，或手动添加源。"
+                } else {
+                    hostImportMessage = "暂无可导入的源"
+                }
             } else if report.added > 0 {
                 var message = "已导入 \(report.added) 个源"
+                if report.fromCache {
+                    message += "（来自上次成功读取的缓存）"
+                }
                 if report.skippedExisting > 0 {
                     message += "，跳过 \(report.skippedExisting) 个已存在的"
                 }

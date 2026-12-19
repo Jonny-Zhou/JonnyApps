@@ -570,6 +570,7 @@ final class DispatchCoordinator {
             fileURL: downloads.finalFileURL(job),
             version: job.version,
             build: job.build,
+            downloadURL: job.urlString,
             installed: store.installed[SelfUpdate.bundleID],
             willHandOff: { stagedName in
                 downloads.updateDispatch(job.id, state: .waitingResult, message: Self.classicHandOffMessage(stagedName: stagedName) + "，装好后从 LiveContainer 重新打开盒子")
@@ -595,7 +596,7 @@ final class DispatchCoordinator {
     /// Classic-mode LC hand-off instruction (shared by the
     /// pre-switch persistence and the outcome handling).
     private static func classicHandOffMessage(stagedName: String?) -> String {
-        "已交给 LiveContainer：请在 LiveContainer 界面点左上角 + → 从文件安装，选择 Inbox 里的 \(stagedName ?? "安装包")"
+        "已交给 LiveContainer：请在 LiveContainer 界面点左上角 + → 从文件安装，选择 SourceBoxStaging 里的 \(stagedName ?? "安装包")"
     }
 
     /// Link jobs dispatch on their IPA-derived identity (no catalog row).
@@ -609,6 +610,7 @@ final class DispatchCoordinator {
             installed: realBID.flatMap { store.installed[$0] },
             version: job.version,
             build: job.build,
+            downloadURL: job.urlString,
             willHandOff: { stagedName in
                 downloads.updateDispatch(job.id, state: .waitingResult, message: Self.classicHandOffMessage(stagedName: stagedName))
             }

@@ -1437,32 +1437,65 @@ final class SourceStore: ObservableObject {
         var added: Int
         var skippedExisting: Int
         var invalid: Int
+        /// LiveProcess guest whose sandbox cannot reach the
+        /// host's source store at all (host Library is outside
+        /// the appex bookmarks): the fix is classic mode.
+        var liveProcessBlocked: Bool = false
+        /// The host has AltStoreSourceCache payloads, i.e. LC
+        /// really has sources added — distinguishes "LC has
+        /// none" from "cannot read".
+        var hostHasSourceCache: Bool = false
+        /// The list came from the last successful live read's
+        /// cache rather than a fresh host read.
+        var fromCache: Bool = false
+    }
+
+    /// Result of probing the host LC's source store.
+    struct HostImportProbe {
+        /// Stored source URLs; nil = no store reachable,
+        /// empty = store located but holds no sources.
+        var urls: [String]?
+        var liveProcessBlocked: Bool
+        var hostHasSourceCache: Bool
+        var fromCache: Bool
     }
 
     /// Imports sources the user already added in the host
     /// LiveContainer. LC persists its source list as a string
     /// array under `LCAltStoreSourceURLs` in its standard
-    /// UserDefaults (host `Library/Preferences/
-    /// com.kdt.livecontainer.plist`); as a guest the host home
-    /// is reachable via `LC_HOME_PATH` (classic) or
-    /// `LP_HOME_PATH` (LiveProcess), with a bounded walk-up
-    /// from Documents as fallback. zContainer keeps no source
-    /// store, so under ZC (or standalone) nothing is found
-    /// and the import is a no-op. Read-only: the host's list
-    /// is never modified. New sources land enabled and the
-    /// batch refreshes once.
+    /// UserDefaults. Read channels, strongest first
+    /// (LCUpdateChecker's proven order):
+    ///   1. classic mode: the runtime `lcUserDefaults`
+    ///      category LC injects — a live cfprefsd read of the
+    ///      host domain, immune to plist flush lag;
+    ///   2. CFPreferencesCopyAppValue on the host bundle ID;
+    ///   3. plist files in the host home and app-group
+    ///      containers.
+    /// In LiveProcess mode the host defaults domain is
+    /// redirected by LC's hooks and the host Library sits
+    /// outside the appex bookmarks, so live reads are
+    /// unreliable: the last successful read is cached in the
+    /// box's own storage and serves as the LiveProcess
+    /// fallback. Read-only: the host's list is never
+    /// modified. New sources land enabled and the batch
+    /// refreshes once.
     func importHostSources() -> HostImportReport {
-        applyHostImport(Self.hostSourceURLsForImport())
+        applyHostImport(Self.hostImportProbe())
     }
 
     /// Applies a host source list read off-main: dedupes via
     /// the normal add path (normalized, enabled), counts the
     /// outcomes, and refreshes once when anything was added.
-    func applyHostImport(_ hostURLs: [String]?) -> HostImportReport {
-        guard let hostURLs else {
-            return HostImportReport(foundHostList: false, hostCount: 0, added: 0, skippedExisting: 0, invalid: 0)
+    func applyHostImport(_ probe: HostImportProbe) -> HostImportReport {
+        guard let hostURLs = probe.urls else {
+            return HostImportReport(foundHostList: false, hostCount: 0, added: 0, skippedExisting: 0, invalid: 0,
+                                    liveProcessBlocked: probe.liveProcessBlocked,
+                                    hostHasSourceCache: probe.hostHasSourceCache,
+                                    fromCache: probe.fromCache)
         }
-        var report = HostImportReport(foundHostList: true, hostCount: hostURLs.count, added: 0, skippedExisting: 0, invalid: 0)
+        var report = HostImportReport(foundHostList: true, hostCount: hostURLs.count, added: 0, skippedExisting: 0, invalid: 0,
+                                      hostHasSourceCache: probe.hostHasSourceCache,
+                                      fromCache: probe.fromCache)
         for raw in hostURLs {
             switch addSource(urlString: raw, refresh: false, reportError: false) {
             case .added: report.added += 1
@@ -1476,17 +1509,12 @@ final class SourceStore: ObservableObject {
         return report
     }
 
-    /// The host LC's stored source URLs, or nil when no host
-    /// source store exists (zContainer, standalone install).
-    /// An empty array means a store was located but held no
-    /// sources. Discovery is deliberately wide because LC
-    /// builds differ: several host-home resolutions, every
-    /// preferences plist in the host home and its app-group
-    /// containers, and any source-list key variant. Bounded
+    /// Probes the host LC's stored source URLs through every
+    /// channel that can reach them, strongest first. Bounded
     /// and fail-closed; every attempt lands in
-    /// Application Support/SourceBoxState/import.log (paths
-    /// and counts only, never the URLs themselves).
-    nonisolated static func hostSourceURLsForImport() -> [String]? {
+    /// Application Support/SourceBoxState/import.log (paths,
+    /// channels and counts only, never the URLs themselves).
+    nonisolated static func hostImportProbe() -> HostImportProbe {
         var log = ImportLog()
         var collected: [String] = []
         var seen: Set<String> = []
@@ -1505,6 +1533,54 @@ final class SourceStore: ObservableObject {
             log.add("\(label): \(urls.count) stored, \(fresh) new")
         }
 
+        // Runtime classification (LCUpdateChecker order):
+        // LC's injected isLiveProcess first, argv shape as
+        // fallback. LiveProcess guests get a redirected
+        // defaults domain, so live host reads there are
+        // unreliable by construction.
+        let argv0 = ProcessInfo.processInfo.arguments.first ?? ""
+        var isLiveProcess = argv0.contains(".appex/")
+        if NSUserDefaults.responds(to: Selector("isLiveProcess")),
+           let value = NSUserDefaults.perform(Selector("isLiveProcess"))?.takeUnretainedValue() as? NSNumber {
+            isLiveProcess = value.boolValue
+        }
+        let hostBID = hostBundleIDFromArgv0(argv0)
+        log.add("mode=\(isLiveProcess ? "liveprocess" : "classic") hostBID=\(hostBID ?? "?")")
+
+        // Channel 1 (classic): LC's injected lcUserDefaults —
+        // the host domain, read live through cfprefsd.
+        if !isLiveProcess {
+            if NSUserDefaults.responds(to: Selector("lcUserDefaults")),
+               let defaults = NSUserDefaults.perform(Selector("lcUserDefaults"))?.takeUnretainedValue() as? UserDefaults {
+                let raw = defaults.object(forKey: "LCAltStoreSourceURLs")
+                log.add("lcUserDefaults raw class=\(raw.map { String(describing: type(of: $0)) } ?? "nil")")
+                if let urls = raw as? [String] {
+                    storeFound = true
+                    collect(urls, from: "lcUserDefaults")
+                }
+                let disabled = defaults.stringArray(forKey: "LCDisabledSourceURLs")?.count ?? 0
+                log.add("lcUserDefaults disabled=\(disabled)")
+            } else {
+                log.add("lcUserDefaults: selector unavailable")
+            }
+        } else {
+            log.add("lcUserDefaults: skipped (liveprocess domain redirected)")
+        }
+
+        // Channel 2: CFPreferences on the host app domain.
+        var cfprefsBIDs: [String] = []
+        if let hostBID { cfprefsBIDs.append(hostBID) }
+        if !cfprefsBIDs.contains("com.kdt.livecontainer") { cfprefsBIDs.append("com.kdt.livecontainer") }
+        for bid in cfprefsBIDs {
+            let raw = CFPreferencesCopyAppValue("LCAltStoreSourceURLs" as CFString, bid as CFString)
+            log.add("cfprefs \(bid) raw class=\(raw.map { String(describing: type(of: $0)) } ?? "nil")")
+            if let urls = raw as? [String] {
+                storeFound = true
+                collect(urls, from: "cfprefs \(bid)")
+            }
+        }
+
+        // Channel 3: plist files (host home + app groups).
         let homes = hostHomeCandidates(log: &log)
         var prefDirs: [URL] = []
         var seenDirs: Set<String> = []
@@ -1527,10 +1603,88 @@ final class SourceStore: ObservableObject {
             if result.storeFound { storeFound = true }
             collect(result.urls, from: dir.path)
         }
-        log.add("total: \(collected.count) unique, storeFound=\(storeFound)")
+
+        // Sandbox probe + source-cache witness: can this
+        // process read the host prefs plist at all, and does
+        // LC hold cached source payloads (proof sources were
+        // added even when the list itself is unreachable)?
+        var hostHasSourceCache = false
+        for home in homes {
+            if let hostBID {
+                let prefs = home.appending(path: "Library/Preferences/\(hostBID).plist", directoryHint: .notDirectory)
+                do {
+                    _ = try Data(contentsOf: prefs)
+                    log.add("sandbox probe \(prefs.path): readable")
+                } catch {
+                    log.add("sandbox probe \(prefs.path): unreadable (\(error.localizedDescription))")
+                }
+            }
+            let cacheDir = home.appending(path: "Library/Caches/AltStoreSourceCache", directoryHint: .isDirectory)
+            if let entries = try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil) {
+                let jsonCount = entries.filter { $0.pathExtension == "json" }.count
+                log.add("source cache \(cacheDir.path): \(jsonCount) payloads")
+                if jsonCount > 0 { hostHasSourceCache = true }
+            } else {
+                log.add("source cache \(cacheDir.path): unreadable")
+            }
+        }
+
+        // Cache the last successful live read; serve it when
+        // live channels come up empty (the LiveProcess case).
+        var fromCache = false
+        if storeFound {
+            writeHostSourcesCache(collected)
+            log.add("cache written: \(collected.count) urls")
+        } else if let cached = readHostSourcesCache() {
+            fromCache = true
+            log.add("live read empty -> cache fallback: \(cached.count) urls")
+            collected = cached
+            storeFound = true
+        }
+
+        let liveProcessBlocked = isLiveProcess && !storeFound
+        log.add("total: \(collected.count) unique, storeFound=\(storeFound) liveProcessBlocked=\(liveProcessBlocked) hostHasSourceCache=\(hostHasSourceCache) fromCache=\(fromCache)")
         log.write()
-        if !collected.isEmpty { return collected }
-        return storeFound ? [] : nil
+        return HostImportProbe(
+            urls: storeFound ? collected : nil,
+            liveProcessBlocked: liveProcessBlocked,
+            hostHasSourceCache: hostHasSourceCache,
+            fromCache: fromCache
+        )
+    }
+
+    /// Host bundle ID from argv[0]'s first .app component
+    /// (the host executable in classic mode, the LiveProcess
+    /// appex inside the host bundle in window mode).
+    private nonisolated static func hostBundleIDFromArgv0(_ argv0: String) -> String? {
+        guard let appRange = argv0.range(of: ".app/") else { return nil }
+        let bundlePath = String(argv0[..<appRange.upperBound].dropLast())
+        let plistURL = URL(fileURLWithPath: bundlePath).appending(path: "Info.plist", directoryHint: .notDirectory)
+        guard let data = try? Data(contentsOf: plistURL),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            return nil
+        }
+        return plist["CFBundleIdentifier"] as? String
+    }
+
+    private struct HostSourcesCache: Codable {
+        var urls: [String]
+        var savedAt: TimeInterval
+    }
+
+    private nonisolated static func writeHostSourcesCache(_ urls: [String]) {
+        let cache = HostSourcesCache(urls: urls, savedAt: Date().timeIntervalSince1970)
+        if let data = try? JSONEncoder().encode(cache) {
+            StateFiles.write(data, to: "host-sources-cache.json")
+        }
+    }
+
+    private nonisolated static func readHostSourcesCache() -> [String]? {
+        guard let data = StateFiles.load("host-sources-cache.json", validate: { (try? JSONDecoder().decode(HostSourcesCache.self, from: $0)) != nil }),
+              let cache = try? JSONDecoder().decode(HostSourcesCache.self, from: data) else {
+            return nil
+        }
+        return cache.urls
     }
 
     /// Diagnostic trail for host import: paths tried and

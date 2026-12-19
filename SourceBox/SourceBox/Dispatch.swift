@@ -26,12 +26,13 @@ enum ContainerKind: String, CaseIterable, Sendable {
 enum DispatchOutcome: Sendable {
     case sentToZeus(requestID: UUID)
     case openedDeepLink(container: ContainerKind)
-    /// LiveContainer hand-off: the IPA sits in the host's Inbox and
-    /// the host install entry was opened. Completion is confirmed
-    /// by polling the installed version, never assumed. In classic
-    /// mode the host UI must run the install (a guest opening the
-    /// install link only gets LC's "restart to install" alert), so
-    /// the message names the picker step.
+    /// LiveContainer hand-off: the IPA sits in the host's
+    /// Documents/SourceBoxStaging and the host install entry
+    /// was opened. Completion is confirmed by polling the
+    /// installed version, never assumed. In classic mode the
+    /// host UI must run the install (a guest opening the
+    /// install link only gets LC's "restart to install"
+    /// alert), so the message names the picker step.
     case handedToHost(container: ContainerKind, classicHostUI: Bool, stagedFileName: String?)
     case shared
     case failed(String)
@@ -42,7 +43,7 @@ enum DispatchOutcome: Sendable {
         case .openedDeepLink(let c): return "已发送到 \(c.displayName) 安装"
         case .handedToHost(let c, let classicHostUI, let stagedFileName):
             if classicHostUI {
-                return "已交给 \(c.displayName)：请在 \(c.displayName) 界面点左上角 + → 从文件安装，选择 Inbox 里的 \(stagedFileName ?? "安装包")"
+                return "已交给 \(c.displayName)：请在 \(c.displayName) 界面点左上角 + → 从文件安装，选择 SourceBoxStaging 里的 \(stagedFileName ?? "安装包")"
             }
             return "已发送到 \(c.displayName) 安装，等待确认"
         case .shared: return "已通过分享发送"
@@ -353,6 +354,30 @@ final class ContainerBridge {
         }
     }
 
+    /// Hand-off trail in ApplicationSupport/Downloads/install.log
+    /// (next to scan.log): mode, channel, staging and open
+    /// results for every LiveContainer dispatch, so a failed
+    /// install on a friend's LC can be diagnosed from the log
+    /// alone. URLs are reduced to scheme+host, never logged
+    /// whole. Bounded like ImportLog.
+    private final class InstallLog {
+        private var lines: [String] = []
+        func add(_ line: String) { lines.append(line) }
+        func write() {
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            var text = "=== install \(stamp) ===\n" + lines.joined(separator: "\n") + "\n"
+            let fm = FileManager.default
+            guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+            let dir = base.appending(path: "Downloads", directoryHint: .isDirectory)
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appending(path: "install.log", directoryHint: .notDirectory)
+            if let existing = try? String(contentsOf: url, encoding: .utf8) {
+                text = String(existing.suffix(65_536)) + text
+            }
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
     private struct ZeusApps {
         var apps: [InstalledApp]
         var withheldBundleIdentifiers: [String]
@@ -427,8 +452,17 @@ final class ContainerBridge {
         for bundle in bundles.prefix(500) {
             let plistURL = bundle.appending(path: "Info.plist", directoryHint: .notDirectory)
             guard let data = try? Data(contentsOf: plistURL),
-                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                  let bid = plist["CFBundleIdentifier"] as? String else { continue }
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { continue }
+            // LC patches Info.plist bundle IDs on install; the
+            // original ID in LCAppInfo.plist is the identity the
+            // catalog uses (LCUpdateChecker reads it first too).
+            var bid = plist["CFBundleIdentifier"] as? String
+            if let infoData = try? Data(contentsOf: bundle.appending(path: "LCAppInfo.plist", directoryHint: .notDirectory)),
+               let appInfo = try? PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
+               let original = appInfo["LCOrignalBundleIdentifier"] as? String, !original.isEmpty {
+                bid = original
+            }
+            guard let bid else { continue }
             let name = (plist["CFBundleDisplayName"] as? String)
                 ?? (plist["CFBundleName"] as? String)
                 ?? bundle.deletingPathExtension().lastPathComponent
@@ -544,7 +578,7 @@ final class ContainerBridge {
 
     func dispatch(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?, to container: ContainerKind, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         if app.app.bundleIdentifier == SelfUpdate.bundleID {
-            return await dispatchSelfUpdate(fileURL: fileURL, version: version.version, build: version.buildVersion, installed: installed, willHandOff: willHandOff)
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version.version, build: version.buildVersion, downloadURL: version.downloadURL, installed: installed, willHandOff: willHandOff)
         }
         switch container {
         case .zContainer:
@@ -557,6 +591,7 @@ final class ContainerBridge {
                 fileURL: fileURL,
                 bundleID: app.app.bundleIdentifier,
                 version: version.version,
+                downloadURL: version.downloadURL,
                 willHandOff: willHandOff
             )
         }
@@ -565,9 +600,9 @@ final class ContainerBridge {
     /// Dispatch for link downloads (no catalog entry): identity comes from
     /// the IPA's own Info.plist. Without a bundle ID the Zeus path is
     /// skipped and the loopback deep link carries the install.
-    func dispatchLink(fileURL: URL, bundleID: String?, name: String, installed: InstalledApp?, version: String? = nil, build: String? = nil, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
+    func dispatchLink(fileURL: URL, bundleID: String?, name: String, installed: InstalledApp?, version: String? = nil, build: String? = nil, downloadURL: String? = nil, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         if bundleID == SelfUpdate.bundleID {
-            return await dispatchSelfUpdate(fileURL: fileURL, version: version, build: build, installed: installed, willHandOff: willHandOff)
+            return await dispatchSelfUpdate(fileURL: fileURL, version: version, build: build, downloadURL: downloadURL, installed: installed, willHandOff: willHandOff)
         }
         guard let container = preferredContainer else {
             return .failed("未检测到 zContainer 或 LiveContainer，请先安装容器，或用分享发送")
@@ -584,6 +619,7 @@ final class ContainerBridge {
                 fileURL: fileURL,
                 bundleID: bundleID ?? "link",
                 version: version ?? "",
+                downloadURL: downloadURL,
                 willHandOff: willHandOff
             )
         }
@@ -595,7 +631,7 @@ final class ContainerBridge {
     /// LiveContainer installs the staged IPA through its own install
     /// entry (the box reconciles on its next launch). Standalone there
     /// is no host to hand off to.
-    func dispatchSelfUpdate(fileURL: URL, version: String?, build: String?, installed: InstalledApp?, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
+    func dispatchSelfUpdate(fileURL: URL, version: String?, build: String?, downloadURL: String? = nil, installed: InstalledApp?, willHandOff: (@MainActor (String?) -> Void)? = nil) async -> DispatchOutcome {
         switch hostInfo.kind {
         case .zContainer:
             guard zeusGroupRoot() != nil else {
@@ -618,6 +654,7 @@ final class ContainerBridge {
                 fileURL: fileURL,
                 bundleID: SelfUpdate.bundleID,
                 version: version ?? "",
+                downloadURL: downloadURL,
                 willHandOff: willHandOff
             )
         case .standalone:
@@ -628,71 +665,198 @@ final class ContainerBridge {
     // MARK: LiveContainer hand-off
     //
     // LC's real install entry is `<scheme>://install?url=<url>`:
-    // the host UI downloads (http) or reads (file) the IPA and runs
-    // its own install (patch + sign + replace prompt). A guest
-    // opening that link in classic mode only gets LC's "restart to
-    // install" alert — guest and host share one process, and the
-    // guest hook stops the link — so classic hand-off stages the
-    // IPA in the host Inbox (where LC's file import picks it up,
-    // and LC deletes it after install) and switches to the host
-    // UI via livecontainer-launch?bundle-name=ui. In LiveProcess
-    // mode the host UI is a separate process and the install link
-    // reaches it directly with the staged file URL.
+    // the host UI downloads (http) or reads (file) the IPA and
+    // runs its own install (patch + sign + replace prompt).
+    //
+    // LiveProcess mode (host UI is a separate process): the
+    // install link reaches the host directly, but the guest
+    // sandbox cannot write the host container (bookmarks cover
+    // only the guest bundle/data/Tweaks), so 1.0.31's Inbox
+    // staging failed there. Channels, in order:
+    //   A. loopback — the host downloads the IPA from this
+    //      process's local server (no re-download, no host
+    //      write needed);
+    //   B. the origin http(s) URL — the host downloads it
+    //      itself;
+    //   C. staging into host Documents/SourceBoxStaging +
+    //      file install link (works when LC's "share private
+    //      data with LiveProcess" grants the Documents
+    //      bookmark).
+    //
+    // Classic mode (guest and host share one process): a guest
+    // opening the install link only gets LC's "restart to
+    // install" alert — the guest hook stops it — so the IPA is
+    // staged in host Documents/SourceBoxStaging and the guest
+    // switches to the host UI via
+    // livecontainer-launch?bundle-name=ui for the file-import
+    // pick. Documents/Inbox is never used: it is the system
+    // delivery directory and file creation there fails.
+    //
+    // Every step lands in Downloads/install.log.
 
-    private func dispatchViaLiveContainer(fileURL: URL, bundleID: String, version: String, willHandOff: (@MainActor (String?) -> Void)?) async -> DispatchOutcome {
+    private func dispatchViaLiveContainer(fileURL: URL, bundleID: String, version: String, downloadURL: String?, willHandOff: (@MainActor (String?) -> Void)?) async -> DispatchOutcome {
         let host = hostInfo
+        let log = InstallLog()
+        log.add("LC hand-off bid=\(bundleID) version=\(version) mode=\(host.isLiveProcess ? "liveprocess" : "classic") hostBID=\(host.hostBundleID ?? "?") scheme=\(host.scheme) hostHome=\(host.hostHome?.path ?? "nil")")
+        if let problem = verifyIPAForDispatch(fileURL: fileURL, expectedBundleID: bundleID) {
+            log.add("verify failed: \(problem)")
+            log.write()
+            return .failed(problem)
+        }
+        log.add("verify ok")
         guard host.kind == .liveContainer, let hostHome = host.hostHome else {
-            // Standalone box: no host home to stage into; the
-            // loopback deep link carries the install as before.
+            // Standalone box: no host home; the loopback deep
+            // link carries the install as before.
+            log.add("no host home -> local server fallback")
+            log.write()
             return await dispatchViaLocalServer(fileURL: fileURL, container: .liveContainer)
         }
-        guard let staged = stageIPAForHost(fileURL: fileURL, bundleID: bundleID, version: version, hostHome: hostHome) else {
+
+        if host.isLiveProcess {
+            // Channel A: loopback.
+            if let outcome = await openHostInstallLink(fileURL: fileURL, host: host, log: log) {
+                log.write()
+                return outcome
+            }
+            // Channel B: origin URL.
+            if let downloadURL, let origin = URL(string: downloadURL),
+               origin.scheme == "http" || origin.scheme == "https" {
+                log.add("channel B origin \(origin.scheme ?? "")://\(origin.host ?? "")")
+                if let outcome = await openInstallLink(urlString: downloadURL, host: host, log: log) {
+                    log.write()
+                    return outcome
+                }
+            } else {
+                log.add("channel B skipped: no http(s) origin URL")
+            }
+            // Channel C: staging + file link.
+            if let staged = stageIPAForHost(fileURL: fileURL, bundleID: bundleID, version: version, hostHome: hostHome) {
+                log.add("channel C staged \(staged.fileName)")
+                if let outcome = await openInstallLink(urlString: staged.url.absoluteString, host: host, log: log) {
+                    log.write()
+                    return outcome
+                }
+            } else {
+                log.add("channel C staging failed (sandbox?)")
+            }
+            log.write()
             return .failed("未能把安装包交给 LiveContainer，请重试")
         }
-        if host.isLiveProcess {
-            var components = URLComponents()
-            components.scheme = host.scheme
-            components.host = "install"
-            components.queryItems = [URLQueryItem(name: "url", value: staged.url.absoluteString)]
-            guard let url = components.url else {
-                return .failed("安装链接生成失败")
-            }
-            let opened = await UIApplication.shared.open(url)
-            return opened
-                ? .handedToHost(container: .liveContainer, classicHostUI: false, stagedFileName: staged.fileName)
-                : .failed("无法打开 LiveContainer，请确认 LiveContainer 可打开后重试")
+
+        // Classic: stage, persist the waiting state, then
+        // switch to the host UI (the switch may terminate this
+        // guest).
+        guard let staged = stageIPAForHost(fileURL: fileURL, bundleID: bundleID, version: version, hostHome: hostHome) else {
+            log.add("classic staging failed")
+            log.write()
+            return .failed("未能把安装包交给 LiveContainer，请重试")
         }
-        // Classic: persist the waiting state before the switch,
-        // which may terminate this guest.
+        log.add("classic staged \(staged.fileName)")
         willHandOff?(staged.fileName)
         var components = URLComponents()
         components.scheme = host.scheme
         components.host = "livecontainer-launch"
         components.queryItems = [URLQueryItem(name: "bundle-name", value: "ui")]
         guard let url = components.url else {
+            log.add("classic switch link build failed")
+            log.write()
             return .failed("安装链接生成失败")
         }
         let opened = await UIApplication.shared.open(url)
+        log.add("classic switch open=\(opened)")
+        log.write()
         return opened
             ? .handedToHost(container: .liveContainer, classicHostUI: true, stagedFileName: staged.fileName)
             : .failed("无法打开 LiveContainer，请确认 LiveContainer 可打开后重试")
     }
 
-    /// Copies the IPA into the host's Documents/Inbox under a
-    /// stable, recognizable name. LC's file import reads it from
-    /// there and LC removes Inbox packages after install.
+    /// Opens `<scheme>://install?url=<urlString>` on the host.
+    /// Presented box UI is dismissed first and the open is
+    /// delayed ~400ms so the host's install confirmation is
+    /// not swallowed by a still-presenting sheet
+    /// (LCUpdateChecker's HandToLCInstall does the same).
+    /// Returns nil when the link could not be built or opened,
+    /// so the caller can fall to the next channel.
+    private func openInstallLink(urlString: String, host: HostInfo, log: InstallLog) async -> DispatchOutcome? {
+        var components = URLComponents()
+        components.scheme = host.scheme
+        components.host = "install"
+        components.queryItems = [URLQueryItem(name: "url", value: urlString)]
+        guard let url = components.url else {
+            log.add("install link build failed")
+            return nil
+        }
+        dismissPresentedUI()
+        try? await Task.sleep(for: .milliseconds(400))
+        let opened = await UIApplication.shared.open(url)
+        log.add("install link open=\(opened)")
+        guard opened else { return nil }
+        return .handedToHost(container: .liveContainer, classicHostUI: false, stagedFileName: nil)
+    }
+
+    /// LiveProcess channel A: serve the downloaded IPA on
+    /// loopback and point the host install entry at it. The
+    /// server stays up until the host fetched the file or the
+    /// timeout passes; completion is still confirmed by
+    /// polling the installed version.
+    private func openHostInstallLink(fileURL: URL, host: HostInfo, log: InstallLog) async -> DispatchOutcome? {
+        let server = LocalFileServer(fileURL: fileURL)
+        localServer = server
+        do {
+            let port = try await server.start()
+            log.add("channel A loopback port=\(port)")
+            guard let outcome = await openInstallLink(urlString: "http://127.0.0.1:\(port)/app.ipa", host: host, log: log) else {
+                server.stop()
+                if localServer === server { localServer = nil }
+                return nil
+            }
+            Task { @MainActor in
+                await server.waitUntilServedOrTimeout(seconds: 300)
+                server.stop()
+                if self.localServer === server { self.localServer = nil }
+            }
+            return outcome
+        } catch {
+            log.add("channel A server start failed: \(error.localizedDescription)")
+            if localServer === server { localServer = nil }
+            return nil
+        }
+    }
+
+    /// Dismisses anything the box is presenting so the host's
+    /// install confirmation lands on a clean scene.
+    private func dismissPresentedUI() {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        for scene in scenes {
+            for window in scene.windows where window.isKeyWindow {
+                window.rootViewController?.dismiss(animated: false)
+            }
+        }
+    }
+
+    /// Copies the IPA into the host's Documents/SourceBoxStaging
+    /// under a stable, recognizable name. LC's file import reads
+    /// it from there. Documents/Inbox is NOT used: it is the
+    /// system delivery directory — apps may read and delete
+    /// there but creating files fails (LCUpdateChecker hit this
+    /// in production; 1.0.31's Inbox staging is the prime
+    /// suspect for the friend's install failures). Staged files
+    /// are kept 24h (LC's install confirmation may sit
+    /// unanswered; deleting early breaks the install), then
+    /// swept on the next dispatch.
     private func stageIPAForHost(fileURL: URL, bundleID: String, version: String, hostHome: URL) -> (url: URL, fileName: String)? {
         let fm = FileManager.default
-        let inbox = hostHome
+        let stagingDir = hostHome
             .appending(path: "Documents", directoryHint: .isDirectory)
-            .appending(path: "Inbox", directoryHint: .isDirectory)
+            .appending(path: "SourceBoxStaging", directoryHint: .isDirectory)
         do {
-            try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+            try fm.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+            sweepStagedIPAs(in: stagingDir)
             let rawName = version.isEmpty ? "\(bundleID).ipa" : "\(bundleID)-\(version).ipa"
             let fileName = String(rawName.map { ch -> Character in
                 (ch.isLetter || ch.isNumber || ch == "." || ch == "-" || ch == "_") ? ch : "-"
             })
-            let staging = inbox.appending(path: ".sourcebox-staging-\(UUID().uuidString).ipa", directoryHint: .notDirectory)
+            let staging = stagingDir.appending(path: ".sourcebox-staging-\(UUID().uuidString).ipa", directoryHint: .notDirectory)
             try fm.copyItem(at: fileURL, to: staging)
             let sourceSize = (try fm.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.int64Value
             let stagedSize = (try fm.attributesOfItem(atPath: staging.path)[.size] as? NSNumber)?.int64Value
@@ -700,13 +864,53 @@ final class ContainerBridge {
                 try? fm.removeItem(at: staging)
                 return nil
             }
-            let final = inbox.appending(path: fileName, directoryHint: .notDirectory)
+            let final = stagingDir.appending(path: fileName, directoryHint: .notDirectory)
             try? fm.removeItem(at: final)
             try fm.moveItem(at: staging, to: final)
             return (final, fileName)
         } catch {
             return nil
         }
+    }
+
+    /// Deletes staged IPAs older than 24h. Bounded and
+    /// best-effort: a failed sweep never blocks dispatch.
+    private func sweepStagedIPAs(in dir: URL) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let cutoff = Date().addingTimeInterval(-24 * 3600)
+        for entry in entries.prefix(200) where entry.pathExtension == "ipa" {
+            let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? nil
+            if let modified, modified < cutoff {
+                try? fm.removeItem(at: entry)
+            }
+        }
+    }
+
+    /// Pre-dispatch package check (LCUpdateChecker's
+    /// finishWithFile discipline): ZIP header, sane size, and
+    /// the IPA's own bundle ID must match the dispatch target
+    /// when one is known. A wrong package is never handed to
+    /// the host. Returns a failure message, or nil when the
+    /// package checks out. Link downloads pass their
+    /// IPA-derived ID, so the check still binds.
+    private func verifyIPAForDispatch(fileURL: URL, expectedBundleID: String) -> String? {
+        let fm = FileManager.default
+        let size = (try? fm.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
+        guard size > 10_240 else { return "安装包不完整，请重新下载" }
+        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return "安装包读取失败，请重新下载" }
+        defer { try? handle.close() }
+        let header = (try? handle.read(upToCount: 4)) ?? nil
+        guard let header, header.count == 4,
+              header[0] == 0x50, header[1] == 0x4B, header[2] == 0x03, header[3] == 0x04 else {
+            return "安装包损坏（不是有效的 IPA），请重新下载"
+        }
+        if !expectedBundleID.isEmpty, expectedBundleID != "link",
+           let info = IPAInspector.inspect(fileURL),
+           let actual = info.bundleIdentifier, actual != expectedBundleID {
+            return "安装包与目标软件不一致，已取消安装"
+        }
+        return nil
     }
 
     private func dispatchViaZeus(fileURL: URL, app: CatalogApp, version: AltVersion, installed: InstalledApp?) async -> DispatchOutcome? {

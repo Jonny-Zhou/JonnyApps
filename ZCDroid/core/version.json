@@ -1,20 +1,33 @@
 {
   "bundleIdentifier": "com.jonny.zcdroid",
   "displayName": "ZC Droid",
-  "latest": "1.0.0",
+  "latest": "1.0.1",
   "name": "ZC Droid",
   "releaseTemplate": {
-    "build": 1,
+    "build": 2,
     "date": "YYYY-MM-DDTHH:mm:ss+08:00",
-    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.0/ZCDroid-1.0.0.ipa",
-    "minimumZCVersion": "2.0.0.24",
+    "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.1/ZCDroid-1.0.1.ipa",
+    "minimumZCVersion": "2.0.0.25",
     "notes": "更新说明",
     "patches": [],
     "sha256": "",
     "size": 0,
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "releases": [
+    {
+      "build": 2,
+      "date": "2026-12-19T20:40:22+08:00",
+      "downloadURL": "https://github.com/Jonny-Zhou/Husk/releases/download/zcdroid-1.0.1/ZCDroid-1.0.1.ipa",
+      "minimumZCVersion": "2.0.0.25",
+      "notes": "修复启动路径与 ZC .25 对齐：启动配置改读 Documents/ZCModules/ZCDroid/launch.json（旧路径保留兜底），APK 与数据目录按 ZC .25 的 ZCModules/ZCDroid/Apps/<包名>/ 暂存布局解析；core-manifest.json 只列数据文件（dex×2、ICU、framework-res.apk）的 sha256，Mach-O 不再入清单（ZC 重签名会改其字节、哈希必然失效）。未经真机测试，待 ZC 窗口内验证。",
+      "patches": [
+        "0001-progressbar-indeterminate-null"
+      ],
+      "sha256": "bd0c2641e8f839f46f604b33fe15b5d00f5c72dc071ff8acf6aaff43f10cc514",
+      "size": 54716276,
+      "version": "1.0.1"
+    },
     {
       "build": 1,
       "date": "2026-12-19T19:45:00+08:00",

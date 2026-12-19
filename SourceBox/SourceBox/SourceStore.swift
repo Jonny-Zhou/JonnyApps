@@ -515,7 +515,59 @@ final class SourceStore: ObservableObject {
         // stuck spinners while a full refetch crawled).
         cacheLoadTask = Task { await loadCachedPayloads() }
         startRefreshWatchdog()
+        // Seed the box's own entry from Bundle.main so the
+        // first catalog paint already classifies the running
+        // build correctly, before the first scan lands.
+        installed[Self.ownBundleID] = Self.ownInstalledApp(existing: nil)
         refreshInstalled()
+        rescanInstalledIfOwnVersionChanged()
+    }
+
+    /// The box's own bundle ID. The running build is the ground
+    /// truth for its own installed version: after a self-update
+    /// the host manifest and dispatch records can still name
+    /// the previous build, which made 更新 offer the update
+    /// that was just installed (Jonny, 2026-12-19).
+    static var ownBundleID: String {
+        Bundle.main.bundleIdentifier ?? "com.jonny.sourcebox"
+    }
+
+    private static var ownVersionString: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "\(version)+\(build)"
+    }
+
+    /// Installed entry for the box itself, versioned from
+    /// Bundle.main. Scan metadata (name/folder/origin) is kept
+    /// when the scan found the bundle; the entry exists even
+    /// when it didn't — a running box is installed by
+    /// definition.
+    private static func ownInstalledApp(existing: InstalledApp?) -> InstalledApp {
+        let info = Bundle.main.infoDictionary
+        return InstalledApp(
+            bundleIdentifier: ownBundleID,
+            name: existing?.name ?? "SourceBox",
+            version: info?["CFBundleShortVersionString"] as? String,
+            build: info?["CFBundleVersion"] as? String,
+            folder: existing?.folder,
+            origin: existing?.origin ?? .record
+        )
+    }
+
+    /// First launch after the box's own version changed (a
+    /// self-update just landed): force an installed-state
+    /// rescan so every surface reconciles against the new
+    /// bundle instead of cached pre-update metadata.
+    private func rescanInstalledIfOwnVersionChanged() {
+        let key = "sourcebox.lastOwnVersion"
+        let current = Self.ownVersionString
+        let previous = UserDefaults.standard.string(forKey: key)
+        UserDefaults.standard.set(current, forKey: key)
+        guard previous != current else { return }
+        ColdStartLog.mark("own version changed \(previous ?? "none") -> \(current), forced installed rescan")
+        refreshInstalled(force: true)
     }
 
     // MARK: Derived catalog
@@ -2300,8 +2352,15 @@ final class SourceStore: ObservableObject {
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.installedScanInFlight = false
-                if self.installed != scan.apps {
-                    self.installed = scan.apps
+                // The box's own entry always versions from
+                // Bundle.main: the host manifest can lag a
+                // self-update and the record bridge can carry
+                // the previous build, either of which made the
+                // just-installed update reappear as available.
+                var apps = scan.apps
+                apps[Self.ownBundleID] = Self.ownInstalledApp(existing: apps[Self.ownBundleID])
+                if self.installed != apps {
+                    self.installed = apps
                 }
                 // Records an authoritative scan contradicts are deleted
                 // for good: left in place, a later scan whose sources
@@ -2344,13 +2403,18 @@ final class SourceStore: ObservableObject {
 
     /// Polls the host installed list briefly after an install so the
     /// optimistic entry reconciles with the host's own record (version,
-    /// build, folder) as soon as the host publishes it.
+    /// build, folder) as soon as the host publishes it. Stops only
+    /// when a host scan confirms the dispatched version — origin
+    /// alone once let a lagging manifest version stand.
     private func verifyInstalledInBackground(bundleID: String) {
         Task { @MainActor in
             for delay in [2.0, 5.0, 10.0, 20.0] {
                 try? await Task.sleep(for: .seconds(delay))
                 refreshInstalled()
-                if installed[bundleID]?.origin == .zContainer || installed[bundleID]?.origin == .liveContainer {
+                guard let current = installed[bundleID],
+                      current.origin == .zContainer || current.origin == .liveContainer else { continue }
+                let expected = dispatchRecords[bundleID]?.version
+                if expected == nil || current.version == expected {
                     return
                 }
             }

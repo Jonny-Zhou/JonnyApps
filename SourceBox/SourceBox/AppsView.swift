@@ -292,12 +292,54 @@ struct EntryActionButton: View {
     }
 }
 
+/// Long-press menu shared by app cards （软件 / 更新 / 源详情）:
+/// 打开应用 and 卸载应用 appear only for installed apps,
+/// 复制链接 only when a download URL exists. The capsule's own
+/// tap/long-press actions are separate and unchanged.
+struct AppCardMenu: View {
+    @EnvironmentObject private var store: SourceStore
+    var entry: CatalogApp
+    var onCopy: (String) -> Void
+    var onToast: (String) -> Void
+    var onUninstall: (InstalledApp) -> Void
+
+    var body: some View {
+        Group {
+            if let installed = store.installedApp(for: entry), installed.folder != nil {
+                Button {
+                    Task {
+                        let opened = await ContainerBridge.shared.openInstalledApp(installed)
+                        if !opened { onToast("无法打开该应用") }
+                    }
+                } label: {
+                    Label("打开应用", systemImage: "arrow.up.forward.app")
+                }
+            }
+            if let url = entry.bestEntry.latest?.downloadURL, !url.isEmpty {
+                Button {
+                    onCopy(url)
+                } label: {
+                    Label("复制链接", systemImage: "doc.on.doc")
+                }
+            }
+            if let installed = store.installedApp(for: entry) {
+                Button(role: .destructive) {
+                    onUninstall(installed)
+                } label: {
+                    Label("卸载应用", systemImage: "trash")
+                }
+            }
+        }
+    }
+}
+
 struct CatalogRow: View {
     @EnvironmentObject private var store: SourceStore
     @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
-    @State private var copiedToast = false
+    @State private var actionToast: String?
+    @State private var pendingUninstall: InstalledApp?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -325,38 +367,65 @@ struct CatalogRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
         .contextMenu {
-            if let url = copyableDownloadURL {
-                Button {
-                    copyDownloadLink(url)
-                } label: {
-                    Label("复制下载链接", systemImage: "doc.on.doc")
-                }
-            }
+            AppCardMenu(entry: entry, onCopy: copyDownloadLink, onToast: showToast, onUninstall: { pendingUninstall = $0 })
         }
         .overlay(alignment: .bottom) {
-            if copiedToast {
-                CopyToastView()
+            if let actionToast {
+                CopyToastView(text: actionToast)
                     .padding(.bottom, 6)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: copiedToast)
+        .animation(.easeInOut(duration: 0.2), value: actionToast)
+        .confirmationDialog(
+            "卸载「\(pendingUninstall?.name ?? "")」？",
+            isPresented: Binding(
+                get: { pendingUninstall != nil },
+                set: { if !$0 { pendingUninstall = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("卸载", role: .destructive) {
+                if let app = pendingUninstall {
+                    pendingUninstall = nil
+                    performUninstall(app)
+                }
+            }
+            Button("取消", role: .cancel) { pendingUninstall = nil }
+        } message: {
+            Text("将删除该应用及其数据，此操作不可撤销。")
+        }
         .sheet(isPresented: $showDetail) {
             AppDetailView(entry: entry)
         }
     }
 
-    private var copyableDownloadURL: String? {
-        guard let url = entry.bestEntry.latest?.downloadURL, !url.isEmpty else { return nil }
-        return url
-    }
-
     private func copyDownloadLink(_ url: String) {
         UIPasteboard.general.string = url
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        copiedToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            copiedToast = false
+        showToast("已复制下载链接")
+    }
+
+    private func showToast(_ text: String) {
+        actionToast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            if actionToast == text { actionToast = nil }
+        }
+    }
+
+    private func performUninstall(_ app: InstalledApp) {
+        Task {
+            let outcome = await ContainerBridge.shared.uninstallInstalledApp(app)
+            switch outcome {
+            case .removed:
+                showToast("已卸载")
+                store.refreshInstalled(force: true)
+            case .sentToHost:
+                showToast("已发送卸载请求")
+                store.refreshInstalled(force: true)
+            case .failed(let message):
+                showToast(message)
+            }
         }
     }
 
@@ -376,7 +445,8 @@ struct CatalogGridCell: View {
     @EnvironmentObject private var downloads: DownloadEngine
     var entry: CatalogApp
     @State private var showDetail = false
-    @State private var copiedToast = false
+    @State private var actionToast: String?
+    @State private var pendingUninstall: InstalledApp?
 
     var body: some View {
         VStack(spacing: 6) {
@@ -406,38 +476,65 @@ struct CatalogGridCell: View {
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { showDetail = true }
         .contextMenu {
-            if let url = copyableDownloadURL {
-                Button {
-                    copyDownloadLink(url)
-                } label: {
-                    Label("复制下载链接", systemImage: "doc.on.doc")
-                }
-            }
+            AppCardMenu(entry: entry, onCopy: copyDownloadLink, onToast: showToast, onUninstall: { pendingUninstall = $0 })
         }
         .overlay(alignment: .bottom) {
-            if copiedToast {
-                CopyToastView()
+            if let actionToast {
+                CopyToastView(text: actionToast)
                     .padding(.bottom, 6)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: copiedToast)
+        .animation(.easeInOut(duration: 0.2), value: actionToast)
+        .confirmationDialog(
+            "卸载「\(pendingUninstall?.name ?? "")」？",
+            isPresented: Binding(
+                get: { pendingUninstall != nil },
+                set: { if !$0 { pendingUninstall = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("卸载", role: .destructive) {
+                if let app = pendingUninstall {
+                    pendingUninstall = nil
+                    performUninstall(app)
+                }
+            }
+            Button("取消", role: .cancel) { pendingUninstall = nil }
+        } message: {
+            Text("将删除该应用及其数据，此操作不可撤销。")
+        }
         .sheet(isPresented: $showDetail) {
             AppDetailView(entry: entry)
         }
     }
 
-    private var copyableDownloadURL: String? {
-        guard let url = entry.bestEntry.latest?.downloadURL, !url.isEmpty else { return nil }
-        return url
-    }
-
     private func copyDownloadLink(_ url: String) {
         UIPasteboard.general.string = url
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        copiedToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            copiedToast = false
+        showToast("已复制下载链接")
+    }
+
+    private func showToast(_ text: String) {
+        actionToast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            if actionToast == text { actionToast = nil }
+        }
+    }
+
+    private func performUninstall(_ app: InstalledApp) {
+        Task {
+            let outcome = await ContainerBridge.shared.uninstallInstalledApp(app)
+            switch outcome {
+            case .removed:
+                showToast("已卸载")
+                store.refreshInstalled(force: true)
+            case .sentToHost:
+                showToast("已发送卸载请求")
+                store.refreshInstalled(force: true)
+            case .failed(let message):
+                showToast(message)
+            }
         }
     }
 
@@ -452,14 +549,17 @@ struct CatalogGridCell: View {
     }
 }
 
-/// Small confirmation capsule shown briefly after copying a link.
+/// Small confirmation capsule shown briefly after a card action.
 struct CopyToastView: View {
+    var text: String = "已复制下载链接"
+
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 12, weight: .semibold))
-            Text("已复制下载链接")
+            Text(text)
                 .font(.system(size: 12, weight: .semibold))
+                .lineLimit(2)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)

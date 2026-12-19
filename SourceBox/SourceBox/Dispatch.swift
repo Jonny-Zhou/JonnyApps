@@ -102,16 +102,21 @@ final class ContainerBridge {
             for app in guest.apps {
                 result[app.bundleIdentifier] = app
             }
-            // Manifest metadata (version/folder) enriches scanned
-            // apps; manifest-only apps count only when their
-            // bundle folder is physically still there.
+            // Manifest metadata (folder) enriches scanned apps;
+            // manifest-only apps count only when their bundle
+            // folder is physically still there. Version/build
+            // come from the scanned bundle first: its Info.plist
+            // was just read, while the manifest can lag an
+            // install — letting it win resurrected the previous
+            // version and offered the just-installed update
+            // again (Jonny, 2026-12-19).
             for app in zeus?.apps ?? [] {
                 if let scanned = result[app.bundleIdentifier] {
                     result[app.bundleIdentifier] = InstalledApp(
                         bundleIdentifier: app.bundleIdentifier,
                         name: scanned.name,
-                        version: app.version ?? scanned.version,
-                        build: app.build ?? scanned.build,
+                        version: scanned.version ?? app.version,
+                        build: scanned.build ?? app.build,
                         folder: app.folder ?? scanned.folder,
                         origin: .zContainer
                     )
@@ -239,7 +244,11 @@ final class ContainerBridge {
     /// an Applications directory of .app bundles. Bounded and fail-closed.
     /// Nil when no readable Applications folder with bundles was found
     /// (no authoritative answer).
-    nonisolated private func guestScan() -> GuestScan? {
+    /// The host Applications folder reachable from the guest
+    /// sandbox, with its .app bundles. Bounded walk up from
+    /// Documents; nil when no readable folder with bundles
+    /// exists (not running as a guest, or no apps installed).
+    nonisolated private func guestApplicationsFolder() -> (folder: URL, bundles: [URL])? {
         let fm = FileManager.default
         guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
         var candidates: [URL] = []
@@ -249,34 +258,39 @@ final class ContainerBridge {
             candidates.append(dir.appending(path: "Applications", directoryHint: .isDirectory))
             cursor = dir.deletingLastPathComponent()
         }
-
         for folder in candidates {
             guard let entries = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { continue }
             let bundles = entries.filter { $0.pathExtension == "app" }
             guard !bundles.isEmpty else { continue }
-            var apps: [InstalledApp] = []
-            for bundle in bundles.prefix(500) {
-                let plistURL = bundle.appending(path: "Info.plist", directoryHint: .notDirectory)
-                guard let data = try? Data(contentsOf: plistURL),
-                      let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                      let bid = plist["CFBundleIdentifier"] as? String else { continue }
-                let name = (plist["CFBundleDisplayName"] as? String)
-                    ?? (plist["CFBundleName"] as? String)
-                    ?? bundle.deletingPathExtension().lastPathComponent
-                apps.append(InstalledApp(
-                    bundleIdentifier: bid,
-                    name: name,
-                    version: plist["CFBundleShortVersionString"] as? String,
-                    build: plist["CFBundleVersion"] as? String,
-                    folder: bundle.lastPathComponent,
-                    origin: .liveContainer
-                ))
-            }
-            // The folder listing itself is the answer even when
-            // some bundles didn't parse: presence is physical.
-            return GuestScan(apps: apps, folderNames: Set(bundles.map(\.lastPathComponent)))
+            return (folder, bundles)
         }
         return nil
+    }
+
+    nonisolated private func guestScan() -> GuestScan? {
+        guard let (folder, bundles) = guestApplicationsFolder() else { return nil }
+        _ = folder
+        var apps: [InstalledApp] = []
+        for bundle in bundles.prefix(500) {
+            let plistURL = bundle.appending(path: "Info.plist", directoryHint: .notDirectory)
+            guard let data = try? Data(contentsOf: plistURL),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+                  let bid = plist["CFBundleIdentifier"] as? String else { continue }
+            let name = (plist["CFBundleDisplayName"] as? String)
+                ?? (plist["CFBundleName"] as? String)
+                ?? bundle.deletingPathExtension().lastPathComponent
+            apps.append(InstalledApp(
+                bundleIdentifier: bid,
+                name: name,
+                version: plist["CFBundleShortVersionString"] as? String,
+                build: plist["CFBundleVersion"] as? String,
+                folder: bundle.lastPathComponent,
+                origin: .liveContainer
+            ))
+        }
+        // The folder listing itself is the answer even when
+        // some bundles didn't parse: presence is physical.
+        return GuestScan(apps: apps, folderNames: Set(bundles.map(\.lastPathComponent)))
     }
 
     nonisolated func guestScannedApps() -> [InstalledApp]? {
@@ -637,6 +651,179 @@ final class ContainerBridge {
         return try? decoder.decode(ZeusResultPayload.self, from: data)
     }
 
+    // MARK: Open / uninstall installed apps
+
+    enum UninstallOutcome: Equatable {
+        case removed
+        /// The host took the request but no result landed inside
+        /// the poll window; the installed rescan settles it.
+        case sentToHost
+        case failed(String)
+    }
+
+    /// Opens an installed guest through the host's launch link
+    /// (`<scheme>://livecontainer-launch?bundle-name=<folder>`),
+    /// the same link Home Screen shortcuts use. The folder is
+    /// the host's relative bundle path (manifest/scan value,
+    /// ".app" suffix included).
+    func openInstalledApp(_ app: InstalledApp) async -> Bool {
+        guard let folder = app.folder, !folder.isEmpty else { return false }
+        let scheme: String
+        switch app.origin {
+        case .zContainer: scheme = ContainerKind.zContainer.scheme
+        case .liveContainer: scheme = ContainerKind.liveContainer.scheme
+        case .record: scheme = preferredContainer?.scheme ?? ContainerKind.zContainer.scheme
+        }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "livecontainer-launch"
+        components.queryItems = [URLQueryItem(name: "bundle-name", value: folder)]
+        guard let url = components.url, UIApplication.shared.canOpenURL(url) else { return false }
+        return await UIApplication.shared.open(url)
+    }
+
+    /// Uninstalls an installed guest, bundle and data.
+    /// - zContainer: a Zeus "uninstall" request. The host
+    ///   terminates any running window, deletes bundle +
+    ///   containers + keychain, and answers with a Result.
+    ///   Hosts without the kind answer failed, surfaced as an
+    ///   update prompt.
+    /// - LiveContainer (no Zeus channel): the box is the
+    ///   foreground guest, so the target cannot be running;
+    ///   delete the bundle folder and its data containers
+    ///   (LCAppInfo.plist LCContainers), mirroring the host's
+    ///   own uninstall minus keychain cleanup, which needs
+    ///   the host process.
+    func uninstallInstalledApp(_ app: InstalledApp) async -> UninstallOutcome {
+        switch app.origin {
+        case .zContainer:
+            return await uninstallViaZeus(app)
+        case .liveContainer:
+            return await Task.detached(priority: .utility) { [self] in
+                uninstallViaGuestFiles(app)
+            }.value
+        case .record:
+            if zeusGroupRoot() != nil { return await uninstallViaZeus(app) }
+            return await Task.detached(priority: .utility) { [self] in
+                uninstallViaGuestFiles(app)
+            }.value
+        }
+    }
+
+    private func uninstallViaZeus(_ app: InstalledApp) async -> UninstallOutcome {
+        guard let root = zeusGroupRoot() else {
+            return .failed("未找到 zContainer，请确认 zContainer 可打开后重试")
+        }
+        let fm = FileManager.default
+        let requestID = UUID()
+        let requestsRoot = root
+            .appending(path: "Zeus", directoryHint: .isDirectory)
+            .appending(path: "Requests", directoryHint: .isDirectory)
+        let staging = requestsRoot.appending(path: ".staging-" + requestID.uuidString, directoryHint: .isDirectory)
+        let final = requestsRoot.appending(path: requestID.uuidString, directoryHint: .isDirectory)
+        do {
+            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+            let request = ZeusRequestPayload(
+                format: 1,
+                id: requestID.uuidString,
+                kind: "uninstall",
+                createdAt: Date(),
+                payload: "",
+                bundleIdentifier: app.bundleIdentifier,
+                name: String(app.name.prefix(512)),
+                replacesFolder: app.folder,
+                size: nil,
+                sha256: nil,
+                silent: true,
+                terminateRunning: true,
+                deletingData: true
+            )
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(request).write(
+                to: staging.appending(path: "request.json", directoryHint: .notDirectory),
+                options: [.atomic]
+            )
+            try fm.moveItem(at: staging, to: final)
+        } catch {
+            try? fm.removeItem(at: staging)
+            return .failed("卸载请求发送失败，请重试")
+        }
+        if let url = URL(string: "zcontainer://zeus-request?id=\(requestID.uuidString)") {
+            _ = await UIApplication.shared.open(url)
+        }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .seconds(1))
+            guard let result = zeusResult(requestID: requestID) else { continue }
+            if result.outcome == "completed" || result.outcome == "removed" {
+                return .removed
+            }
+            if result.outcome == "failed" {
+                // Hosts without the uninstall kind reject it as
+                // unreadable; that is an upgrade prompt.
+                if let message = result.message, !message.isEmpty,
+                   !message.contains("无法读取") {
+                    return .failed(message)
+                }
+                return .failed("当前 zContainer 版本不支持盒子卸载，请更新 zContainer 后重试")
+            }
+        }
+        return .sentToHost
+    }
+
+    /// LiveContainer route: delete the bundle folder and the
+    /// data containers its LCAppInfo.plist names. Fail-closed:
+    /// the bundle's own Info.plist must confirm the bundle ID
+    /// before anything is removed, and container folder names
+    /// must be single path components (the host applies the
+    /// same check). Containers in a person-picked external
+    /// folder (bookmarkData) stay, as they do in the host.
+    nonisolated private func uninstallViaGuestFiles(_ app: InstalledApp) -> UninstallOutcome {
+        let fm = FileManager.default
+        guard let folder = app.folder,
+              folder.hasSuffix(".app"), !folder.contains("/"), folder != ".app" else {
+            return .failed("找不到该应用的安装位置，无法卸载")
+        }
+        guard let (applications, _) = guestApplicationsFolder() else {
+            return .failed("找不到该应用的安装位置，无法卸载")
+        }
+        let bundle = applications.appending(path: folder, directoryHint: .isDirectory)
+        let infoURL = bundle.appending(path: "Info.plist", directoryHint: .notDirectory)
+        guard let infoData = try? Data(contentsOf: infoURL),
+              let info = try? PropertyListSerialization.propertyList(from: infoData, format: nil) as? [String: Any],
+              info["CFBundleIdentifier"] as? String == app.bundleIdentifier else {
+            return .failed("找不到该应用的安装位置，无法卸载")
+        }
+        // Container folder names, read before the bundle goes.
+        var containerNames: [String] = []
+        let appInfoURL = bundle.appending(path: "LCAppInfo.plist", directoryHint: .notDirectory)
+        if let data = try? Data(contentsOf: appInfoURL),
+           let appInfo = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            if let containers = appInfo["LCContainers"] as? [[String: Any]] {
+                for container in containers where container["bookmarkData"] == nil {
+                    if let name = container["folderName"] as? String { containerNames.append(name) }
+                }
+            } else if let legacy = appInfo["LCDataUUID"] as? String {
+                containerNames.append(legacy)
+            }
+        }
+        do {
+            try fm.removeItem(at: bundle)
+        } catch {
+            return .failed("卸载失败：\(error.localizedDescription)")
+        }
+        let dataRoot = applications.deletingLastPathComponent()
+            .appending(path: "Data", directoryHint: .isDirectory)
+            .appending(path: "Application", directoryHint: .isDirectory)
+        for name in containerNames {
+            let isOneFolder = !name.isEmpty && name != "." && name != ".."
+                && !name.contains("/") && !name.contains("\0")
+            guard isOneFolder else { continue }
+            try? fm.removeItem(at: dataRoot.appending(path: name, directoryHint: .isDirectory))
+        }
+        return .removed
+    }
+
     private func dispatchViaLocalServer(fileURL: URL, container: ContainerKind) async -> DispatchOutcome {
         let server = LocalFileServer(fileURL: fileURL)
         localServer = server
@@ -709,6 +896,10 @@ private struct ZeusRequestPayload: Encodable {
     var relaunchAfterInstall: Bool? = nil
     var expectedVersion: String? = nil
     var expectedBuild: String? = nil
+    /// Uninstall requests (kind "uninstall"): delete the app's
+    /// data containers with the bundle. Additive; hosts that
+    /// don't know the kind reject the request as unreadable.
+    var deletingData: Bool? = nil
 }
 
 struct ZeusResultPayload: Decodable, Sendable {

@@ -1540,8 +1540,8 @@ final class SourceStore: ObservableObject {
         // unreliable by construction.
         let argv0 = ProcessInfo.processInfo.arguments.first ?? ""
         var isLiveProcess = argv0.contains(".appex/")
-        if NSUserDefaults.responds(to: Selector("isLiveProcess")),
-           let value = NSUserDefaults.perform(Selector("isLiveProcess"))?.takeUnretainedValue() as? NSNumber {
+        if UserDefaults.responds(to: Selector("isLiveProcess")),
+           let value = UserDefaults.perform(Selector("isLiveProcess"))?.takeUnretainedValue() as? NSNumber {
             isLiveProcess = value.boolValue
         }
         let hostBID = hostBundleIDFromArgv0(argv0)
@@ -1550,8 +1550,8 @@ final class SourceStore: ObservableObject {
         // Channel 1 (classic): LC's injected lcUserDefaults —
         // the host domain, read live through cfprefsd.
         if !isLiveProcess {
-            if NSUserDefaults.responds(to: Selector("lcUserDefaults")),
-               let defaults = NSUserDefaults.perform(Selector("lcUserDefaults"))?.takeUnretainedValue() as? UserDefaults {
+            if UserDefaults.responds(to: Selector("lcUserDefaults")),
+               let defaults = UserDefaults.perform(Selector("lcUserDefaults"))?.takeUnretainedValue() as? UserDefaults {
                 let raw = defaults.object(forKey: "LCAltStoreSourceURLs")
                 log.add("lcUserDefaults raw class=\(raw.map { String(describing: type(of: $0)) } ?? "nil")")
                 if let urls = raw as? [String] {

@@ -112,6 +112,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.23",
+          "buildVersion": "27",
+          "date": "2026-12-19T08:32:55Z",
+          "localizedDescription": "更新时间：2026-12-19 16:35\n\n优化\n- 图标主图做无损观感压缩（色阶精简），图标外观不变，安装包体积进一步减小",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 1874399,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.22",
           "buildVersion": "26",
           "date": "2026-12-19T08:30:09Z",
@@ -546,11 +564,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.22",
-      "versionDate": "2026-12-19T08:30:09Z",
-      "versionDescription": "更新时间：2026-12-19 16:28\n\n优化\n- 应用图标集由 54 个尺寸精简为 1024 主图（浅色/深色/染色），各尺寸由系统生成，图标外观不变，安装包体积大幅减小",
+      "version": "1.0.23",
+      "versionDate": "2026-12-19T08:32:55Z",
+      "versionDescription": "更新时间：2026-12-19 16:35\n\n优化\n- 图标主图做无损观感压缩（色阶精简），图标外观不变，安装包体积进一步减小",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 2980610,
+      "size": 1874399,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [

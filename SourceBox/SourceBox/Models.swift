@@ -1101,14 +1101,32 @@ enum JunkFilter {
         return true
     }
 
+    private static let placeholderExactNames: Set<String> = ["test", "demo", "示例", "样本", "未命名", "unknown", "null", "暂无"]
+    private static let adBlockerTokens = ["拦截", "屏蔽", "去广告", "无广告", "过滤", "净化"]
+    private static let adTokens = [
+        "推广", "加群", "进群", "联系客服", "客服微信", "微信客服", "加微信",
+        "qq群", "扫码进群", "兼职", "刷单", "日赚", "月入", "免费领取",
+        "领取红包", "博彩", "赌博", "代理加盟", "招代理", "加vx",
+        "点下载", "点击下载",
+    ]
+    private static let certSaleTokens = [
+        "p12", "个人证书", "企业证书", "证书购买", "购买证书", "出售证书",
+        "证书出售", "卖证书", "证书批发", "批发证书", "证书零售", "共享证书",
+        "独享证书", "证书定制", "定制证书", "证书卡密", "卡密证书",
+        "二次认证", "爱锋助手",
+    ]
+    private static let certContextTokens = ["认证", "证书", "爱锋", "签名", "助手", "p12"]
+
     private static func isPlaceholderName(_ name: String) -> Bool {
         let lower = name.lowercased()
         if lower.contains("测试") || lower.contains("占位") || lower.contains("placeholder") {
             return true
         }
-        let exact: Set<String> = ["test", "demo", "示例", "样本", "未命名", "unknown", "null", "暂无"]
-        if exact.contains(lower) { return true }
-        // "test" as a standalone word only, so TestFlight & friends survive.
+        if placeholderExactNames.contains(lower) { return true }
+        // "test" as a standalone word only, so TestFlight & friends
+        // survive. The substring pre-check keeps the regex off the
+        // 25k-entry rebuild path for the overwhelming majority.
+        guard lower.contains("test") else { return false }
         return lower.range(of: #"(?<![a-z])test(?![a-z])"#, options: .regularExpression) != nil
     }
 
@@ -1116,14 +1134,8 @@ enum JunkFilter {
         let haystack = app.name + " " + (app.subtitle ?? "")
         let lower = haystack.lowercased()
         // Ad blockers legitimately carry 广告 in their names.
-        let blockerContext = ["拦截", "屏蔽", "去广告", "无广告", "过滤", "净化"].contains { lower.contains($0) }
-        let tokens = [
-            "推广", "加群", "进群", "联系客服", "客服微信", "微信客服", "加微信",
-            "qq群", "扫码进群", "兼职", "刷单", "日赚", "月入", "免费领取",
-            "领取红包", "博彩", "赌博", "代理加盟", "招代理", "加vx",
-            "点下载", "点击下载",
-        ]
-        if tokens.contains(where: { lower.contains($0) }) { return true }
+        let blockerContext = adBlockerTokens.contains { lower.contains($0) }
+        if adTokens.contains(where: { lower.contains($0) }) { return true }
         if !blockerContext, lower.contains("广告") { return true }
         // Store announcement listings (【公告】点下载联系客服…): 公告
         // counts only in announcement dress — bracketed, or paired with
@@ -1150,18 +1162,12 @@ enum JunkFilter {
     private static func isCertSpam(_ app: AltApp) -> Bool {
         if hasRealIdentity(app) { return false }
         let lower = (app.name + " " + (app.subtitle ?? "")).lowercased()
-        let saleTokens = [
-            "p12", "个人证书", "企业证书", "证书购买", "购买证书", "出售证书",
-            "证书出售", "卖证书", "证书批发", "批发证书", "证书零售", "共享证书",
-            "独享证书", "证书定制", "定制证书", "证书卡密", "卡密证书",
-            "二次认证", "爱锋助手",
-        ]
-        if saleTokens.contains(where: { lower.contains($0) }) { return true }
+        if certSaleTokens.contains(where: { lower.contains($0) }) { return true }
         // 已破解 alone is a claim real cracked apps also make in other
         // words （破解版）; it reads as cert spam only next to the
         // certificate/verification vocabulary.
         if lower.contains("已破解"),
-           ["认证", "证书", "爱锋", "签名", "助手", "p12"].contains(where: { lower.contains($0) }) {
+           certContextTokens.contains(where: { lower.contains($0) }) {
             return true
         }
         return false

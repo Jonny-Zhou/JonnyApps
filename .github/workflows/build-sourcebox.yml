@@ -214,6 +214,18 @@ jobs:
           src["name"] = "Jonny's Apps"
           src["identifier"] = "com.jonny.appidmanager.source"
 
+          # AltStore refuses installs whose source omits permissions
+          # the IPA declares; declare them at app and version level
+          # on every publish (entitlements 1 / privacy 2, measured
+          # from the IPA in the 2026-12-19 all-apps fix).
+          permissions = {
+              "entitlements": ["com.apple.security.application-groups"],
+              "privacy": {
+                  "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+                  "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络",
+              },
+          }
+
           entry = {
               "version": version,
               "buildVersion": build,
@@ -222,6 +234,7 @@ jobs:
               "downloadURL": url,
               "size": size,
               "minOSVersion": "26.0",
+              "appPermissions": permissions,
           }
 
           apps = src.get("apps", [])
@@ -245,6 +258,7 @@ jobs:
           src["apps"] = apps
           app["name"] = "SourceBox"
           app["subtitle"] = "容器软件源管理"
+          app["appPermissions"] = permissions
 
           versions = app.get("versions", [])
           if versions and versions[0].get("version") == version and versions[0].get("buildVersion") == build:

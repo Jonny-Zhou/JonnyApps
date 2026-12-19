@@ -305,6 +305,10 @@ final class SourceStore: ObservableObject {
     @Published private(set) var catalogGeneration = 0
     /// True while an off-main rebuild is in flight (subtle progress only).
     @Published private(set) var catalogUpdating = false
+    /// Set when a payload-driven rebuild first publishes. The
+    /// persisted snapshot must never overwrite it: snapshot decode
+    /// and payload parsing race at launch, and the loser stands down.
+    private var hasPublishedRebuild = false
 
     struct SourceEntryPair: Sendable, Codable {
         var defaultOrder: [CatalogApp]
@@ -340,13 +344,20 @@ final class SourceStore: ObservableObject {
     /// entry twice more; at 25k entries the snapshot reached
     /// hundreds of MB and its encode/decode churn starved the UI).
     /// Pairs recompute in the first merge-only rebuild after load.
+    /// v2 (1.0.18): entries are trimmed to first-paint fields and
+    /// builtCache is dropped — v1 stored every entry twice (full
+    /// app graph + alternates + builtCache), and single-threaded
+    /// JSON decode of that graph was the 5-8s cold-start blank.
+    /// The first rebuild re-judges sources in parallel off-main
+    /// after first paint, so builtCache buys nothing at launch.
     private struct PersistedCatalog: Codable {
         var version: Int
         var catalog: [CatalogApp]
         var sourcePairs: [UUID: SourceEntryPair]?
         var filteredCounts: [UUID: Int]
         var unlockStats: [UUID: UnlockStats]
-        var builtCache: [UUID: BuiltSource]
+        /// v1 only; v2 writes nil.
+        var builtCache: [UUID: BuiltSource]?
     }
 
     private var catalogSnapshotURL: URL {
@@ -642,6 +653,7 @@ final class SourceStore: ObservableObject {
                 scheduleRebuildIfNeeded()
                 return
             }
+            hasPublishedRebuild = true
             cachedCatalog = result.catalog
             cachedCatalogNewest = result.catalogNewest
             cachedUpdates = result.updates
@@ -682,16 +694,47 @@ final class SourceStore: ObservableObject {
         "\(record.lastFetchedAt?.timeIntervalSince1970 ?? 0)|\(source.apps.count)|\(showFiltered)|\(source.name)|\(source.apps.first?.name ?? "")|\(source.apps.last?.name ?? "")"
     }
 
+    /// Trims an entry to what first paint needs (row text, capsule
+    /// state, search, update classification): latest version only,
+    /// no long descriptions or screenshots. The full entry swaps
+    /// in with the first rebuild; a detail page opened in the
+    /// first seconds shows the trimmed version list until then.
+    private nonisolated static func firstPaintEntry(_ entry: CatalogApp) -> CatalogApp {
+        var copy = entry
+        copy.app = firstPaintApp(entry.app)
+        copy.alternates = entry.alternates.map { alt in
+            var trimmed = alt
+            trimmed.app = firstPaintApp(alt.app)
+            trimmed.alternates = []
+            return trimmed
+        }
+        return copy
+    }
+
+    private nonisolated static func firstPaintApp(_ app: AltApp) -> AltApp {
+        var copy = app
+        copy.localizedDescription = nil
+        copy.screenshotURLs = []
+        if let latest = app.latest {
+            var trimmed = latest
+            trimmed.localizedDescription = nil
+            copy.versions = [trimmed]
+        } else {
+            copy.versions = []
+        }
+        return copy
+    }
+
     /// Persists the merged catalog off-main so the next launch
     /// renders 软件 from disk in well under a second.
     private func persistCatalogSnapshot() {
         let snapshot = PersistedCatalog(
-            version: 1,
-            catalog: cachedCatalog,
+            version: 2,
+            catalog: cachedCatalog.map(Self.firstPaintEntry),
             sourcePairs: nil,
             filteredCounts: cachedFilteredCounts,
             unlockStats: cachedUnlockStats,
-            builtCache: builtCache
+            builtCache: nil
         )
         let url = catalogSnapshotURL
         Task.detached(priority: .background) {
@@ -714,7 +757,7 @@ final class SourceStore: ObservableObject {
         let loaded = await Task.detached(priority: .userInitiated) { () -> (PersistedCatalog, [CatalogApp], (updates: [CatalogApp], upToDate: [CatalogApp], ignored: [CatalogApp]))? in
             guard let data = try? Data(contentsOf: url),
                   let persisted = try? JSONDecoder().decode(PersistedCatalog.self, from: data),
-                  persisted.version == 1, !persisted.catalog.isEmpty else { return nil }
+                  persisted.version == 1 || persisted.version == 2, !persisted.catalog.isEmpty else { return nil }
             let newest = CatalogSort.newest.sorted(persisted.catalog)
             let classified = Self.classifyUpdates(
                 catalog: persisted.catalog, installed: installedSnapshot,
@@ -723,12 +766,15 @@ final class SourceStore: ObservableObject {
             return (persisted, newest, classified)
         }.value
         guard let (loaded, newest, classified) = loaded else { return }
+        // Payload parsing races this decode; if a rebuild already
+        // published full data, the snapshot has nothing to add.
+        guard !hasPublishedRebuild else { return }
         cachedCatalog = loaded.catalog
         cachedCatalogNewest = newest
         cachedSourceEntries = loaded.sourcePairs ?? [:]
         cachedFilteredCounts = loaded.filteredCounts
         cachedUnlockStats = loaded.unlockStats
-        builtCache = loaded.builtCache
+        builtCache = loaded.builtCache ?? [:]
         cachedUpdates = classified.updates
         cachedUpToDate = classified.upToDate
         cachedIgnored = classified.ignored
@@ -1313,8 +1359,11 @@ final class SourceStore: ObservableObject {
         // Pull-to-refresh is the user's signal that installed
         // state may have changed (e.g. an uninstall on the host
         // desktop): rescan installed apps immediately, before
-        // the network refresh, and again when it lands.
-        refreshInstalled(force: true)
+        // the network refresh, and again when it lands. The
+        // launch-time call (force: false) skips both forced
+        // scans — init and the foreground handler already scan,
+        // and forced rescans only competed with first paint.
+        if force { refreshInstalled(force: true) }
         let targets = records.filter { $0.enabled && !$0.isLocalFile }
         await withTaskGroup(of: Void.self) { group in
             var iterator = targets.makeIterator()
@@ -1330,7 +1379,7 @@ final class SourceStore: ObservableObject {
                 enqueueNext()
             }
         }
-        refreshInstalled(force: true)
+        if force { refreshInstalled(force: true) }
     }
 
     /// UDID that applies to a source: per-source override, else global.
@@ -1961,42 +2010,60 @@ final class SourceStore: ObservableObject {
     }
 
     private func loadCachedPayloads() async {
-        // Instant first content: the persisted merged catalog renders
-        // while payloads parse below.
-        await loadPersistedCatalog()
+        // Snapshot decode and payload parsing run concurrently:
+        // whichever lands first paints, and the rebuild after
+        // payloads swaps in full data. Loading them sequentially
+        // made first paint wait for the slower of the two, and
+        // parsing sources one-by-one serialized the big store
+        // payloads behind each other.
+        async let snapshotLoad: Void = loadPersistedCatalog()
         let snapshot = records
         let root = cacheRoot
-        let parsed: [(UUID, AltSource)] = await Task.detached(priority: .userInitiated) {
-            var out: [(UUID, AltSource)] = []
+        let parsed: [(UUID, AltSource)] = await withTaskGroup(of: (UUID, AltSource)?.self) { group in
             for record in snapshot {
-                let main = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
-                let backup = root.appending(path: record.id.uuidString + ".json.bak", directoryHint: .notDirectory)
-                var source: AltSource?
-                if let data = try? Data(contentsOf: main) {
-                    source = try? SourceParser.parse(data, fallbackName: record.url?.host)
+                group.addTask {
+                    let main = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
+                    let backup = root.appending(path: record.id.uuidString + ".json.bak", directoryHint: .notDirectory)
+                    var source: AltSource?
+                    if let data = try? Data(contentsOf: main) {
+                        source = try? SourceParser.parse(data, fallbackName: record.url?.host)
+                    }
+                    if source == nil, let data = try? Data(contentsOf: backup),
+                       let recovered = try? SourceParser.parse(data, fallbackName: record.url?.host) {
+                        // Main cache damaged (e.g. crash mid-write in an older
+                        // build): restore the last-good copy.
+                        source = recovered
+                        try? data.write(to: main, options: [.atomic])
+                    }
+                    return source.map { (record.id, $0) }
                 }
-                if source == nil, let data = try? Data(contentsOf: backup),
-                   let recovered = try? SourceParser.parse(data, fallbackName: record.url?.host) {
-                    // Main cache damaged (e.g. crash mid-write in an older
-                    // build): restore the last-good copy.
-                    source = recovered
-                    try? data.write(to: main, options: [.atomic])
-                }
-                if let source { out.append((record.id, source)) }
+            }
+            var out: [(UUID, AltSource)] = []
+            for await item in group {
+                if let item { out.append(item) }
             }
             return out
-        }.value
+        }
+        // One batched publish: per-source assignments used to fire
+        // a view-update burst across all four alive pages.
+        var mergedPayloads = payloads
+        var mergedMetadata = metadata
         var repairedMetadata = false
-        for (id, source) in parsed where payloads[id] == nil {
-            payloads[id] = source
+        for (id, source) in parsed where mergedPayloads[id] == nil {
+            mergedPayloads[id] = source
             // Migration/repair: rebuild display metadata from cached
             // payloads when it is missing or stale.
-            if metadata[id] == nil || metadata[id]?.appCount != source.apps.count {
-                metadata[id] = SourceMetadata(source: source)
+            if mergedMetadata[id] == nil || mergedMetadata[id]?.appCount != source.apps.count {
+                mergedMetadata[id] = SourceMetadata(source: source)
                 repairedMetadata = true
             }
         }
-        if repairedMetadata { saveMetadata() }
+        payloads = mergedPayloads
+        if repairedMetadata {
+            metadata = mergedMetadata
+            saveMetadata()
+        }
+        await snapshotLoad
         cacheLoaded = true
     }
 

@@ -40,7 +40,11 @@ struct AppsView: View {
         guard !Task.isCancelled else { return }
         filtered = result
         filtering = false
-        IconCache.shared.prefetch(result.prefix(240).compactMap { $0.app.iconURL })
+        // First paint warms only the first screenful; the reveal
+        // sentinel keeps warming 240-icon chunks while scrolling.
+        // Prefetching 240 at cold start competed with snapshot
+        // decode and payload parsing for disk and CPU.
+        IconCache.shared.prefetch(result.prefix(48).compactMap { $0.app.iconURL })
     }
 
     var body: some View {
@@ -72,7 +76,7 @@ struct AppsView: View {
                     searchField
                     filterChips
                     if filtered.isEmpty {
-                        EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: store.catalogUpdating ? "正在整理软件目录…" : (searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试"))
+                        EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: (store.catalogUpdating || !store.cacheLoaded) ? "正在整理软件目录…" : (searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试"))
                     } else if layout == .banner {
                         LazyVStack(spacing: 10) {
                             ForEach(filtered.prefix(revealLimit)) { entry in

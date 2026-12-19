@@ -852,7 +852,7 @@
       "versionDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
       "size": 3026027,
-      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/mimic-icon.png",
+      "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/mimic-icon-v2.png",
       "appPermissions": {
         "entitlements": [
           "com.apple.security.application-groups",

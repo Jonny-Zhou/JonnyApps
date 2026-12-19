@@ -918,19 +918,73 @@
       "bundleIdentifier": "app.reiko.zcontainer",
       "developerName": "Jonny",
       "subtitle": "桌面式容器应用",
-      "version": "2.0.0.20",
-      "versionDate": "2026-12-19T06:48:22Z",
-      "versionDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
+      "version": "2.0.0.21",
+      "versionDate": "2026-12-19T07:54:03Z",
+      "versionDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
       "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-      "localizedDescription": "更新时间：2026-12-19 14:48\n\n修复：\n- 内置 JIT 在窗口客体里被系统拦截：模块签名改为按宿主团队校验，内置 JIT 与汉化模块都会被正确签名后加载\n- 窗口模式 SideStore 汉化不完整：汉化模块改在正确时机加载\n- APK 与 Husk 条目同步：重复条目自动合并；删除 APK 时同步移除 Husk 条目（自己添加的分包或扩展文件会保留并提示）；在 Husk 里删除的应用，桌面图标同步移除\n- 模块列表不再显示模块声明文件行\n\n优化：\n- 内置 JIT 稳定性：启动时预热（提前下载并挂载 DDI、验证配对），连接未就绪时自动重试，配对端口自动发现；Husk 自动使用内置 JIT 方式，不再跳 StikDebug；Husk 使用其自带 JIT 脚本\n- 未安装 Husk 时点击 APK 会提示一键下载并安装 Husk（官方发布），安装完成后自动打开",
+      "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/zcontainer/Resources/Assets.xcassets/ZCAppIcon.appiconset/AppIcon1024.png",
       "tintColor": "#CE55A2",
       "category": "utilities",
-      "size": 13391145,
+      "size": 13402116,
       "screenshotURLs": [
         "https://raw.githubusercontent.com/Jonny-Zhou/zContainer/main/screenshots/1.png"
       ],
       "versions": [
+        {
+          "version": "2.0.0.21",
+          "date": "2026-12-19T07:54:03Z",
+          "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+          "size": 13402116,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.developer.healthkit",
+              "com.apple.developer.healthkit.access",
+              "com.apple.developer.healthkit.background-delivery",
+              "com.apple.developer.kernel.increased-memory-limit",
+              "com.apple.security.application-groups",
+              "get-task-allow",
+              "keychain-access-groups"
+            ],
+            "privacy": {
+              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
+              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
+              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+            }
+          }
+        },
         {
           "version": "2.0.0.20",
           "date": "2026-12-19T06:48:22Z",
@@ -1038,66 +1092,20 @@
               "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
             }
           }
-        },
-        {
-          "version": "2.0.0.18",
-          "date": "2026-12-18T22:29:31Z",
-          "localizedDescription": "更新时间：2026-12-19 06:29\n\n新增：\n- 桌面内置快捷方式：AltStore、Muse、微信（官方图标，浅色深色自动切换），点按打开对应应用，可长按卸载\n- 首次安装与重置桌面布局按名称排序：独立版 Dock 为设置、AltStore、Muse、微信；二合一 Dock 为设置、SideStore、AltStore、微信\n\n优化：\n- 壁纸页「导入 Tendies 文件」改为胶囊按钮，Tendies 互动壁纸的编辑字放大\n- SideStore 图标长按不再弹出自定义菜单\n\n修复：\n- 窗口模式下 SideStore 汉化模块不加载：模块改为在窗口启动时按经典路径预加载",
-          "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-          "size": 11542705,
-          "minOSVersion": "17.0",
-          "appPermissions": {
-            "entitlements": [
-              "com.apple.developer.healthkit",
-              "com.apple.developer.healthkit.access",
-              "com.apple.developer.healthkit.background-delivery",
-              "com.apple.developer.kernel.increased-memory-limit",
-              "com.apple.security.application-groups",
-              "get-task-allow",
-              "keychain-access-groups"
-            ],
-            "privacy": {
-              "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-              "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
-              "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
-              "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
-              "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSCameraUsageDescription": "The guest app is requesting for this permission.",
-              "NSContactsUsageDescription": "The guest app is requesting for this permission.",
-              "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
-              "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
-              "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
-              "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
-              "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocalNetworkUsageDescription": "客体应用正在请求本地网络权限，用于发现配对与设备服务。",
-              "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocationTemporaryUsageDescriptionDictionary": "The guest app is requesting for this permission.",
-              "NSLocationUsageDescription": "The guest app is requesting for this permission.",
-              "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
-              "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
-              "NSMotionUsageDescription": "The guest app is requesting for this permission.",
-              "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
-              "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
-              "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
-              "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
-              "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
-              "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
-              "NSSiriUsageDescription": "The guest app is requesting for this permission.",
-              "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-              "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
-            }
-          }
         }
       ],
       "releaseChannels": [
         {
           "track": "stable",
           "releases": [
+            {
+              "version": "2.0.0.21",
+              "date": "2026-12-19T07:54:03Z",
+              "localizedDescription": "更新时间：2026-12-19 15:54\n\n修复：\n- 内置 JIT 仍被系统拦截：JIT 载荷与汉化模块改为随包内 Frameworks 发布，安装时即按宿主团队签名，窗口客体可直接加载；使用点还会同步补签\n- 窗口模式 SideStore 汉化不完整：窗口客体此前未正确载入模块加载器，现已修复，汉化模块在窗口与经典两种模式下均可完整加载\n- 在 Husk 里删除应用后桌面图标不消失：同步改为按包名对账，每次回到桌面都会检查，旧条目也会正确移除\n- 发热：降低桌面壁纸覆盖检测与桌面快照的频率，内置 JIT 预热改为十分钟内不重复\n\n更新：\n- 设置→App 列表里，Android 应用名称右侧新增绿色「Android」标签",
+              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
+              "size": 13402116,
+              "minOSVersion": "17.0"
+            },
             {
               "version": "2.0.0.20",
               "date": "2026-12-19T06:48:22Z",
@@ -1112,14 +1120,6 @@
               "localizedDescription": "更新时间：2026-12-19 06:46\n\n新增：\n- 内置 JIT（试验）：设置→高级→JIT 选「内置 JIT」后，点 APK 图标直接给 Husk 开 JIT 运行，不再跳 StikDebug；经典与窗口客体同样支持\n- 内置 JIT 由可移除模块 ZCJIT 提供（StikJIT 2.0.1）：模块管理可开关/删除，删后不复活，JIT 设置页可恢复；首次使用下载约 17MB DDI 并缓存，可清除\n- JIT 设置页新增内置 JIT 状态（模块/DDI/配对）、恢复模块、配对文件导入与强制脚本开关\n\n优化：\n- APK 打开走内置 JIT 时自动以 JIT 启动 Husk，免手动开「以 JIT 启动」\n\n说明：\n- 内置 JIT 需要 iOS 17.4+、开发者模式、LocalDevVPN 回环与配对文件（优先复用 SideStore 配对）；失败会明示原因，可随时切回 StikDebug\n- 签名链未动，SideStore 续签不受影响",
               "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
               "size": 13374836,
-              "minOSVersion": "17.0"
-            },
-            {
-              "version": "2.0.0.18",
-              "date": "2026-12-18T22:29:31Z",
-              "localizedDescription": "更新时间：2026-12-19 06:29\n\n新增：\n- 桌面内置快捷方式：AltStore、Muse、微信（官方图标，浅色深色自动切换），点按打开对应应用，可长按卸载\n- 首次安装与重置桌面布局按名称排序：独立版 Dock 为设置、AltStore、Muse、微信；二合一 Dock 为设置、SideStore、AltStore、微信\n\n优化：\n- 壁纸页「导入 Tendies 文件」改为胶囊按钮，Tendies 互动壁纸的编辑字放大\n- SideStore 图标长按不再弹出自定义菜单\n\n修复：\n- 窗口模式下 SideStore 汉化模块不加载：模块改为在窗口启动时按经典路径预加载",
-              "downloadURL": "https://github.com/Jonny-Zhou/zContainer/releases/download/zc/zContainer.ipa",
-              "size": 11542705,
               "minOSVersion": "17.0"
             }
           ]

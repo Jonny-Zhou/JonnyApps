@@ -230,6 +230,33 @@ enum StateFiles {
     }
 }
 
+/// Cold-start timing trail: proves where first paint waits (or no
+/// longer waits). Lines land in Application Support/SourceBoxState/
+/// coldstart.log (overwritten per launch) and the unified log.
+enum ColdStartLog {
+    private static let start = Date()
+    private static var lines: [String] = []
+    private static let lock = NSLock()
+
+    static func mark(_ message: String) {
+        let ms = Int(Date().timeIntervalSince(start) * 1000)
+        let line = "t+\(ms)ms \(message)"
+        lock.lock()
+        lines.append(line)
+        lock.unlock()
+        NSLog("[SourceBoxColdStart] %@", line)
+    }
+
+    static func flush() {
+        lock.lock()
+        let snapshot = lines
+        lock.unlock()
+        try? snapshot.joined(separator: "\n").write(
+            to: StateFiles.file("coldstart.log"), atomically: true, encoding: .utf8
+        )
+    }
+}
+
 /// Owns source records, fetched source payloads (disk cache with TTL),
 /// installed-app state, and dispatch records.
 @MainActor
@@ -240,7 +267,9 @@ final class SourceStore: ObservableObject {
     /// enable, reorder, edit) call markCatalogDirty() explicitly; payload
     /// changes dirty via payloads.didSet.
     @Published private(set) var records: [SourceRecord] = []
-    @Published private(set) var payloads: [UUID: AltSource] = [:] { didSet { catalogDirty = true } }
+    @Published private(set) var payloads: [UUID: AltSource] = [:] {
+        didSet { catalogDirty = true; scheduleRebuildIfNeeded() }
+    }
     @Published private(set) var refreshing: Set<UUID> = []
     /// Download progress (0...1) per refreshing source; nil when unknown.
     @Published private(set) var refreshProgress: [UUID: Double] = [:]
@@ -267,8 +296,20 @@ final class SourceStore: ObservableObject {
     /// True once the initial disk-cache load has landed; detail pages
     /// show a loading state (not "no data") until then.
     @Published private(set) var cacheLoaded = false
+    /// True once 软件 has painted real catalog data this launch
+    /// (snapshot or first incremental rebuild). While cache exists
+    /// on disk the page shows a loading indicator — never the
+    /// "没有软件" empty state — until this flips.
+    @Published private(set) var firstPaintReady = false
+    /// True while the initial disk-cache load is still running.
+    @Published private(set) var initialLoadInFlight = true
+    /// Whether any catalog cache existed on disk at launch
+    /// (snapshot or per-source payloads).
+    private(set) var hasCacheOnDisk = false
+    /// The software page is still waiting for its first paint.
+    var awaitingFirstPaint: Bool { !firstPaintReady && initialLoadInFlight }
     @Published private(set) var installed: [String: InstalledApp] = [:] {
-        didSet { if installed != oldValue { catalogDirty = true } }
+        didSet { if installed != oldValue { catalogDirty = true; scheduleRebuildIfNeeded() } }
     }
     @Published var globalError: String?
     /// Device UDID used for UDID self-sign stores (persisted).
@@ -305,10 +346,18 @@ final class SourceStore: ObservableObject {
     @Published private(set) var catalogGeneration = 0
     /// True while an off-main rebuild is in flight (subtle progress only).
     @Published private(set) var catalogUpdating = false
-    /// Set when a payload-driven rebuild first publishes. The
-    /// persisted snapshot must never overwrite it: snapshot decode
-    /// and payload parsing race at launch, and the loser stands down.
-    private var hasPublishedRebuild = false
+    /// The persisted snapshot painted the complete stale catalog.
+    /// While the initial load runs, provisional rebuilds absorb
+    /// their per-source caches but must not shrink the painted
+    /// catalog to the subset of sources parsed so far.
+    private var snapshotPainted = false
+    /// All per-source cache attempts finished; rebuilds publish
+    /// normally and may persist the snapshot again.
+    private var initialLoadComplete = false
+    /// Snapshot load runs beside the payload load; kept so its
+    /// lifetime is explicit (it stands down on its own when the
+    /// payload path finishes first).
+    private var snapshotLoadTask: Task<Void, Never>?
 
     struct SourceEntryPair: Sendable, Codable {
         var defaultOrder: [CatalogApp]
@@ -365,8 +414,12 @@ final class SourceStore: ObservableObject {
     }
 
     /// Update-ignore state: whole apps (by group key) and single versions.
-    @Published private(set) var ignoredAppKeys: Set<String> = [] { didSet { catalogDirty = true } }
-    @Published private(set) var skippedVersions: [String: String] = [:] { didSet { catalogDirty = true } }
+    @Published private(set) var ignoredAppKeys: Set<String> = [] {
+        didSet { catalogDirty = true; scheduleRebuildIfNeeded() }
+    }
+    @Published private(set) var skippedVersions: [String: String] = [:] {
+        didSet { catalogDirty = true; scheduleRebuildIfNeeded() }
+    }
     private let ignoredAppsKey = "sourcebox.ignoredApps.v1"
     private let skippedVersionsKey = "sourcebox.skippedVersions.v1"
 
@@ -442,6 +495,7 @@ final class SourceStore: ObservableObject {
     }
 
     init() {
+        ColdStartLog.mark("store init")
         deviceUDID = UserDefaults.standard.string(forKey: udidKey) ?? ""
         showFilteredEntries = UserDefaults.standard.bool(forKey: showFilteredKey)
         ignoredAppKeys = Set(UserDefaults.standard.stringArray(forKey: ignoredAppsKey) ?? [])
@@ -630,6 +684,16 @@ final class SourceStore: ObservableObject {
             rebuildScheduled = false
             return
         }
+        // During the initial load with nothing landed yet, a
+        // rebuild would publish an empty catalog — and in 1.0.18
+        // that empty publish tripped the snapshot stand-down
+        // guard, discarding the snapshot paint and leaving first
+        // paint to wait for the slowest payload. Wait for the
+        // first payload or the snapshot instead.
+        if !initialLoadComplete && payloads.isEmpty && !snapshotPainted {
+            rebuildScheduled = false
+            return
+        }
         catalogDirty = false
         catalogUpdating = true
         rebuildGeneration += 1
@@ -653,7 +717,26 @@ final class SourceStore: ObservableObject {
                 scheduleRebuildIfNeeded()
                 return
             }
-            hasPublishedRebuild = true
+            if result.catalog.isEmpty && payloads.isEmpty && !cachedCatalog.isEmpty {
+                // No payload data at all (e.g. snapshot-only edge):
+                // the painted stale catalog is the only data there
+                // is; an empty rebuild must not blank it. The
+                // first refresh landing dirties and rebuilds.
+                ColdStartLog.mark("empty rebuild with no payloads; keeping painted catalog count=\(cachedCatalog.count)")
+                return
+            }
+            if !initialLoadComplete && snapshotPainted {
+                // The snapshot's complete stale catalog stays on
+                // screen. Absorb the per-source caches so the
+                // post-load rebuild is merge-only, but never
+                // shrink the painted list to the sources parsed
+                // so far.
+                builtCache = result.builtCache
+                pairCache = result.pairCache
+                ColdStartLog.mark("provisional rebuild absorbed (snapshot on screen) sources=\(result.builtCache.count)")
+                if catalogDirty { scheduleRebuildIfNeeded() }
+                return
+            }
             cachedCatalog = result.catalog
             cachedCatalogNewest = result.catalogNewest
             cachedUpdates = result.updates
@@ -665,11 +748,19 @@ final class SourceStore: ObservableObject {
             builtCache = result.builtCache
             pairCache = result.pairCache
             catalogGeneration += 1
-            // Persist only the settled state: encoding the snapshot
+            ColdStartLog.mark("rebuild published count=\(result.catalog.count) gen=\(catalogGeneration)")
+            if !firstPaintReady && (!result.catalog.isEmpty || initialLoadComplete) {
+                firstPaintReady = true
+                ColdStartLog.mark("first paint via rebuild count=\(result.catalog.count)")
+                ColdStartLog.flush()
+            }
+            // Persist only the settled post-load state: encoding
             // after every rebuild in a refresh burst kept a core
-            // busy writing hundreds of MB for intermediate states
-            // nobody would ever launch from.
-            if !catalogDirty { persistCatalogSnapshot() }
+            // busy writing intermediate states nobody launches
+            // from, and a provisional partial catalog must never
+            // overwrite the complete snapshot the next launch
+            // paints from.
+            if initialLoadComplete && !catalogDirty { persistCatalogSnapshot() }
             IconBadgeSync.sync(count: badgeUpdateCount)
             if catalogDirty { scheduleRebuildIfNeeded() }
         }
@@ -743,18 +834,65 @@ final class SourceStore: ObservableObject {
         }
     }
 
-    /// Loads the persisted catalog (called first in the cache-load
-    /// task, before payload parsing): the list renders immediately,
-    /// then the incremental rebuild swaps in fresh data.
-    private func loadPersistedCatalog() async {
+    /// Cheap snapshot header probe: reads only the first bytes to
+    /// learn the schema version and file size, so a legacy v1
+    /// snapshot (hundreds of MB at 25k entries) is never decoded
+    /// on the first-paint path when per-source caches can paint
+    /// sooner. JSONEncoder writes struct keys in declaration
+    /// order, so "version" sits in the first bytes; an unreadable
+    /// header falls back to a size heuristic.
+    private nonisolated static func probeSnapshot(url: URL) -> (version: Int, size: Int)? {
+        let fm = FileManager.default
+        guard let attrs = try? fm.attributesOfItem(atPath: url.path),
+              let size = (attrs[.size] as? NSNumber)?.intValue, size > 0 else { return nil }
+        var version: Int?
+        if let handle = try? FileHandle(forReadingFrom: url) {
+            let head = (try? handle.read(upToCount: 512)) ?? Data()
+            try? handle.close()
+            let text = String(decoding: head, as: UTF8.self)
+            if let range = text.range(of: #""version"\s*:\s*(\d+)"#, options: .regularExpression) {
+                let matched = text[range]
+                if let digits = matched.split(separator: ":").last,
+                   let parsed = Int(digits.trimmingCharacters(in: .whitespaces)) {
+                    version = parsed
+                }
+            }
+        }
+        return (version ?? (size > 40_000_000 ? 1 : 2), size)
+    }
+
+    /// Loads the persisted catalog beside the per-source payload
+    /// load. A v2 snapshot paints the complete stale catalog as
+    /// soon as it decodes; a legacy v1 snapshot is skipped
+    /// entirely when per-source caches exist (its decode was the
+    /// multi-second first-paint block, and the first settled
+    /// rebuild overwrites it with v2). Incremental payload
+    /// publishes paint progressively either way, and the final
+    /// post-load rebuild settles the truth.
+    private func loadPersistedCatalog(perSourceCacheExists: Bool) async {
         let url = catalogSnapshotURL
         let installedSnapshot = installed
         let ignoredSnapshot = ignoredAppKeys
         let skippedSnapshot = skippedVersions
+        let probe = await Task.detached(priority: .userInitiated) {
+            Self.probeSnapshot(url: url)
+        }.value
+        guard let probe else {
+            ColdStartLog.mark("snapshot absent")
+            return
+        }
+        ColdStartLog.mark("snapshot probe version=\(probe.version) bytes=\(probe.size)")
+        if probe.version == 1 && perSourceCacheExists {
+            ColdStartLog.mark("snapshot v1 skipped (per-source caches paint first)")
+            return
+        }
         // Decode, newest sort, and update classification all run
         // off-main: at 25k entries the sort+classify alone used
         // to block the first frame for hundreds of milliseconds.
-        let loaded = await Task.detached(priority: .userInitiated) { () -> (PersistedCatalog, [CatalogApp], (updates: [CatalogApp], upToDate: [CatalogApp], ignored: [CatalogApp]))? in
+        // A v1 decode (only reached with no per-source caches)
+        // runs at utility priority so it never starves payloads.
+        let decodeStart = Date()
+        let loaded = await Task.detached(priority: probe.version == 1 ? .utility : .userInitiated) { () -> (PersistedCatalog, [CatalogApp], (updates: [CatalogApp], upToDate: [CatalogApp], ignored: [CatalogApp]))? in
             guard let data = try? Data(contentsOf: url),
                   let persisted = try? JSONDecoder().decode(PersistedCatalog.self, from: data),
                   persisted.version == 1 || persisted.version == 2, !persisted.catalog.isEmpty else { return nil }
@@ -765,10 +903,26 @@ final class SourceStore: ObservableObject {
             )
             return (persisted, newest, classified)
         }.value
-        guard let (loaded, newest, classified) = loaded else { return }
-        // Payload parsing races this decode; if a rebuild already
-        // published full data, the snapshot has nothing to add.
-        guard !hasPublishedRebuild else { return }
+        let decodeMs = Int(Date().timeIntervalSince(decodeStart) * 1000)
+        guard let (loaded, newest, classified) = loaded else {
+            ColdStartLog.mark("snapshot decode empty/failed ms=\(decodeMs)")
+            return
+        }
+        // The payload path finished first AND painted: its
+        // rebuild publishes fresher full data, so the snapshot
+        // stands down. If nothing painted yet (snapshot is the
+        // only usable cache), paint it even after load completes.
+        guard !initialLoadComplete || !firstPaintReady else {
+            ColdStartLog.mark("snapshot decoded ms=\(decodeMs) but load complete and painted; standing down")
+            return
+        }
+        // A provisional incremental paint with more entries than
+        // the snapshot (stale-small snapshot) also wins.
+        guard loaded.catalog.count >= cachedCatalog.count else {
+            ColdStartLog.mark("snapshot decoded ms=\(decodeMs) count=\(loaded.catalog.count) < painted=\(cachedCatalog.count); standing down")
+            return
+        }
+        snapshotPainted = true
         cachedCatalog = loaded.catalog
         cachedCatalogNewest = newest
         cachedSourceEntries = loaded.sourcePairs ?? [:]
@@ -779,7 +933,15 @@ final class SourceStore: ObservableObject {
         cachedUpToDate = classified.upToDate
         cachedIgnored = classified.ignored
         catalogGeneration += 1
+        if !firstPaintReady {
+            firstPaintReady = true
+            ColdStartLog.mark("first paint via snapshot count=\(loaded.catalog.count) decodeMs=\(decodeMs)")
+            ColdStartLog.flush()
+        } else {
+            ColdStartLog.mark("snapshot paint count=\(loaded.catalog.count) decodeMs=\(decodeMs)")
+        }
         catalogDirty = true
+        scheduleRebuildIfNeeded()
     }
 
     private nonisolated static func classifyUpdates(
@@ -1586,6 +1748,7 @@ final class SourceStore: ObservableObject {
                 try SourceParser.parse(data, fallbackName: fallback)
             }.value
             payloads[id] = source
+            ColdStartLog.mark("refresh landed \(source.name) apps=\(source.apps.count)")
             updateMetadata(for: id, source: source)
             // Cache persistence (copy + atomic write of a payload
             // that can be tens of MB) runs off-main; the in-memory
@@ -2010,18 +2173,34 @@ final class SourceStore: ObservableObject {
     }
 
     private func loadCachedPayloads() async {
-        // Snapshot decode and payload parsing run concurrently:
-        // whichever lands first paints, and the rebuild after
-        // payloads swaps in full data. Loading them sequentially
-        // made first paint wait for the slower of the two, and
-        // parsing sources one-by-one serialized the big store
-        // payloads behind each other.
-        async let snapshotLoad: Void = loadPersistedCatalog()
+        // Stale-while-revalidate cold start: paint from per-source
+        // caches the moment each one parses, then let refreshes
+        // update the page source by source. The 1.0.18 batched
+        // publish made first paint wait for the slowest payload
+        // (and, via an empty-rebuild race, could discard the
+        // snapshot paint entirely).
+        ColdStartLog.mark("cache load start")
         let snapshot = records
         let root = cacheRoot
-        let parsed: [(UUID, AltSource)] = await withTaskGroup(of: (UUID, AltSource)?.self) { group in
-            for record in snapshot {
+        let fm = FileManager.default
+        var cacheExists: [UUID: Bool] = [:]
+        for record in snapshot {
+            let main = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
+            let backup = root.appending(path: record.id.uuidString + ".json.bak", directoryHint: .notDirectory)
+            cacheExists[record.id] = fm.fileExists(atPath: main.path) || fm.fileExists(atPath: backup.path)
+        }
+        let perSourceCacheExists = cacheExists.values.contains(true)
+        let snapshotExists = fm.fileExists(atPath: catalogSnapshotURL.path)
+        hasCacheOnDisk = perSourceCacheExists || snapshotExists
+        ColdStartLog.mark("cache inventory perSource=\(perSourceCacheExists) snapshot=\(snapshotExists) sources=\(snapshot.count)")
+        // Snapshot load runs beside the payload load and is not
+        // awaited here: its paint/stand-down guards handle either
+        // finish order, and cacheLoaded must not wait on it.
+        snapshotLoadTask = Task { await loadPersistedCatalog(perSourceCacheExists: perSourceCacheExists) }
+        await withTaskGroup(of: (UUID, AltSource, Int)?.self) { group in
+            for record in snapshot where cacheExists[record.id] == true {
                 group.addTask {
+                    let parseStart = Date()
                     let main = root.appending(path: record.id.uuidString + ".json", directoryHint: .notDirectory)
                     let backup = root.appending(path: record.id.uuidString + ".json.bak", directoryHint: .notDirectory)
                     var source: AltSource?
@@ -2035,36 +2214,41 @@ final class SourceStore: ObservableObject {
                         source = recovered
                         try? data.write(to: main, options: [.atomic])
                     }
-                    return source.map { (record.id, $0) }
+                    let parseMs = Int(Date().timeIntervalSince(parseStart) * 1000)
+                    return source.map { (record.id, $0, parseMs) }
                 }
             }
-            var out: [(UUID, AltSource)] = []
+            // Incremental publish: each landed source paints right
+            // away (payloads.didSet schedules the rebuild; the
+            // rebuild publishes progressively unless the snapshot
+            // already painted the complete stale catalog).
             for await item in group {
-                if let item { out.append(item) }
-            }
-            return out
-        }
-        // One batched publish: per-source assignments used to fire
-        // a view-update burst across all four alive pages.
-        var mergedPayloads = payloads
-        var mergedMetadata = metadata
-        var repairedMetadata = false
-        for (id, source) in parsed where mergedPayloads[id] == nil {
-            mergedPayloads[id] = source
-            // Migration/repair: rebuild display metadata from cached
-            // payloads when it is missing or stale.
-            if mergedMetadata[id] == nil || mergedMetadata[id]?.appCount != source.apps.count {
-                mergedMetadata[id] = SourceMetadata(source: source)
-                repairedMetadata = true
+                guard let (id, source, parseMs) = item else { continue }
+                await MainActor.run {
+                    if self.payloads[id] == nil {
+                        self.payloads[id] = source
+                    }
+                    // Migration/repair: rebuild display metadata
+                    // from cached payloads when missing or stale.
+                    if self.metadata[id] == nil || self.metadata[id]?.appCount != source.apps.count {
+                        self.metadata[id] = SourceMetadata(source: source)
+                        self.saveMetadata()
+                    }
+                    ColdStartLog.mark("payload landed \(source.name) apps=\(source.apps.count) parseMs=\(parseMs)")
+                }
             }
         }
-        payloads = mergedPayloads
-        if repairedMetadata {
-            metadata = mergedMetadata
-            saveMetadata()
-        }
-        await snapshotLoad
+        initialLoadComplete = true
+        initialLoadInFlight = false
+        ColdStartLog.mark("initial load complete payloads=\(payloads.count)")
+        // Final rebuild: publishes the complete fresh catalog
+        // (also the zero-cache case, where an empty catalog is
+        // the truthful paint).
+        catalogDirty = true
+        scheduleRebuildIfNeeded()
         cacheLoaded = true
+        ColdStartLog.mark("cacheLoaded")
+        ColdStartLog.flush()
     }
 
     // MARK: Records / dispatch / metadata persistence

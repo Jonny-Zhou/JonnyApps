@@ -25,6 +25,20 @@ struct AppsView: View {
         "\(sortRaw)|\(searchText)|\(selectedSourceID?.uuidString ?? "")|\(store.catalogGeneration)"
     }
 
+    /// True while the catalog has not painted yet: initial cache
+    /// load running, a filter pass in flight, or a refresh still
+    /// working toward the first paint. The empty state must not
+    /// show in any of these — cached content is on its way.
+    private var awaitingCatalog: Bool {
+        store.awaitingFirstPaint || filtering || (!store.firstPaintReady && !store.refreshing.isEmpty)
+    }
+
+    private var emptyMessage: String {
+        if !searchText.isEmpty { return "换个关键词试试" }
+        if selectedSourceID != nil { return "该源暂无可显示的软件" }
+        return "先在源管理里添加并刷新软件源"
+    }
+
     private func recomputeFiltered() async {
         let base = sort == .newest ? store.catalogNewest : store.catalog
         let query = searchText.lowercased()
@@ -76,7 +90,22 @@ struct AppsView: View {
                     searchField
                     filterChips
                     if filtered.isEmpty {
-                        EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: (store.catalogUpdating || !store.cacheLoaded) ? "正在整理软件目录…" : (searchText.isEmpty ? "先在源管理里添加并刷新软件源" : "换个关键词试试"))
+                        if awaitingCatalog {
+                            // Cache exists (or a refresh is in flight)
+                            // but nothing has painted yet: show a
+                            // neutral loading state, never the
+                            // "没有软件" empty state.
+                            VStack(spacing: 10) {
+                                ProgressView()
+                                Text("正在加载软件目录…")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
+                        } else {
+                            EmptyStateView(symbol: "square.grid.3x3", title: "没有软件", message: emptyMessage)
+                        }
                     } else if layout == .banner {
                         LazyVStack(spacing: 10) {
                             ForEach(filtered.prefix(revealLimit)) { entry in

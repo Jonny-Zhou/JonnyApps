@@ -515,11 +515,26 @@
     {
       "bundleIdentifier": "com.jonny.mimicstore",
       "developerName": "Jonny",
-      "localizedDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
+      "localizedDescription": "更新时间：2026-12-19 16:04\n更新：\n- 首次安装与重置布局：Dock 为 Muse、抖音、QQ、微信；桌面系统应用在前、其余应用在后，两组均按名称排序\n- 玻璃升级为 iOS 27 液态玻璃：更强扩散、深色内描边、顶部亮高光，透明度拉满；Dock 形状与尺寸不变\n修复：\n- 从图标起手滑动桌面不再误入编辑模式：长按菜单出现前移动即让位给翻页，菜单出现后拖动才转编辑拾起\n- SideStore「我的应用」里 MimicStore 图标空白：补齐 App 图标全尺寸渲染（默认/深色/染色）\n优化：\n- 玻璃继续使用静态快照纹理，不增加逐帧采样负担",
       "tintColor": "#5AC8FA",
       "screenshotURLs": [],
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.3.32",
+          "date": "2026-12-19T08:04:12Z",
+          "localizedDescription": "更新时间：2026-12-19 16:04\n更新：\n- 首次安装与重置布局：Dock 为 Muse、抖音、QQ、微信；桌面系统应用在前、其余应用在后，两组均按名称排序\n- 玻璃升级为 iOS 27 液态玻璃：更强扩散、深色内描边、顶部亮高光，透明度拉满；Dock 形状与尺寸不变\n修复：\n- 从图标起手滑动桌面不再误入编辑模式：长按菜单出现前移动即让位给翻页，菜单出现后拖动才转编辑拾起\n- SideStore「我的应用」里 MimicStore 图标空白：补齐 App 图标全尺寸渲染（默认/深色/染色）\n优化：\n- 玻璃继续使用静态快照纹理，不增加逐帧采样负担",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
+          "size": 2886477,
+          "minOSVersion": "17.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups",
+              "keychain-access-groups"
+            ],
+            "privacy": {}
+          }
+        },
         {
           "version": "0.3.31",
           "date": "2026-12-15T09:05:12Z",
@@ -883,11 +898,11 @@
       ],
       "name": "MimicStore",
       "subtitle": "拟态商店 · 桌面骨架",
-      "version": "0.3.31",
-      "versionDate": "2026-12-15T09:05:12Z",
-      "versionDescription": "性能优化：实时液态玻璃换成模拟液态玻璃——文件夹贴片/面板、Dock、长按菜单、编辑胶囊、搜索胶囊不再逐帧采样折射背景，改用预渲染模糊快照+镜面高光的静态纹理，翻页、编辑抖动、文件夹开合动画更流畅；外观尽量贴近原清透玻璃（0.3.31）",
+      "version": "0.3.32",
+      "versionDate": "2026-12-19T08:04:12Z",
+      "versionDescription": "更新时间：2026-12-19 16:04\n更新：\n- 首次安装与重置布局：Dock 为 Muse、抖音、QQ、微信；桌面系统应用在前、其余应用在后，两组均按名称排序\n- 玻璃升级为 iOS 27 液态玻璃：更强扩散、深色内描边、顶部亮高光，透明度拉满；Dock 形状与尺寸不变\n修复：\n- 从图标起手滑动桌面不再误入编辑模式：长按菜单出现前移动即让位给翻页，菜单出现后拖动才转编辑拾起\n- SideStore「我的应用」里 MimicStore 图标空白：补齐 App 图标全尺寸渲染（默认/深色/染色）\n优化：\n- 玻璃继续使用静态快照纹理，不增加逐帧采样负担",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/MimicStore.ipa",
-      "size": 3026027,
+      "size": 2886477,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/mimic-icon-v2.png",
       "appPermissions": {
         "entitlements": [

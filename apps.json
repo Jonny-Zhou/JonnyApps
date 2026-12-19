@@ -116,6 +116,24 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.0.21",
+          "buildVersion": "25",
+          "date": "2026-12-19T08:20:20Z",
+          "localizedDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入宿主源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
+          "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
+          "size": 3217727,
+          "minOSVersion": "26.0",
+          "appPermissions": {
+            "entitlements": [
+              "com.apple.security.application-groups"
+            ],
+            "privacy": {
+              "NSCameraUsageDescription": "扫描软件源二维码时需要使用相机",
+              "NSLocalNetworkUsageDescription": "把下载好的软件发送给本机容器安装时需要本地网络"
+            }
+          }
+        },
+        {
           "version": "1.0.20",
           "buildVersion": "24",
           "date": "2026-12-19T08:12:36Z",
@@ -514,11 +532,11 @@
       ],
       "name": "SourceBox",
       "subtitle": "容器软件源管理",
-      "version": "1.0.20",
-      "versionDate": "2026-12-19T08:12:36Z",
-      "versionDescription": "更新时间：2026-12-19 16:20\n\n更新\n- 新应用图标：购物袋加盒子标志，浅色与深色两套，含染色模式\n\n优化\n- Dock 栏再往下移，贴近屏幕底部，各页底部留白同步调整",
+      "version": "1.0.21",
+      "versionDate": "2026-12-19T08:20:20Z",
+      "versionDescription": "更新时间：2026-12-19 16:22\n\n更新\n- 源管理页左上角 + 菜单新增「导入宿主源」：把 LiveContainer 里已添加的软件源一键导入盒子，已存在的自动跳过\n- 在 zContainer 或独立运行时点它会提示暂无可导入的源，不影响现有源",
       "downloadURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/SourceBox.ipa",
-      "size": 3210644,
+      "size": 3217727,
       "iconURL": "https://raw.githubusercontent.com/Jonny-Zhou/Source/release/sourcebox-icon.png",
       "appPermissions": {
         "entitlements": [
